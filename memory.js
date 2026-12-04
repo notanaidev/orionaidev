@@ -166,7 +166,7 @@ export async function buildMemoryContext({ db, complete, messages, chatId, msgIn
           byChat.set(h.chat_id, c);
         }
         const ranked = [...byChat.values()].sort((a, b) => b.best - a.best);
-        picked = ranked.filter(c => c.best >= ranked[0]?.best * RELATIVE_FLOOR).slice(0, MAX_CHATS);
+        picked = ranked.filter(c => c.best >= ranked[0]?.best * RELATIVE_FLOOR).slice(0, auto ? 1 : MAX_CHATS); // automatic recall: one chat, to save tokens
       } else {
         // Vague reference ("continue what we were doing"): use the most recent other conversation.
         const { data } = await db.from("chats").select("id").neq("id", chatId || "").order("updated_at", { ascending: false }).limit(1);
@@ -186,7 +186,7 @@ export async function buildMemoryContext({ db, complete, messages, chatId, msgIn
           let used = 0;
           for (const j of [...keep].sort((a, b) => a - b)) {
             const t = clip(textOf(chat.messages[j]).trim(), 700);
-            if (!t || used + t.length > MAX_CHARS_PER_CHAT) continue;
+            if (!t || used + t.length > (auto ? 1500 : MAX_CHARS_PER_CHAT)) continue;
             used += t.length;
             lines.push(`[#${j}] ${chat.messages[j].role === "user" ? "User" : "Orion"}: ${t}`);
           }

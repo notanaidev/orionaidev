@@ -928,6 +928,7 @@ function sysPrompt() {
   const name = nameOf(user);
   return [
     CFG.SYSTEM,
+    `Today is ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}.`,
     name ? `The user's name is ${name}. Address them by that name naturally, but not in every message.` : '',
     PERSONALITIES[prefs.personality],
     LENGTHS[prefs.length],

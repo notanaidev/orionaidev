@@ -18,13 +18,18 @@ const gatewayApiKey = process.env.AI_GATEWAY_API_KEY;
 const gatewayModel = process.env.AI_GATEWAY_MODEL || "openai/gpt-4o-mini";
 
 // Tried in order: Groq, then Vercel AI Gateway, then OpenAI. Each is used only if the one before it fails.
-function providers(hasImages) {
+function providers(hasImages, small = false) {
   const list = [];
-  if (groqApiKey) list.push({
+  // Each Groq model has its own free per-minute token allowance, so trying them in turn multiplies capacity.
+  const groqModels = hasImages ? ["qwen/qwen3.8-27b"]
+    : small ? ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
+    : ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
+  if (groqApiKey) for (const model of groqModels) list.push({
     name: "Groq",
     url: "https://api.groq.com/openai/v1/chat/completions",
     key: groqApiKey,
-    model: hasImages ? "qwen/qwen3.8-27b" : "openai/gpt-oss-120b"
+    model,
+    extra: model.startsWith("qwen/") ? { reasoning_format: "hidden" } : {}
   });
   if (gatewayApiKey) list.push({
     name: "Vercel AI Gateway",
@@ -41,6 +46,27 @@ function providers(hasImages) {
   return list;
 }
 
+// Keep each request well under the free per-minute token allowance: system messages plus the newest
+// turns up to ~12k characters (~3k tokens). Older long replies are shortened; the latest message is always kept.
+export function trimHistory(messages, budget = 12000) {
+  const len = m => typeof m.content === "string" ? m.content.length
+    : Array.isArray(m.content) ? m.content.reduce((n, p) => n + (p.text?.length || 0), 0) : 0;
+  const system = messages.filter(m => m.role === "system");
+  const rest = messages.filter(m => m.role !== "system");
+  const kept = [];
+  let used = 0;
+  for (let i = rest.length - 1; i >= 0; i--) {
+    let m = rest[i];
+    if (i < rest.length - 2 && typeof m.content === "string" && m.content.length > 1500) m = { ...m, content: m.content.slice(0, 1500) + " …" };
+    if (kept.length && used + len(m) > budget) break;
+    used += len(m);
+    kept.unshift(m);
+  }
+  return [...system, ...kept];
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
 const supabase =
   supabaseUrl && supabaseKey
     ? createClient(supabaseUrl, supabaseKey)
@@ -48,13 +74,13 @@ const supabase =
 
 // One short, non-streamed completion (used by the memory planner). Same provider order as chat.
 async function complete(messages, maxTokens = 300) {
-  for (const p of providers(false)) {
+  for (const p of providers(false, true)) {
     try {
       const r = await fetch(p.url, {
         method: "POST",
         signal: AbortSignal.timeout(12000),
         headers: { Authorization: `Bearer ${p.key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: p.model, messages, temperature: 0, max_completion_tokens: maxTokens, stream: false })
+        body: JSON.stringify({ model: p.model, messages, temperature: 0, max_completion_tokens: maxTokens, stream: false, ...p.extra })
       });
       if (!r.ok) { console.error(`${p.name} planner error ${r.status}`); continue; }
       const d = await r.json();
@@ -184,7 +210,12 @@ app.post("/api/chat", requireUser, async (req, res) => {
   try {
     let upstream = null;
     let provider = null;
+    const outgoing = trimHistory(messages);
+    let waitMs = 0;
 
+    // If every model is rate-limited, wait the few seconds Groq asks for (max 8s) and try once more.
+    for (let attempt = 0; attempt < 2 && !upstream; attempt++) {
+    if (attempt) { if (!waitMs) break; await sleep(waitMs); }
     for (const p of providers(hasImages)) {
       try {
         const r = await fetch(p.url, {
@@ -196,10 +227,11 @@ app.post("/api/chat", requireUser, async (req, res) => {
           },
           body: JSON.stringify({
             model: p.model,
-            messages,
+            messages: outgoing,
             temperature: 0.7,
             max_completion_tokens: maxTokens,
-            stream: true
+            stream: true,
+            ...p.extra
           })
         });
 
@@ -209,12 +241,17 @@ app.post("/api/chat", requireUser, async (req, res) => {
           break;
         }
 
+        if (r.status === 429 && p.name === "Groq") {
+          const secs = Number(r.headers.get("retry-after")) || 5;
+          waitMs = Math.min(waitMs || Infinity, secs * 1000, 8000);
+        }
         const details = await r.json().catch(() => ({}));
-        console.error(`${p.name} error ${r.status}:`, details?.error?.message || details);
+        console.error(`${p.name} ${p.model} error ${r.status}:`, details?.error?.message || details);
       } catch (error) {
         if (error.name === "AbortError") throw error;
         console.error(`${p.name} request failed:`, error.message);
       }
+    }
     }
 
     if (!upstream) {
@@ -228,7 +265,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
     res.setHeader("Cache-Control", "no-cache, no-transform");
     res.setHeader("X-Accel-Buffering", "no");
-    res.setHeader("X-Orion-Provider", provider.name);
+    res.setHeader("X-Orion-Provider", `${provider.name} ${provider.model}`);
     if (memoryInfo) {
       res.setHeader("X-Orion-Memory", encodeURIComponent(JSON.stringify({
         searched: memoryInfo.searched,
