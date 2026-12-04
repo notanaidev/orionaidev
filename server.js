@@ -12,8 +12,11 @@ const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY;
 const groqApiKey = process.env.GROQ_API_KEY;
 const openaiApiKey = process.env.OPENAI_API_KEY;
+const gatewayApiKey = process.env.AI_GATEWAY_API_KEY;
+// Which model Vercel AI Gateway uses; change it on Render if your plan doesn't cover the default.
+const gatewayModel = process.env.AI_GATEWAY_MODEL || "openai/gpt-4o-mini";
 
-// Groq first; OpenAI only when Groq fails (out of credits, rate limit, outage).
+// Tried in order: Groq, then Vercel AI Gateway, then OpenAI. Each is used only if the one before it fails.
 function providers(hasImages) {
   const list = [];
   if (groqApiKey) list.push({
@@ -21,6 +24,12 @@ function providers(hasImages) {
     url: "https://api.groq.com/openai/v1/chat/completions",
     key: groqApiKey,
     model: hasImages ? "qwen/qwen3.8-27b" : "openai/gpt-oss-120b"
+  });
+  if (gatewayApiKey) list.push({
+    name: "Vercel AI Gateway",
+    url: "https://ai-gateway.vercel.sh/v1/chat/completions",
+    key: gatewayApiKey,
+    model: gatewayModel
   });
   if (openaiApiKey) list.push({
     name: "OpenAI",
@@ -45,7 +54,8 @@ app.get("/api/health", (req, res) => {
     status: "ok",
     supabaseConfigured: Boolean(supabase),
     groqConfigured: Boolean(groqApiKey),
-    openaiConfigured: Boolean(openaiApiKey)
+    openaiConfigured: Boolean(openaiApiKey),
+    vercelConfigured: Boolean(gatewayApiKey)
   });
 });
 
@@ -79,8 +89,8 @@ async function requireUser(req, res, next) {
 }
 
 app.post("/api/chat", requireUser, async (req, res) => {
-  if (!groqApiKey && !openaiApiKey) {
-    return res.status(500).json({ error: "No AI provider is configured. Add GROQ_API_KEY or OPENAI_API_KEY on Render." });
+  if (!groqApiKey && !gatewayApiKey && !openaiApiKey) {
+    return res.status(500).json({ error: "No AI provider is configured. Add GROQ_API_KEY, AI_GATEWAY_API_KEY or OPENAI_API_KEY on Render." });
   }
 
   const incoming = req.body?.messages;
@@ -179,7 +189,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
       });
     }
 
-    // Forward the provider's SSE stream (same format for Groq and OpenAI).
+    // Forward the provider's SSE stream (all three use the same format).
     res.status(200);
     res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
     res.setHeader("Cache-Control", "no-cache, no-transform");
