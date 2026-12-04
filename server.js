@@ -11,6 +11,25 @@ app.use(express.json({ limit: "10mb" }));
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY;
 const groqApiKey = process.env.GROQ_API_KEY;
+const openaiApiKey = process.env.OPENAI_API_KEY;
+
+// Groq first; OpenAI only when Groq fails (out of credits, rate limit, outage).
+function providers(hasImages) {
+  const list = [];
+  if (groqApiKey) list.push({
+    name: "Groq",
+    url: "https://api.groq.com/openai/v1/chat/completions",
+    key: groqApiKey,
+    model: hasImages ? "qwen/qwen3.8-27b" : "openai/gpt-oss-120b"
+  });
+  if (openaiApiKey) list.push({
+    name: "OpenAI",
+    url: "https://api.openai.com/v1/chat/completions",
+    key: openaiApiKey,
+    model: "gpt-4o-mini"
+  });
+  return list;
+}
 
 const supabase =
   supabaseUrl && supabaseKey
@@ -25,7 +44,8 @@ app.get("/api/health", (req, res) => {
   res.json({
     status: "ok",
     supabaseConfigured: Boolean(supabase),
-    groqConfigured: Boolean(groqApiKey)
+    groqConfigured: Boolean(groqApiKey),
+    openaiConfigured: Boolean(openaiApiKey)
   });
 });
 
@@ -59,8 +79,8 @@ async function requireUser(req, res, next) {
 }
 
 app.post("/api/chat", requireUser, async (req, res) => {
-  if (!groqApiKey) {
-    return res.status(500).json({ error: "Groq is not configured." });
+  if (!groqApiKey && !openaiApiKey) {
+    return res.status(500).json({ error: "No AI provider is configured. Add GROQ_API_KEY or OPENAI_API_KEY on Render." });
   }
 
   const incoming = req.body?.messages;
@@ -105,11 +125,6 @@ app.post("/api/chat", requireUser, async (req, res) => {
     m.content.some(part => part.type === "image_url")
   );
 
-  // GPT-OSS for text; a vision-capable model when images are attached.
-  const model = hasImages
-    ? "qwen/qwen3.8-27b"
-    : "openai/gpt-oss-120b";
-
   // Code Mode asks for a longer reply (max_tokens). Default 1500, never above 4000.
   const requestedTokens = Number(req.body?.max_tokens);
   const maxTokens = Number.isFinite(requestedTokens) && requestedTokens > 0
@@ -123,43 +138,53 @@ app.post("/api/chat", requireUser, async (req, res) => {
   });
 
   try {
-    const upstream = await fetch(
-      "https://api.groq.com/openai/v1/chat/completions",
-      {
-        method: "POST",
-        signal: controller.signal,
-        headers: {
-          Authorization: `Bearer ${groqApiKey}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          model,
-          messages,
-          temperature: 0.7,
-          max_completion_tokens: maxTokens,
-          stream: true
-        })
+    let upstream = null;
+    let provider = null;
+
+    for (const p of providers(hasImages)) {
+      try {
+        const r = await fetch(p.url, {
+          method: "POST",
+          signal: controller.signal,
+          headers: {
+            Authorization: `Bearer ${p.key}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            model: p.model,
+            messages,
+            temperature: 0.7,
+            max_completion_tokens: maxTokens,
+            stream: true
+          })
+        });
+
+        if (r.ok && r.body) {
+          upstream = r;
+          provider = p;
+          break;
+        }
+
+        const details = await r.json().catch(() => ({}));
+        console.error(`${p.name} error ${r.status}:`, details?.error?.message || details);
+      } catch (error) {
+        if (error.name === "AbortError") throw error;
+        console.error(`${p.name} request failed:`, error.message);
       }
-    );
+    }
 
-    if (!upstream.ok) {
-      const details = await upstream.json().catch(() => ({}));
-      console.error("Groq error:", details);
-
+    if (!upstream) {
       return res.status(502).json({
-        error: "Groq could not complete the request. Check Render logs."
+        error: "The AI service could not complete the request. Try again in a moment."
       });
     }
 
-    if (!upstream.body) {
-      return res.status(502).json({ error: "Groq returned no response stream." });
-    }
-
-    // Forward Groq's SSE stream to the frontend.
+    // Forward the provider's SSE stream (same format for Groq and OpenAI).
     res.status(200);
     res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
     res.setHeader("Cache-Control", "no-cache, no-transform");
     res.setHeader("X-Accel-Buffering", "no");
+    res.setHeader("X-Orion-Provider", provider.name);
     res.flushHeaders();
 
     for await (const chunk of upstream.body) {
