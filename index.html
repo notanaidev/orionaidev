@@ -216,11 +216,16 @@ body.private .top-title{color:var(--betel)}
 .err-note{font-family:var(--sans);color:var(--err);background:var(--err-soft);font-size:13.5px;border-radius:var(--r-field);padding:9px 12px;margin:10px 0 0}
 .message.ai .mc>.t>p[style]{font-family:var(--sans);font-size:14px}
 
-/* thinking: the constellation turns */
-.lg{display:none;width:20px;height:20px;margin-top:10px;background:var(--logo) center/contain no-repeat}
-.message.gen .lg{display:block;animation:turn 2.4s cubic-bezier(.45,0,.55,1) infinite}
+/* thinking: a light sweeps across the label until the first words arrive */
+.lg{display:none;width:max-content;margin-top:6px;font-family:var(--sans);font-size:14.5px;color:transparent;
+  background:linear-gradient(100deg,var(--faint) 40%,var(--text) 50%,var(--faint) 60%) 0 0/300% 100%;-webkit-background-clip:text;background-clip:text;animation:shimmer 1.8s linear infinite}
 .message.gen .t:empty{display:none}
-@keyframes turn{to{transform:rotate(360deg)}}
+.message.gen .t:empty+.lg{display:block}
+@keyframes shimmer{from{background-position:100% 0}to{background-position:0 0}}
+/* streamed text fades in */
+.fade{animation:fadein .45s ease-out both}
+@keyframes fadein{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.lg{animation:none;background:none;color:var(--muted)}.fade{animation:none}}
 
 .act{display:flex;gap:2px;margin:6px 0 0 -8px;opacity:0;transition:opacity .15s}
 .message:hover .act,.message:last-child .act,.act:focus-within{opacity:1}
@@ -1671,7 +1676,7 @@ function bubble(role, text, images, index = null, recall = '') {
   }
 
   message.innerHTML =
-    '<div class="mc"><div class="t"></div><div class="lg" role="img" aria-label="Orion is thinking"></div>' +
+    '<div class="mc"><div class="t"></div><div class="lg" role="status">Thinking</div>' +
     '<div class="act"' + (text ? '' : ' hidden') + '>' + MESSAGE_ACTIONS + '</div></div>';
 
   const target = message.querySelector('.t');
@@ -2019,6 +2024,35 @@ function apiMessages() {
   return [{ role: 'system', content: sysPrompt() }, ...collected.reverse()];
 }
 
+// Wrap text that arrived in the last ~450ms in fading spans. Each re-render rebuilds the DOM,
+// so a negative animation-delay resumes every piece's fade where it was instead of restarting it.
+function fadeNew(root, chunks, now) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  for (let n; (n = walker.nextNode());) nodes.push(n);
+  let pos = 0;
+  for (const n of nodes) {
+    const s = pos, e = pos + n.length;
+    pos = e;
+    if (e <= chunks[0].at) continue;
+    const frag = document.createDocumentFragment();
+    let cut = s;
+    chunks.forEach((c, i) => {
+      const a = Math.max(c.at, s), b = Math.min(chunks[i + 1] ? chunks[i + 1].at : Infinity, e);
+      if (a >= b) return;
+      if (a > cut) frag.append(n.data.slice(cut - s, a - s));
+      const span = document.createElement('span');
+      span.className = 'fade';
+      span.style.animationDelay = Math.round(c.t - now) + 'ms';
+      span.textContent = n.data.slice(a - s, b - s);
+      frag.append(span);
+      cut = b;
+    });
+    if (cut < e) frag.append(n.data.slice(cut - s));
+    n.replaceWith(frag);
+  }
+}
+
 async function send(regenIndex = null) {
   if (ctrl) { ctrl.abort(); return; }
 
@@ -2089,11 +2123,19 @@ async function send(regenIndex = null) {
   let accumulated = '';
   let recall = '';
   let frame = 0;
+  let shown = 0;
+  const chunks = [];
   const view = $('chatView');
   const paint = () => {
     frame = 0;
     const atBottom = view.scrollHeight - view.scrollTop - view.clientHeight < 140;
     target.innerHTML = md(accumulated, false);
+    const now = performance.now();
+    const len = target.textContent.length;
+    if (len > shown) chunks.push({ at: shown, t: now });
+    shown = len;
+    while (chunks.length && (now - chunks[0].t > 450 || chunks[0].at >= len)) chunks.shift();
+    if (chunks.length) fadeNew(target, chunks, now);
     if (atBottom) view.scrollTop = view.scrollHeight;
   };
 
