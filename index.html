@@ -11,7 +11,7 @@
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap">
 
 <style>
 /* =====================================================================
@@ -201,9 +201,14 @@ body.private .top-title{color:var(--betel)}
 .mc p{margin:0 0 .85em}.mc p:last-child{margin:0}
 .mc h3{font-family:var(--serif);font-size:1.2em;font-weight:500;letter-spacing:-.005em;margin:1.2em 0 .4em}
 .mc h3:first-child{margin-top:0}
-.mc strong{font-weight:600}
-.mc ul,.mc ol{padding-left:1.3em;margin:0 0 .9em}
-.mc li{margin:.25em 0;padding-left:.2em}.mc li::marker{color:var(--faint)}
+.mc strong{font-weight:600;color:var(--text)}
+.mc em{font-style:italic}
+.mc ul,.mc ol{padding-left:1.4em;margin:.2em 0 1em}
+.mc ul{list-style:disc}
+.mc li{margin:.4em 0;padding-left:.35em}.mc li::marker{color:var(--text)}
+.mc li>p{margin:0}
+.mc li>ul,.mc li>ol{margin:.3em 0 .2em}
+.mc ul ul{list-style:circle}
 .mc pre,.study-result pre,.study-chat-message pre{background:var(--sunken);border:1px solid var(--line);border-radius:var(--r-field);padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6;margin:0 0 1em}
 .mc code,.study-result code,.study-chat-message code{font-family:var(--mono);font-size:.82em}
 .mc pre code,.study-result pre code,.study-chat-message pre code{background:none;padding:0;border:0}
@@ -850,6 +855,7 @@ const CFG = {
           'If anyone asks who made or created you, say you were created by Notanaidev and Xavier. ' +
           'Format with Markdown only when it helps: headings and lists for structure, tables for comparisons, fenced code blocks with a language name, ' +
           '$...$ or $$...$$ for maths, > for quotes, - [ ] for checklists. Keep casual replies as plain sentences. ' +
+          'When listing several points, use a bulleted list of short, complete sentences (one idea per bullet). Use **bold** sparingly: at most one or two key terms per reply, never as a label at the start of every bullet. ' +
           'For long working the user did not ask to see, you may put it in <details><summary>Show working</summary>...</details> after the answer. ' +
           'When you want the user to pick between options (approaches, alternatives, settings, the next step), end your reply with a fenced code block ' +
           'whose language is choices, containing only JSON like {"question":"Which approach would you prefer?","multiple":false,"options":[{"label":"Simple","description":"Quickest to set up"},{"label":"Balanced"},{"label":"Advanced","disabled":false}]}. ' +
