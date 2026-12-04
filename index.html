@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#262624">
 <title>Orion AI</title>
+<script src="https://cdn.jsdelivr.net/npm/marked@18.4.0/lib/marked.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.12.0/highlight.min.js"></script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -383,6 +386,100 @@ body.private .top-title{color:var(--betel)}
 .note-meta{display:flex;justify-content:space-between;align-items:center;margin-top:10px;color:var(--faint);font-size:12.5px}
 .note-meta .alt{padding:4px 8px}
 
+/* ---------- rich replies ---------- */
+:root{--code-kw:#E1A974;--code-str:#A9C38C;--code-num:#D9A0A0;--code-fn:#9FBFD3;--code-attr:#CDB57F;--code-type:#C6A6D3;--code-cm:var(--faint)}
+:root[data-theme=light]{--code-kw:#9A4E12;--code-str:#3F6B22;--code-num:#9B3434;--code-fn:#2B5C7A;--code-attr:#7A5D12;--code-type:#6B3F80}
+:is(.mc,.study-result,.study-chat-message) a{color:var(--text);text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:3px;text-decoration-thickness:1px}
+:is(.mc,.study-result,.study-chat-message) a:hover{text-decoration-color:var(--text)}
+:is(.mc,.study-result,.study-chat-message) h1,:is(.mc,.study-result,.study-chat-message) h2,:is(.mc,.study-result,.study-chat-message) h4{font-family:var(--serif);font-weight:500;letter-spacing:-.005em;margin:1.2em 0 .4em;line-height:1.3}
+:is(.mc,.study-result,.study-chat-message) h1{font-size:1.4em}
+:is(.mc,.study-result,.study-chat-message) h2{font-size:1.28em}
+:is(.mc,.study-result,.study-chat-message) h4{font-size:1.05em}
+:is(.mc,.study-result,.study-chat-message) :is(h1,h2,h3,h4):first-child{margin-top:0}
+:is(.mc,.study-result,.study-chat-message) blockquote{margin:0 0 .9em;padding:2px 0 2px 16px;border-left:2px solid var(--line-strong);color:var(--muted)}
+:is(.mc,.study-result,.study-chat-message) hr{border:0;border-top:1px solid var(--line);margin:1.4em 0}
+:is(.mc,.study-result,.study-chat-message) li>input[type=checkbox]{appearance:none;width:15px;height:15px;margin:0 8px 0 -2px;vertical-align:-2px;border:1.5px solid var(--focus);border-radius:4px;display:inline-grid;place-items:center}
+:is(.mc,.study-result,.study-chat-message) li>input[type=checkbox]:checked{background:var(--text);border-color:var(--text)}
+:is(.mc,.study-result,.study-chat-message) li>input[type=checkbox]:checked::after{content:'';width:7px;height:4px;border:solid var(--bg);border-width:0 0 1.5px 1.5px;transform:rotate(-45deg) translate(1px,-1px)}
+:is(.mc,.study-result,.study-chat-message) li:has(>input[type=checkbox]){list-style:none;margin-left:-1.2em}
+:is(.mc,.study-result,.study-chat-message) details{margin:0 0 .9em;border:1px solid var(--line);border-radius:var(--r-field);padding:0 14px}
+:is(.mc,.study-result,.study-chat-message) summary{cursor:pointer;padding:9px 0;font-family:var(--sans);font-size:14px;font-weight:500;color:var(--muted);list-style:none}
+:is(.mc,.study-result,.study-chat-message) summary::-webkit-details-marker{display:none}
+:is(.mc,.study-result,.study-chat-message) summary::before{content:'';display:inline-block;width:6px;height:6px;margin-right:9px;border:solid var(--faint);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);transition:transform .15s;vertical-align:2px}
+:is(.mc,.study-result,.study-chat-message) details[open]>summary::before{transform:rotate(45deg)}
+:is(.mc,.study-result,.study-chat-message) details[open]{padding-bottom:10px}
+.table-wrap{overflow-x:auto;margin:0 0 1em;border:1px solid var(--line);border-radius:var(--r-field)}
+.table-wrap table{border-collapse:collapse;width:100%;font-family:var(--sans);font-size:14px;line-height:1.5}
+.table-wrap th,.table-wrap td{padding:8px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+.table-wrap th{font-weight:600;color:var(--text);background:var(--sunken);white-space:nowrap}
+.table-wrap tr:last-child td{border-bottom:0}
+.codeblock{margin:0 0 1em;border:1px solid var(--line);border-radius:var(--r-field);background:var(--sunken);overflow:hidden;font-family:var(--sans)}
+.code-head{display:flex;align-items:center;justify-content:space-between;padding:5px 6px 5px 14px;border-bottom:1px solid var(--line);font-size:12px;color:var(--faint)}
+.code-copy{border:0;background:none;color:var(--muted);font-size:12px;font-weight:500;padding:4px 8px;border-radius:var(--r-ctl)}
+.code-copy:hover{background:var(--hover-strong);color:var(--text)}
+.codeblock pre,.mc .codeblock pre{margin:0;border:0;border-radius:0;background:none;padding:12px 14px}
+.hljs-keyword,.hljs-selector-tag,.hljs-literal,.hljs-meta .hljs-keyword{color:var(--code-kw)}
+.hljs-string,.hljs-regexp,.hljs-addition{color:var(--code-str)}
+.hljs-number,.hljs-symbol,.hljs-bullet{color:var(--code-num)}
+.hljs-title,.hljs-title.function_,.hljs-section{color:var(--code-fn)}
+.hljs-attr,.hljs-attribute,.hljs-variable,.hljs-template-variable,.hljs-property{color:var(--code-attr)}
+.hljs-type,.hljs-built_in,.hljs-class .hljs-title,.hljs-title.class_{color:var(--code-type)}
+.hljs-comment,.hljs-quote,.hljs-meta{color:var(--code-cm);font-style:italic}
+.hljs-deletion{color:var(--err)}
+.math-pending{font-family:var(--mono);font-size:.88em;color:var(--muted)}
+.math-pending.display{display:block;text-align:center;margin:.6em 0}
+.katex-display{overflow-x:auto;overflow-y:hidden;padding:2px 0;margin:.4em 0 1em}
+.katex{font-size:1.06em}
+
+/* memory note above a reply */
+.recall{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-family:var(--sans);font-size:12.5px;font-weight:500;color:var(--faint)}
+.recall::before{content:'';width:14px;height:14px;flex:0 0 14px;background:var(--logo) center/contain no-repeat;opacity:.8}
+
+/* interactive options */
+.choice{margin:4px 0 2px;padding:16px;border:1px solid var(--line-strong);border-radius:var(--r-panel);background:var(--surface);font-family:var(--sans);max-width:560px;animation:enter .2s var(--ease)}
+.choice-q{margin:0 0 2px!important;font-size:15px;font-weight:600;line-height:1.4;color:var(--text)}
+.choice-hint{margin:0 0 12px!important;font-size:13px;color:var(--faint)}
+.choice-opt{display:flex;align-items:flex-start;gap:12px;width:100%;padding:11px 14px;margin:0 0 8px;border:1px solid var(--line);border-radius:var(--r-field);background:var(--bg);text-align:left;color:var(--text)}
+.choice-opt:hover:not(:disabled){border-color:var(--focus);background:var(--hover)}
+.choice-opt[aria-checked=true]{border-color:var(--text);background:var(--raised)}
+.choice-opt:disabled{opacity:.45;cursor:not-allowed}
+.choice-dot{flex:0 0 18px;width:18px;height:18px;margin-top:1px;border:1.5px solid var(--focus);border-radius:50%;display:grid;place-items:center;transition:border-color .15s}
+.choice[data-multiple=true] .choice-dot{border-radius:5px}
+.choice-opt[aria-checked=true] .choice-dot{border-color:var(--text)}
+.choice-opt[aria-checked=true] .choice-dot::after{content:'';width:8px;height:8px;border-radius:50%;background:var(--text)}
+.choice[data-multiple=true] .choice-opt[aria-checked=true] .choice-dot{background:var(--text)}
+.choice[data-multiple=true] .choice-opt[aria-checked=true] .choice-dot::after{width:7px;height:4px;border-radius:0;background:none;border:solid var(--bg);border-width:0 0 1.5px 1.5px;transform:rotate(-45deg) translate(1px,-1px)}
+.choice-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+.choice-label{font-size:14.5px;font-weight:500;line-height:1.4}
+.choice-desc{font-size:13px;color:var(--muted);line-height:1.45}
+.choice-go{width:100%;margin-top:4px;padding:10px;border:0;border-radius:var(--r-field);background:var(--rigel);color:var(--rigel-ink);font-size:14px;font-weight:600}
+.choice-go:hover:not(:disabled){background:var(--rigel-hover)}
+.choice-go:disabled{opacity:.35;cursor:default}
+.choice-loading{color:var(--faint);font-size:13.5px}
+/* answered or older cards are a record, not controls */
+.choice.done,.msgs>.message:not(:last-child) .choice{pointer-events:none}
+.choice.done .choice-go,.msgs>.message:not(:last-child) .choice-go{display:none}
+.choice.done .choice-opt:not([aria-checked=true]),.msgs>.message:not(:last-child) .choice-opt:not([aria-checked=true]){opacity:.55}
+.message.gen .choice{pointer-events:none}
+
+/* memory settings */
+.switch-row{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin:0;cursor:pointer}
+.switch-copy{display:flex;flex-direction:column;gap:3px}
+.switch-copy .set-lab{margin:0;color:var(--text)}
+.switch-copy .set-hint{margin:0}
+.switch-row input{appearance:none;flex:0 0 38px;width:38px;height:22px;margin:2px 0 0;border-radius:99px;background:var(--hover-strong);border:1px solid var(--line-strong);position:relative;cursor:pointer;transition:background .15s}
+.switch-row input::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--muted);transition:transform .18s var(--ease),background .15s}
+.switch-row input:checked{background:var(--rigel);border-color:var(--rigel)}
+.switch-row input:checked::after{transform:translateX(16px);background:var(--rigel-ink)}
+.mem-list{display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;margin-top:4px}
+.mem-item{display:flex;align-items:flex-start;gap:10px;padding:9px 6px 9px 12px;border:1px solid var(--line);border-radius:var(--r-field);font-size:13.5px;line-height:1.45;transition:opacity .15s}
+.mem-item.busy{opacity:.5}
+.mem-cat{flex:0 0 auto;font-size:11.5px;font-weight:600;color:var(--muted);padding:2px 7px;border-radius:999px;background:var(--hover-strong);margin-top:1px}
+.mem-text{flex:1;min-width:0;overflow-wrap:anywhere}
+.mem-item .x{width:26px;height:26px;font-size:12px;flex:0 0 26px}
+.mem-empty{margin:0;font-size:13px;color:var(--faint)}
+#memClear{align-self:flex-start;color:var(--err)}
+
 /* ---------- responsive ---------- */
 @media (max-width:1024px){
   .welcome h1{font-size:34px}
@@ -484,6 +581,19 @@ body.private .top-title{color:var(--betel)}
       </div>
       <label for="about">Custom instructions</label>
       <textarea id="about" maxlength="500" rows="3" placeholder="e.g. I'm learning Spanish. Explain things with examples."></textarea>
+    </section>
+
+    <section class="set-sec" id="memorySection">
+      <h3>Memory</h3>
+      <label class="switch-row" for="memOn">
+        <span class="switch-copy">
+          <span class="set-lab">Remember things across chats</span>
+          <span class="set-hint">When you mention an earlier chat, Orion looks it up. Say “remember that…” to save a note, or “forget…” to remove one.</span>
+        </span>
+        <input type="checkbox" id="memOn" role="switch">
+      </label>
+      <div id="memList" class="mem-list" aria-live="polite"></div>
+      <button class="alt" type="button" id="memClear" hidden>Forget everything</button>
     </section>
 
     <section class="set-sec" id="passwordSection">
@@ -738,7 +848,13 @@ const CFG = {
   API: 'https://orion-backend-5827.onrender.com/api/chat',
   SYSTEM: 'You are Orion, a helpful, clear and honest AI assistant created by Notanaidev and Xavier. ' +
           'If anyone asks who made or created you, say you were created by Notanaidev and Xavier. ' +
-          'Use Markdown when it helps.'
+          'Format with Markdown only when it helps: headings and lists for structure, tables for comparisons, fenced code blocks with a language name, ' +
+          '$...$ or $$...$$ for maths, > for quotes, - [ ] for checklists. Keep casual replies as plain sentences. ' +
+          'For long working the user did not ask to see, you may put it in <details><summary>Show working</summary>...</details> after the answer. ' +
+          'When you want the user to pick between options (approaches, alternatives, settings, the next step), end your reply with a fenced code block ' +
+          'whose language is choices, containing only JSON like {"question":"Which approach would you prefer?","multiple":false,"options":[{"label":"Simple","description":"Quickest to set up"},{"label":"Balanced"},{"label":"Advanced","disabled":false}]}. ' +
+          'Use 2 to 6 short options; set "multiple": true only when you ask for several picks. The app shows clickable options and sends back the pick, e.g. "I choose option 2 — Balanced." ' +
+          'Do not list the same options again in prose, and do not use choices for ordinary replies or simple yes/no questions.'
 };
 
 const LIMITS = {
@@ -1006,7 +1122,7 @@ const Store = {
 
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-function md(src) {
+function legacyMd(src) {
   const blocks = [];
 
   let out = esc(src).replace(/```(\w*)\n?([\s\S]*?)(```|$)/g, (_, _lang, code) => {
@@ -1048,6 +1164,200 @@ function md(src) {
   return out.replace(/\u0000(\d+)\u0000/g, (_, i) => blocks[i]);
 }
 
+// ---------- Rich replies ----------
+// marked parses, DOMPurify sanitizes, then math and choice cards (built here with escaped text) fill placeholders.
+const escAttr = s => esc(String(s)).replace(/"/g, '&quot;');
+const stripMemoryTags = s => String(s).replace(/<remember[\s\S]*?(<\/remember>|$)/gi, '').replace(/\s+$/, '');
+let mdSlots = [];
+let mdFinal = true;
+
+if (window.DOMPurify) {
+  DOMPurify.addHook('afterSanitizeAttributes', node => {
+    if (node.tagName === 'A') { node.setAttribute('target', '_blank'); node.setAttribute('rel', 'noopener noreferrer'); }
+  });
+}
+if (window.marked) {
+  marked.use({
+    gfm: true,
+    breaks: true,
+    renderer: {
+      code({ text, lang }) {
+        const l = String(lang || '').trim().split(/\s+/)[0].toLowerCase();
+        if (l === 'choices') { mdSlots.push(choiceCard(text, mdFinal)); return 'ORIONSLOT' + (mdSlots.length - 1) + 'X\n'; }
+        return codeBlock(text, l);
+      }
+    }
+  });
+}
+
+function codeBlock(code, lang) {
+  const safeLang = String(lang || '').replace(/[^a-z0-9_+#-]/gi, '');
+  return '<div class="codeblock"><div class="code-head"><span>' + (safeLang || 'code') + '</span>' +
+    '<button type="button" class="code-copy">Copy</button></div><pre><code' +
+    (safeLang ? ' class="language-' + safeLang + '"' : '') + '>' + esc(code.replace(/\n$/, '')) + '</code></pre></div>';
+}
+
+let katexState = 'idle';
+function loadKatex() {
+  if (katexState !== 'idle') return;
+  katexState = 'loading';
+  const css = document.createElement('link');
+  css.rel = 'stylesheet';
+  css.href = 'https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css';
+  document.head.appendChild(css);
+  const js = document.createElement('script');
+  js.src = 'https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js';
+  js.onload = () => {
+    katexState = 'ready';
+    document.querySelectorAll('.math-pending').forEach(el => { el.outerHTML = renderMath(el.dataset.tex, el.classList.contains('display')); });
+  };
+  js.onerror = () => { katexState = 'idle'; };
+  document.head.appendChild(js);
+}
+
+function renderMath(tex, display) {
+  if (window.katex) {
+    try { return katex.renderToString(tex, { displayMode: display, throwOnError: false, output: 'html' }); } catch {}
+  }
+  loadKatex();
+  return '<span class="math-pending' + (display ? ' display' : '') + '" data-tex="' + escAttr(tex) + '">' + esc(tex) + '</span>';
+}
+
+function parseChoices(raw) {
+  let d;
+  try { d = JSON.parse(raw); } catch { return null; }
+  const options = Array.isArray(d?.options)
+    ? d.options.filter(o => o && typeof o.label === 'string' && o.label.trim()).slice(0, 8)
+    : [];
+  if (options.length < 2) return null;
+  return {
+    question: typeof d.question === 'string' ? d.question.slice(0, 200) : '',
+    multiple: d.multiple === true,
+    options: options.map(o => ({
+      label: o.label.trim().slice(0, 120),
+      description: typeof o.description === 'string' ? o.description.slice(0, 240) : '',
+      disabled: o.disabled === true
+    }))
+  };
+}
+
+function choiceCard(raw, final) {
+  const c = parseChoices(raw);
+  if (!c) return final ? codeBlock(raw, 'json') : '<div class="choice choice-loading">Preparing options…</div>';
+  return '<div class="choice" data-multiple="' + c.multiple + '" role="group" aria-label="' + escAttr(c.question || 'Options') + '">' +
+    (c.question ? '<p class="choice-q">' + esc(c.question) + '</p>' : '') +
+    '<p class="choice-hint">' + (c.multiple ? 'Choose one or more' : 'Choose one') + '</p>' +
+    c.options.map((o, i) =>
+      '<button type="button" class="choice-opt" role="' + (c.multiple ? 'checkbox' : 'radio') + '" aria-checked="false" data-n="' + (i + 1) +
+      '" data-label="' + escAttr(o.label) + '"' + (o.disabled ? ' disabled' : '') + '>' +
+      '<span class="choice-dot" aria-hidden="true"></span><span class="choice-text"><span class="choice-label">' + esc(o.label) + '</span>' +
+      (o.description ? '<span class="choice-desc">' + esc(o.description) + '</span>' : '') + '</span></button>'
+    ).join('') +
+    '<button type="button" class="choice-go" disabled>Confirm selection</button></div>';
+}
+
+// final=false while streaming: an unfinished choices block shows a placeholder instead of raw JSON.
+function md(src, final = true) {
+  if (!window.marked || !window.DOMPurify) return legacyMd(stripMemoryTags(src));
+  mdSlots = [];
+  mdFinal = final;
+  const math = [];
+  const slot = (tex, display) => { math.push([tex, display]); return 'ORIONMATH' + (math.length - 1) + 'X'; };
+  // Pull maths out first (never from code), so Markdown can't mangle backslashes or underscores.
+  const text = stripMemoryTags(src).split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/g).map((part, i) => i % 2 ? part : part
+    .replace(/\$\$([\s\S]+?)\$\$/g, (_, t) => slot(t, true))
+    .replace(/\\\[([\s\S]+?)\\\]/g, (_, t) => slot(t, true))
+    .replace(/\\\(([\s\S]+?)\\\)/g, (_, t) => slot(t, false))
+    .replace(/(^|[^\\$\w])\$(?!\s)([^$\n]+?)(?<!\s)\$(?!\d)/g, (_, pre, t) => pre + slot(t, false))
+  ).join('');
+  let html = marked.parse(text)
+    .replace(/<table>/g, '<div class="table-wrap"><table>')
+    .replace(/<\/table>/g, '</table></div>');
+  html = DOMPurify.sanitize(html, { FORBID_TAGS: ['style', 'form', 'textarea', 'select'], FORBID_ATTR: ['style'] });
+  const slots = mdSlots;
+  return html
+    .replace(/<p>ORIONSLOT(\d+)X<\/p>/g, (_, i) => slots[i] || '')
+    .replace(/ORIONSLOT(\d+)X/g, (_, i) => slots[i] || '')
+    .replace(/ORIONMATH(\d+)X/g, (_, i) => math[i] ? renderMath(math[i][0], math[i][1]) : '');
+}
+
+// Syntax highlighting once a block is complete (the library loads after the page).
+function enhance(root) {
+  if (!root || !window.hljs) return;
+  root.querySelectorAll('pre code:not(.hljs)').forEach(el => { try { hljs.highlightElement(el); } catch {} });
+}
+
+// ---------- Choice cards ----------
+function choiceIsLive(card) {
+  const msg = card.closest('#messages .message.ai');
+  return !!msg && !ctrl && msg === $('messages').lastElementChild && !card.classList.contains('done');
+}
+
+function pickChoice(opt) {
+  const card = opt.closest('.choice');
+  if (!card || opt.disabled || !choiceIsLive(card)) return;
+  if (card.dataset.multiple === 'true') {
+    opt.setAttribute('aria-checked', String(opt.getAttribute('aria-checked') !== 'true'));
+  } else {
+    card.querySelectorAll('.choice-opt').forEach(o => o.setAttribute('aria-checked', String(o === opt)));
+  }
+  card.querySelector('.choice-go').disabled = !card.querySelector('.choice-opt[aria-checked="true"]');
+}
+
+const listJoin = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+
+function confirmChoice(btn) {
+  const card = btn.closest('.choice');
+  if (!card || !choiceIsLive(card)) return;
+  const picked = [...card.querySelectorAll('.choice-opt[aria-checked="true"]')];
+  if (!picked.length) return;
+  const nums = picked.map(o => o.dataset.n);
+  const labels = picked.map(o => o.dataset.label);
+  card.classList.add('done');
+  $('messageInput').value = picked.length === 1
+    ? 'I choose option ' + nums[0] + ' — ' + labels[0] + '.'
+    : 'I choose options ' + listJoin(nums) + ' — ' + listJoin(labels) + '.';
+  send();
+}
+
+// Show which options were picked on cards that were already answered.
+function markAnsweredChoices() {
+  if (!cur) return;
+  const nodes = [...$('messages').querySelectorAll(':scope > .message')];
+  cur.messages.forEach((m, i) => {
+    const next = cur.messages[i + 1];
+    if (m.role !== 'assistant' || next?.role !== 'user') return;
+    const hit = /^I choose options? ([\d ,and]+)/i.exec(next.content || '');
+    if (!hit) return;
+    const card = nodes[i]?.querySelector('.choice');
+    if (!card) return;
+    card.classList.add('done');
+    (hit[1].match(/\d+/g) || []).forEach(n => card.querySelector('.choice-opt[data-n="' + n + '"]')?.setAttribute('aria-checked', 'true'));
+  });
+}
+
+// ---------- Memory note shown above a reply ----------
+function memoryNote(res) {
+  let info;
+  try { info = JSON.parse(decodeURIComponent(res.headers.get('X-Orion-Memory') || '')); } catch { return ''; }
+  if (!info) return '';
+  const parts = [];
+  if (info.chats?.length) parts.push('Recalled from ' + listJoin(info.chats.map(c => '“' + (c.title || 'an earlier chat') + '”')));
+  else if (info.searched) parts.push('Searched past chats, found no match');
+  if (info.saved === 'saved') parts.push('Saved to memory');
+  if (info.saved === 'updated') parts.push('Updated a memory');
+  if (info.forgot) parts.push('Forgot ' + info.forgot + (info.forgot === 1 ? ' memory' : ' memories'));
+  return parts.join('. ');
+}
+
+function showRecall(target, text) {
+  if (!text) return;
+  const el = document.createElement('div');
+  el.className = 'recall';
+  el.textContent = text;
+  target.parentNode.insertBefore(el, target);
+}
+
 async function getGuestToken() {
   const cached = LS.get('lz_guest_session');
   if (cached?.access_token && (cached.expires_at || 0) * 1000 > Date.now() + 60000) {
@@ -1081,7 +1391,7 @@ async function getGuestToken() {
   }
 }
 
-async function stream(messages, onDelta, signal) {
+async function stream(messages, onDelta, signal, opts = {}) {
   const isGuest = !!(user && user.guest);
   let session = isGuest ? null : LS.get('lz_session');
 
@@ -1097,7 +1407,7 @@ async function stream(messages, onDelta, signal) {
       'Content-Type': 'application/json',
       Authorization: 'Bearer ' + (session?.access_token || guestToken)
     },
-    body: JSON.stringify({ messages })
+    body: JSON.stringify({ messages, ...(opts.extra || {}) })
   });
 
   let res = await request();
@@ -1127,6 +1437,7 @@ async function stream(messages, onDelta, signal) {
     throw new Error(reason || 'Chat request failed (' + res.status + ')');
   }
   if (!res.body) throw new Error('The server did not return a response stream.');
+  opts.onResponse?.(res);
 
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
@@ -1325,7 +1636,7 @@ function setActionLabel(button, label) {
   if (span) span.textContent = label;
 }
 
-function bubble(role, text, images, index = null) {
+function bubble(role, text, images, index = null, recall = '') {
   const message = document.createElement('div');
   message.className = 'message ' + (role === 'user' ? 'user' : 'ai');
 
@@ -1371,6 +1682,8 @@ function bubble(role, text, images, index = null) {
   target._act = message.querySelector('.act');
 
   target.innerHTML = text ? md(text) : '';
+  if (recall) showRecall(target, recall);
+  enhance(target);
 
   $('messages').appendChild(message);
   return target;
@@ -1427,12 +1740,13 @@ function renderThread() {
   }
 
   cur.messages.forEach((m, i) => {
-    const el = bubble(m.role === 'user' ? 'user' : 'ai', m.content, m.images, i);
+    const el = bubble(m.role === 'user' ? 'user' : 'ai', m.content, m.images, i, m.recall);
     if (m.role !== 'user' && el && el._act) {
       const regen = el._act.querySelector('.regen');
       if (regen) regen.dataset.index = i;
     }
   });
+  markAnsweredChoices();
 
   $('chatView').scrollTop = $('chatView').scrollHeight;
 }
@@ -1776,6 +2090,15 @@ async function send(regenIndex = null) {
   const msgEl = target.closest('.message');
   msgEl.classList.add('gen');
   let accumulated = '';
+  let recall = '';
+  let frame = 0;
+  const view = $('chatView');
+  const paint = () => {
+    frame = 0;
+    const atBottom = view.scrollHeight - view.scrollTop - view.clientHeight < 140;
+    target.innerHTML = md(accumulated, false);
+    if (atBottom) view.scrollTop = view.scrollHeight;
+  };
 
   ctrl = new AbortController();
   setBusy(true);
@@ -1786,10 +2109,17 @@ async function send(regenIndex = null) {
       delta => {
         accumulated += delta;
         target._raw = accumulated;
-        target.innerHTML = md(accumulated);
-        $('chatView').scrollTop = $('chatView').scrollHeight;
+        if (!frame) frame = requestAnimationFrame(paint); // at most one render per screen frame
       },
-      ctrl.signal
+      ctrl.signal,
+      {
+        extra: {
+          chat_id: cur.private ? null : cur.id,
+          msg_index: cur.messages.length - 1,
+          memory: prefs.memory !== false && !user.guest && !cur.private
+        },
+        onResponse: res => { recall = memoryNote(res); showRecall(target, recall); }
+      }
     );
   } catch (err) {
     if (err.name !== 'AbortError') {
@@ -1801,6 +2131,9 @@ async function send(regenIndex = null) {
     }
   }
 
+  cancelAnimationFrame(frame);
+  accumulated = stripMemoryTags(accumulated);
+
   if (!accumulated) {
     if (!target.dataset.failed) {
       target.innerHTML = '<p style="color:var(--muted)">Stopped.</p>';
@@ -1810,8 +2143,11 @@ async function send(regenIndex = null) {
       guestFreeUsed = true;
       LS.set('lz_guest_free', true);
     }
+    target._raw = accumulated;
+    target.innerHTML = md(accumulated);
+    enhance(target);
     target._act.hidden = false;
-    cur.messages.push({ role: 'assistant', content: accumulated });
+    cur.messages.push({ role: 'assistant', content: accumulated, ...(recall ? { recall } : {}) });
     target._act.querySelector('.regen').dataset.index = cur.messages.length - 1;
   }
 
@@ -2426,9 +2762,50 @@ function applyTheme() {
     theme === 'light' ? '#F9F8F6' : '#262624';
 }
 
+const MEM_LABEL = { long_term: 'About you', project: 'Project', episodic: 'Moment', contextual: 'Context' };
+
+async function loadMemories() {
+  const box = $('memList');
+  if (!box || !user || user.guest) return;
+  box.innerHTML = '<p class="mem-empty">Loading memories…</p>';
+  try {
+    const res = await sb('/rest/v1/memories?select=id,category,content,updated_at&order=updated_at.desc&limit=100');
+    if (!res.ok) throw new Error('load failed');
+    const rows = await res.json();
+    box.replaceChildren();
+    $('memClear').hidden = !rows.length;
+    if (!rows.length) {
+      box.innerHTML = '<p class="mem-empty">Nothing saved yet. Tell Orion “remember that…” in any chat.</p>';
+      return;
+    }
+    rows.forEach(r => {
+      const item = document.createElement('div');
+      item.className = 'mem-item';
+      item.innerHTML = '<span class="mem-cat"></span><span class="mem-text"></span><button class="x" type="button" aria-label="Forget this memory">✕</button>';
+      item.querySelector('.mem-cat').textContent = MEM_LABEL[r.category] || 'Note';
+      item.querySelector('.mem-text').textContent = r.content;
+      item.querySelector('button').onclick = async () => {
+        item.classList.add('busy');
+        const del = await sb('/rest/v1/memories?id=eq.' + encodeURIComponent(r.id), { method: 'DELETE' });
+        if (!del.ok) { item.classList.remove('busy'); return; }
+        item.remove();
+        if (!box.children.length) loadMemories();
+      };
+      box.appendChild(item);
+    });
+  } catch {
+    box.innerHTML = '<p class="mem-empty">Couldn’t load memories right now.</p>';
+  }
+}
+
 function syncSettings() {
   $('dn').value = prefs.name;
   $('about').value = prefs.about;
+
+  const memorySection = $('memorySection');
+  if (memorySection) memorySection.hidden = !!(user && user.guest);
+  if ($('memOn')) $('memOn').checked = prefs.memory !== false;
+  if (user && !user.guest) loadMemories();
 
   const passwordSection = $('passwordSection');
   if (passwordSection) {
@@ -2707,6 +3084,33 @@ function wire() {
       }
     }
   });
+
+  listen('memOn', 'change', event => {
+    prefs.memory = event.target.checked;
+    LS.set('lz_prefs', prefs);
+  });
+
+  click('memClear', async () => {
+    if (!user || user.guest || !confirm('Forget everything Orion remembers about you? Your chats stay.')) return;
+    await sb('/rest/v1/memories?user_id=eq.' + encodeURIComponent(user.id), { method: 'DELETE' });
+    loadMemories();
+  });
+
+  document.addEventListener('click', event => {
+    const copy = event.target.closest('.code-copy');
+    if (copy) {
+      navigator.clipboard?.writeText(copy.closest('.codeblock')?.querySelector('code')?.textContent || '');
+      copy.textContent = 'Copied';
+      setTimeout(() => { copy.textContent = 'Copy'; }, 1500);
+      return;
+    }
+    const opt = event.target.closest('.choice-opt');
+    if (opt) { pickChoice(opt); return; }
+    const go = event.target.closest('.choice-go');
+    if (go) confirmChoice(go);
+  });
+
+  window.addEventListener('load', () => enhance($('messages')));
 
   click('ssave', () => {
     const name = byId('dn');

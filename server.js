@@ -1,11 +1,12 @@
 import express from "express";
 import cors from "cors";
 import { createClient } from "@supabase/supabase-js";
+import { userDb, buildMemoryContext, extractRememberTags, sseTextCollector } from "./memory.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-app.use(cors());
+app.use(cors({ exposedHeaders: ["X-Orion-Provider", "X-Orion-Memory"] }));
 app.use(express.json({ limit: "10mb" }));
 
 const supabaseUrl = process.env.SUPABASE_URL;
@@ -45,6 +46,25 @@ const supabase =
     ? createClient(supabaseUrl, supabaseKey)
     : null;
 
+// One short, non-streamed completion (used by the memory planner). Same provider order as chat.
+async function complete(messages, maxTokens = 300) {
+  for (const p of providers(false)) {
+    try {
+      const r = await fetch(p.url, {
+        method: "POST",
+        signal: AbortSignal.timeout(12000),
+        headers: { Authorization: `Bearer ${p.key}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ model: p.model, messages, temperature: 0, max_completion_tokens: maxTokens, stream: false })
+      });
+      if (!r.ok) { console.error(`${p.name} planner error ${r.status}`); continue; }
+      const d = await r.json();
+      const text = d?.choices?.[0]?.message?.content;
+      if (typeof text === "string" && text.trim()) return text;
+    } catch (e) { console.error(`${p.name} planner failed:`, e.message); }
+  }
+  throw new Error("no provider answered");
+}
+
 app.get("/", (req, res) => {
   res.json({ name: "Lazarus AI Backend", status: "online" });
 });
@@ -81,6 +101,7 @@ async function requireUser(req, res, next) {
     }
 
     req.user = data.user;
+    req.token = token;
     next();
   } catch (error) {
     console.error("Auth error:", error.message);
@@ -134,6 +155,19 @@ app.post("/api/chat", requireUser, async (req, res) => {
     Array.isArray(m.content) &&
     m.content.some(part => part.type === "image_url")
   );
+
+  // Cross-chat memory: signed-in (non-guest) users who have it switched on.
+  const chatId = typeof req.body?.chat_id === "string" ? req.body.chat_id.slice(0, 80) : null;
+  const msgIndex = Number.isInteger(req.body?.msg_index) && req.body.msg_index >= 0 ? req.body.msg_index : null;
+  const useMemory = req.body?.memory === true && !req.user.is_anonymous;
+  const db = useMemory ? userDb(supabaseUrl, supabaseKey, req.token) : null;
+  let memoryInfo = null;
+
+  if (db) {
+    const { system, info } = await buildMemoryContext({ db, complete, messages, chatId, msgIndex });
+    memoryInfo = info;
+    messages.splice(messages[0]?.role === "system" ? 1 : 0, 0, { role: "system", content: system });
+  }
 
   // Code Mode asks for a longer reply (max_tokens). Default 1500, never above 4000.
   const requestedTokens = Number(req.body?.max_tokens);
@@ -195,9 +229,20 @@ app.post("/api/chat", requireUser, async (req, res) => {
     res.setHeader("Cache-Control", "no-cache, no-transform");
     res.setHeader("X-Accel-Buffering", "no");
     res.setHeader("X-Orion-Provider", provider.name);
+    if (memoryInfo) {
+      res.setHeader("X-Orion-Memory", encodeURIComponent(JSON.stringify({
+        searched: memoryInfo.searched,
+        chats: memoryInfo.chats.map(c => ({ id: c.id, title: c.title })),
+        saved: memoryInfo.saved?.action || null,
+        forgot: memoryInfo.forgot?.length || 0
+      })));
+    }
     res.flushHeaders();
 
+    const collected = sseTextCollector();
+
     for await (const chunk of upstream.body) {
+      collected.push(chunk);
       if (res.destroyed) break;
       if (!res.write(chunk)) {
         await new Promise(resolve => res.once("drain", resolve));
@@ -205,6 +250,14 @@ app.post("/api/chat", requireUser, async (req, res) => {
     }
 
     if (!res.destroyed) res.end();
+
+    // Facts Orion chose to remember in its reply (<remember> tags), saved after the stream ends.
+    if (db) {
+      for (const m of extractRememberTags(collected.text())) {
+        db.rpc("save_memory", { p_content: m.content, p_category: m.category, p_chat_id: chatId, p_msg_idx: msgIndex === null ? null : msgIndex + 1 })
+          .then(({ error }) => error && console.error("save_memory (tag):", error.message));
+      }
+    }
   } catch (error) {
     if (error.name === "AbortError") return;
 
