@@ -2,7 +2,6 @@ import express from "express";
 import cors from "cors";
 import { createClient } from "@supabase/supabase-js";
 import { userDb, buildMemoryContext, extractRememberTags, sseTextCollector } from "./memory.js";
-import { googleConfigured, authUrl, exchangeCode, accessToken, revoke, seal, unseal, NEEDS_GOOGLE, TOOLS, runTool } from "./google.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -111,8 +110,7 @@ app.get("/api/health", (req, res) => {
     supabaseConfigured: Boolean(supabase),
     groqConfigured: Boolean(groqApiKey),
     openaiConfigured: Boolean(openaiApiKey),
-    vercelConfigured: Boolean(gatewayApiKey),
-    googleConfigured: googleConfigured()
+    vercelConfigured: Boolean(gatewayApiKey)
   });
 });
 
@@ -144,91 +142,6 @@ async function requireUser(req, res, next) {
     console.error("Auth error:", error.message);
     return res.status(401).json({ error: "Could not verify your session." });
   }
-}
-
-// ---- Connect Google (read-only Calendar, Gmail, Drive) ----
-const googleRow = token => userDb(supabaseUrl, supabaseKey, token).from("connections");
-
-app.get("/api/connect/google", requireUser, (req, res) => {
-  if (!googleConfigured()) return res.status(503).json({ error: "Google isn't set up on the server yet." });
-  if (req.user.is_anonymous) return res.status(403).json({ error: "Sign in to connect apps." });
-  const state = String(req.query.state || "");
-  if (!/^[\w-]{16,80}$/.test(state)) return res.status(400).json({ error: "Bad state." });
-  res.json({ url: authUrl(state) });
-});
-
-app.post("/api/connect/google", requireUser, async (req, res) => {
-  const code = req.body?.code;
-  if (!googleConfigured() || req.user.is_anonymous || typeof code !== "string" || code.length > 2000) {
-    return res.status(400).json({ error: "Could not connect Google." });
-  }
-  try {
-    const { refresh, email } = await exchangeCode(code);
-    const { error } = await googleRow(req.token).upsert({ user_id: req.user.id, provider: "google", email, token: seal(refresh) });
-    if (error) throw new Error(error.message);
-    res.json({ email });
-  } catch (e) {
-    console.error("connect google:", e.message);
-    res.status(400).json({ error: "Google didn't finish connecting. Try again." });
-  }
-});
-
-app.delete("/api/connect/google", requireUser, async (req, res) => {
-  const { data } = await googleRow(req.token).select("token").eq("provider", "google").maybeSingle();
-  if (data) { try { await revoke(unseal(data.token)); } catch {} }
-  const { error } = await googleRow(req.token).delete().eq("provider", "google");
-  res.status(error ? 500 : 200).json(error ? { error: "Could not disconnect." } : { ok: true });
-});
-
-// "ok" with an access token, "expired" if Google revoked it (row removed so Settings shows Connect again), or null.
-async function googleAccess(token) {
-  const { data } = await googleRow(token).select("token").eq("provider", "google").maybeSingle();
-  if (!data) return null;
-  try { return { at: await accessToken(unseal(data.token)) }; }
-  catch (e) {
-    console.error("google token:", e.message);
-    if (e.code === "invalid_grant") { await googleRow(token).delete().eq("provider", "google"); return { expired: true }; }
-    return null;
-  }
-}
-
-// Non-streamed tool rounds; returns the final reply text (and who wrote it) or null to fall back to a normal reply.
-async function googleAnswer(outgoing, at, effort, maxTokens) {
-  const msgs = [{
-    role: "system",
-    content: `You can read the user's Google Calendar, Gmail and Drive with tools. They are read-only: you can't send, edit or delete anything. ` +
-      `Today is ${new Date().toUTCString()}. Use a tool when the question needs their data, then answer from what it returns. Include links when useful.`
-  }, ...outgoing];
-  for (let round = 0; round < 4; round++) {
-    let msg = null, used = null;
-    for (const p of providers(false)) {
-      try {
-        const r = await fetch(p.url, {
-          method: "POST",
-          signal: AbortSignal.timeout(30000),
-          headers: { Authorization: `Bearer ${p.key}`, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            model: p.model, messages: msgs, temperature: 0.3, max_completion_tokens: maxTokens, stream: false,
-            tools: TOOLS, tool_choice: round < 3 ? "auto" : "none",
-            ...(p.model.startsWith("openai/gpt-oss") ? { reasoning_effort: effort } : {}), ...p.extra
-          })
-        });
-        if (!r.ok) { console.error(`${p.name} ${p.model} tools error ${r.status}`); continue; }
-        msg = (await r.json())?.choices?.[0]?.message;
-        if (msg) { used = p; break; }
-      } catch (e) { console.error(`${p.name} tools failed:`, e.message); }
-    }
-    if (!msg) return null;
-    if (!msg.tool_calls?.length) return msg.content ? { text: msg.content, provider: used } : null;
-    msgs.push({ role: "assistant", content: msg.content || "", tool_calls: msg.tool_calls });
-    for (const c of msg.tool_calls) {
-      let out;
-      try { out = await runTool(c.function.name, JSON.parse(c.function.arguments || "{}"), at); }
-      catch (e) { out = { error: e.message }; }
-      msgs.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(out).slice(0, 6000) });
-    }
-  }
-  return null;
 }
 
 app.post("/api/chat", requireUser, async (req, res) => {
@@ -317,20 +230,6 @@ app.post("/api/chat", requireUser, async (req, res) => {
     let provider = null;
     const outgoing = trimHistory(messages);
     let waitMs = 0;
-
-    // Connected Google account: answer with tools when the question looks like it needs their data.
-    const last = [...messages].reverse().find(m => m.role === "user");
-    const lastText = typeof last?.content === "string" ? last.content : (last?.content || []).map(p => p.text || "").join(" ");
-    if (googleConfigured() && !req.user.is_anonymous && !hasImages && !web && NEEDS_GOOGLE.test(lastText)) {
-      const g = await googleAccess(req.token);
-      const done = g?.at ? await googleAnswer(outgoing, g.at, effort, maxTokens) : null;
-      if (done) {
-        upstream = { body: [Buffer.from(`data: ${JSON.stringify({ choices: [{ delta: { content: done.text } }] })}\n\ndata: [DONE]\n\n`)] };
-        provider = done.provider;
-      } else if (g?.expired) {
-        outgoing.splice(1, 0, { role: "system", content: "The user's Google connection has expired. If they asked about their email, calendar or Drive, tell them to reconnect Google in Settings." });
-      }
-    }
 
     // If every model is rate-limited, wait the few seconds Groq asks for (max 8s) and try once more.
     for (let attempt = 0; attempt < 2 && !upstream; attempt++) {
