@@ -12,8 +12,6 @@ app.use(express.json({ limit: "10mb" }));
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY;
 const groqApiKey = process.env.GROQ_API_KEY;
-const openaiApiKey = process.env.OPENAI_API_KEY;
-const gatewayApiKey = process.env.AI_GATEWAY_API_KEY;
 const pollinationsKey = process.env.POLLINATIONS_API_KEY;
 const openrouterKey = process.env.OPENROUTER_API_KEY;
 // openrouter/free picks a free model that supports what the request needs (tools, images).
@@ -23,10 +21,8 @@ const openrouterModels = (process.env.OPENROUTER_MODELS || "openrouter/free").sp
 const imageModel = process.env.IMAGE_MODEL || "zimage";
 const speechifyKey = process.env.SPEECHIFY_API_KEY;
 const speechifyVoice = process.env.SPEECHIFY_VOICE || "geffen_32"; // any id from Speechify's /v1/voices
-// Which model Vercel AI Gateway uses; change it on Render if your plan doesn't cover the default.
-const gatewayModel = process.env.AI_GATEWAY_MODEL || "openai/gpt-4o-mini";
 
-// Tried in order: Groq, then Vercel AI Gateway, then OpenAI. Each is used only if the one before it fails.
+// Tried in order: OpenRouter, then Groq. Each is used only if the one before it fails.
 function providers(hasImages, small = false) {
   const list = [];
   // OpenRouter is the main provider for answers (not for small jobs like titles, to save its daily requests).
@@ -48,18 +44,6 @@ function providers(hasImages, small = false) {
       extra: model.startsWith("qwen/") ? { reasoning_format: "hidden" } : web ? { tools: [{ type: "browser_search" }], tool_choice: "auto" } : {}
     });
   }
-  if (gatewayApiKey) list.push({
-    name: "Vercel AI Gateway",
-    url: "https://ai-gateway.vercel.sh/v1/chat/completions",
-    key: gatewayApiKey,
-    model: gatewayModel
-  });
-  if (openaiApiKey) list.push({
-    name: "OpenAI",
-    url: "https://api.openai.com/v1/chat/completions",
-    key: openaiApiKey,
-    model: "gpt-4o-mini"
-  });
   return list;
 }
 
@@ -231,8 +215,6 @@ app.get("/api/health", (req, res) => {
     status: "ok",
     supabaseConfigured: Boolean(supabase),
     groqConfigured: Boolean(groqApiKey),
-    openaiConfigured: Boolean(openaiApiKey),
-    vercelConfigured: Boolean(gatewayApiKey),
     openrouterConfigured: Boolean(openrouterKey),
     imageKeyConfigured: Boolean(pollinationsKey),
     imageModel,
@@ -351,8 +333,8 @@ app.post("/api/speech", requireUser, async (req, res) => {
 });
 
 app.post("/api/chat", requireUser, async (req, res) => {
-  if (!groqApiKey && !gatewayApiKey && !openaiApiKey) {
-    return res.status(500).json({ error: "No AI provider is configured. Add GROQ_API_KEY, AI_GATEWAY_API_KEY or OPENAI_API_KEY on Render." });
+  if (!groqApiKey && !openrouterKey) {
+    return res.status(500).json({ error: "No AI provider is configured. Add OPENROUTER_API_KEY or GROQ_API_KEY on Render." });
   }
 
   const incoming = req.body?.messages;
@@ -511,7 +493,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
       });
     }
 
-    // Forward the provider's SSE stream (all three use the same format).
+    // Forward the provider's SSE stream (both use the same format).
     res.status(200);
     res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
     res.setHeader("Cache-Control", "no-cache, no-transform");
