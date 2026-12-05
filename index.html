@@ -452,6 +452,10 @@ body.private .top-title{color:var(--betel)}
 .katex{font-size:1.06em}
 
 /* memory note above a reply */
+.sources{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:12px 0 0;font-family:var(--sans);font-size:12.5px}
+.sources span{color:var(--faint);margin-right:2px}
+.sources a{padding:3px 10px;border:1px solid var(--line);border-radius:999px;color:var(--muted);text-decoration:none;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sources a:hover{color:var(--text);border-color:var(--line-strong)}
 .recall{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-family:var(--sans);font-size:12.5px;font-weight:500;color:var(--faint)}
 .recall::before{content:'';width:14px;height:14px;flex:0 0 14px;background:var(--logo) center/contain no-repeat;opacity:.8}
 
@@ -1379,6 +1383,27 @@ function memoryNote(res) {
   return parts.join('. ');
 }
 
+function showSources(target, urls) {
+  if (!urls?.length) return;
+  const box = document.createElement('div');
+  box.className = 'sources';
+  const label = document.createElement('span');
+  label.textContent = 'Sources';
+  box.appendChild(label);
+  for (const u of urls) {
+    let host;
+    try { host = new URL(u).hostname.replace(/^www\./, ''); } catch { continue; }
+    const a = document.createElement('a');
+    a.href = u;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.textContent = host;
+    a.title = u;
+    box.appendChild(a);
+  }
+  target.parentNode.insertBefore(box, target.nextSibling);
+}
+
 function showRecall(target, text) {
   if (!text) return;
   const el = document.createElement('div');
@@ -1477,8 +1502,13 @@ async function stream(messages, onDelta, signal, opts = {}) {
     const payload = line.slice(5).trim();
     if (payload === '[DONE]') return true;
     try {
-      const delta = JSON.parse(payload)?.choices?.[0]?.delta?.content;
-      if (typeof delta === 'string' && delta) onDelta(delta);
+      const d = JSON.parse(payload)?.choices?.[0]?.delta || {};
+      if (typeof d.content === 'string' && d.content) onDelta(d.content);
+      // Web search: the pages Groq's browser tool opened arrive alongside the text.
+      if (d.executed_tools && opts.onSources) {
+        const urls = JSON.stringify(d.executed_tools).match(/https?:\/\/[^"\\\s)]+/g) || [];
+        if (urls.length) opts.onSources(urls);
+      }
     } catch {}
     return false;
   };
@@ -1665,7 +1695,7 @@ function setActionLabel(button, label) {
   if (span) span.textContent = label;
 }
 
-function bubble(role, text, images, index = null, recall = '', files = null) {
+function bubble(role, text, images, index = null, recall = '', files = null, sources = null) {
   const message = document.createElement('div');
   message.className = 'message ' + (role === 'user' ? 'user' : 'ai');
 
@@ -1718,6 +1748,7 @@ function bubble(role, text, images, index = null, recall = '', files = null) {
 
   target.innerHTML = text ? md(text) : '';
   if (recall) showRecall(target, recall);
+  if (sources) showSources(target, sources);
   enhance(target);
 
   $('messages').appendChild(message);
@@ -1775,7 +1806,7 @@ function renderThread() {
   }
 
   cur.messages.forEach((m, i) => {
-    const el = bubble(m.role === 'user' ? 'user' : 'ai', m.content, m.images, i, m.recall, m.files);
+    const el = bubble(m.role === 'user' ? 'user' : 'ai', m.content, m.images, i, m.recall, m.files, m.sources);
     if (m.role !== 'user' && el && el._act) {
       const regen = el._act.querySelector('.regen');
       if (regen) regen.dataset.index = i;
@@ -2298,6 +2329,7 @@ async function send(regenIndex = null) {
   if (web) msgEl.querySelector('.lg').textContent = 'Searching the web';
   let accumulated = '';
   let recall = '';
+  const sources = [];
   let frame = 0;
   let shown = 0;
   const chunks = [];
@@ -2334,7 +2366,13 @@ async function send(regenIndex = null) {
           memory: prefs.memory !== false && !user.guest && !cur.private,
           web
         },
-        onResponse: res => { recall = memoryNote(res); showRecall(target, recall); }
+        onResponse: res => { recall = memoryNote(res); showRecall(target, recall); },
+        onSources: urls => {
+          for (const u of urls) {
+            if (/^https?:\/\/(www\.)?exa\.ai\//.test(u)) continue; // the search engine's own results page
+            if (!sources.includes(u) && sources.length < 6) sources.push(u);
+          }
+        }
       }
     );
   } catch (err) {
@@ -2363,7 +2401,8 @@ async function send(regenIndex = null) {
     target.innerHTML = md(accumulated);
     enhance(target);
     target._act.hidden = false;
-    cur.messages.push({ role: 'assistant', content: accumulated, ...(recall ? { recall } : {}) });
+    showSources(target, sources);
+    cur.messages.push({ role: 'assistant', content: accumulated, ...(recall ? { recall } : {}), ...(sources.length ? { sources } : {}) });
     target._act.querySelector('.regen').dataset.index = cur.messages.length - 1;
   }
 
