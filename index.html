@@ -1390,9 +1390,12 @@ function showSources(target, urls) {
   const label = document.createElement('span');
   label.textContent = 'Sources';
   box.appendChild(label);
+  const seen = new Set();
   for (const u of urls) {
     let host;
     try { host = new URL(u).hostname.replace(/^www\./, ''); } catch { continue; }
+    if (seen.has(host)) continue; // one chip per site
+    seen.add(host);
     const a = document.createElement('a');
     a.href = u;
     a.target = '_blank';
