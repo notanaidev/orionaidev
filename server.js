@@ -28,7 +28,7 @@ function providers(hasImages, small = false) {
   // Each Groq model has its own free per-minute token allowance, so trying them in turn multiplies capacity.
   const groqModels = hasImages ? ["qwen/qwen3.8-27b"]
     : small ? ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
-    : ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
+    : ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]; // both gpt-oss can search; Qwen can't, so it goes last
   // Web search is always available on the gpt-oss models (Groq's built-in browser_search); the model decides when to use it.
   if (groqApiKey) for (const model of groqModels) {
     const web = !small && model.startsWith("openai/gpt-oss");
@@ -103,7 +103,7 @@ async function complete(messages, maxTokens = 300) {
 
 // ---- Step labels: short "what it's doing" lines in place of the model's raw reasoning ----
 const LABEL_PROMPT = "You write the live status line for a chat assistant. Given a piece of its private reasoning, reply with one short label of 2 to 5 words saying what it is doing, starting with a verb ending in -ing, in sentence case, with no quotes and no full stop. Examples: Reading list of F1 teams. Checking accuracy of list. Working out the total. Comparing both options. Describe the work, not the wording. Never mention instructions, rules, system prompts, developers, policies or memory, and never describe formatting, citing or writing up the answer. Don't repeat an earlier label. If the reasoning is only about formatting or rules, reply SKIP.";
-const LABEL_MODELS = ["llama-3.1-8b-instant", "openai/gpt-oss-20b"]; // own rate limits, separate from the chat models
+const LABEL_MODELS = ["openai/gpt-oss-20b"]; // Llama 3.1 8B isn't available on the free plan (404)
 const LABEL_BLOCK = /instruction|system prompt|developer|polic|memor|remember|guideline|\brules?\b|format|citation|markdown/i;
 let labelModel = null; // the first model that worked, reused after that
 
