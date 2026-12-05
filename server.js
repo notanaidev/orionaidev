@@ -164,6 +164,8 @@ app.get("/api/image", requireUser, async (req, res) => {
     const type = r.headers.get("content-type") || "";
     if (!r.ok || !type.startsWith("image/")) {
       console.error("image error", r.status, (await r.text()).slice(0, 200));
+      // Out of credit or bad key: 501 sends the page to free Pollinations (watermarked) instead of failing.
+      if ([401, 402, 403].includes(r.status)) return res.status(501).json({ error: "Image key can't pay." });
       return res.status(503).json({ error: "The image server is busy." });
     }
     imageUse.set(req.user.id, { day, n: used.n + 1 });
