@@ -105,6 +105,82 @@ async function complete(messages, maxTokens = 300) {
   throw new Error("no provider answered");
 }
 
+// ---- Step labels: short "what it's doing" lines in place of the model's raw reasoning ----
+const LABEL_PROMPT = "You write the live status line for a chat assistant. Given a piece of its private reasoning, reply with one short label of 2 to 5 words saying what it is doing, starting with a verb ending in -ing, in sentence case, with no quotes and no full stop. Examples: Reading list of F1 teams. Checking accuracy of list. Working out the total. Comparing both options. Describe the work, not the wording. Never mention instructions, rules, system prompts, developers, policies or memory. Don't repeat an earlier label. If the reasoning is only about formatting or rules, reply SKIP.";
+const LABEL_MODELS = ["llama-3.1-8b-instant", "openai/gpt-oss-20b"]; // own rate limits, separate from the chat models
+const LABEL_BLOCK = /instruction|system prompt|developer|polic|memor|remember|guideline|\brules?\b/i;
+let labelModel = null; // the first model that worked, reused after that
+
+async function stepLabel(reasoning, previous) {
+  if (!groqApiKey) return null;
+  for (const model of labelModel ? [labelModel] : LABEL_MODELS) {
+    try {
+      const gptOss = model.startsWith("openai/");
+      const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        signal: AbortSignal.timeout(5000),
+        headers: { Authorization: `Bearer ${groqApiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model, temperature: 0.2, stream: false,
+          max_completion_tokens: gptOss ? 300 : 20, // gpt-oss spends some tokens reasoning first
+          ...(gptOss ? { reasoning_effort: "low" } : {}),
+          messages: [
+            { role: "system", content: LABEL_PROMPT },
+            { role: "user", content: (previous.length ? "Earlier labels: " + previous.join("; ") + "\n\n" : "") + "Reasoning:\n" + reasoning }
+          ]
+        })
+      });
+      if (!r.ok) { console.error(`label ${model} error ${r.status}`); continue; }
+      const text = (await r.json())?.choices?.[0]?.message?.content || "";
+      labelModel = model;
+      const label = text.split("\n")[0].replace(/["“”.]/g, "").trim().slice(0, 48);
+      if (!label || /^skip/i.test(label) || LABEL_BLOCK.test(label) || previous.at(-1) === label) return null;
+      return label;
+    } catch (e) { console.error(`label ${model} failed:`, e.message); }
+  }
+  return null;
+}
+
+// Rewrites the provider's stream: raw reasoning is removed, and labels of it are sent as {"orion_step": "..."} events.
+// One label request runs at a time; reasoning that arrives meanwhile waits for the next one.
+function stepNarrator(emit) {
+  let pending = "";
+  let busy = null;
+  const labels = [];
+  const label = min => {
+    if (busy || labels.length >= 8 || pending.trim().length < min) return;
+    const chunk = pending.slice(-1500);
+    pending = "";
+    busy = stepLabel(chunk, labels.slice(-3))
+      .then(text => { if (text) { labels.push(text); emit({ orion_step: text }); } })
+      .catch(() => {})
+      .finally(() => { busy = null; });
+  };
+  return {
+    // Returns the line to forward, or "" to drop it.
+    line(line) {
+      let event;
+      try { event = JSON.parse(line.slice(5)); } catch { return line; }
+      const delta = event?.choices?.[0]?.delta;
+      if (!delta) return line;
+      if (typeof delta.reasoning === "string") {
+        pending += delta.reasoning;
+        delete delta.reasoning;
+        delete delta.channel;
+        label(600);
+      }
+      if (delta.executed_tools || delta.content) label(60); // a stretch of thinking just ended
+      const empty = !delta.content && !delta.executed_tools && !delta.role && !event.choices[0].finish_reason;
+      return empty ? "" : "data: " + JSON.stringify(event);
+    },
+    async finish() {
+      if (busy) await busy;
+      label(60);
+      await Promise.race([busy, new Promise(r => setTimeout(r, 3000))]);
+    }
+  };
+}
+
 app.get("/", (req, res) => {
   res.json({ name: "Lazarus AI Backend", status: "online" });
 });
@@ -384,15 +460,31 @@ app.post("/api/chat", requireUser, async (req, res) => {
     res.flushHeaders();
 
     const collected = sseTextCollector();
+    // Whole events only, so step labels can be slipped in between them safely.
+    const send = text => { if (!res.destroyed) res.write(text); };
+    const narrator = stepNarrator(event => send("data: " + JSON.stringify(event) + "\n\n"));
+    const decoder = new TextDecoder();
+    let partial = "";
+    let done = false;
+    const forward = async line => {
+      if (!line.startsWith("data:")) return;
+      if (line.slice(5).trim() === "[DONE]") { done = true; return; } // held until the last labels are in
+      const out = narrator.line(line);
+      if (out && !res.destroyed && !res.write(out + "\n\n")) await new Promise(resolve => res.once("drain", resolve));
+    };
 
     for await (const chunk of upstream.body) {
       collected.push(chunk);
       if (res.destroyed) break;
-      if (!res.write(chunk)) {
-        await new Promise(resolve => res.once("drain", resolve));
-      }
+      partial += decoder.decode(chunk, { stream: true });
+      const lines = partial.split("\n");
+      partial = lines.pop();
+      for (const line of lines) await forward(line.trim());
     }
+    await forward(partial.trim());
 
+    await narrator.finish();
+    if (done) send("data: [DONE]\n\n");
     if (!res.destroyed) res.end();
 
     // Facts Orion chose to remember in its reply (<remember> tags), saved after the stream ends.

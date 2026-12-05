@@ -275,6 +275,10 @@ body.private .top-title{color:var(--betel)}
 .mc .steps{margin:0 0 10px}
 .mc .steps summary{padding:2px 0;font-weight:400;font-size:inherit;color:inherit}
 .mc .steps summary::before{content:none}
+.mc .st-list{margin:6px 0 2px 5px;padding:0 0 0 14px}
+.mc .st-list>li{margin:0;padding:0;line-height:1.45}
+.mc .st-list>li::before,.mc .st-list>li::marker{content:none}
+.mc .st-detail{margin:4px 0 4px 18px}
 .steps{margin:0 0 10px;font-family:var(--sans);font-size:13.5px;color:var(--muted)}
 .steps summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;max-width:100%;border-radius:6px}
 .steps summary::-webkit-details-marker{display:none}
@@ -285,7 +289,7 @@ body.private .top-title{color:var(--betel)}
 .chev{flex:none;transition:transform .15s}
 details[open]>summary>.chev{transform:rotate(90deg)}
 .st-list{list-style:none;margin:8px 0 4px 5px;padding:0 0 0 14px;border-left:1px solid var(--line);display:grid;gap:6px}
-.st-think,.st-plain{color:var(--muted)}
+.st-plain{color:var(--muted)}
 .st-meta{color:var(--faint)}
 .st-detail{display:grid;gap:4px;margin:6px 0 4px 18px;font-size:12.5px}
 .st-detail a{color:var(--muted);text-decoration:none}
@@ -1732,9 +1736,10 @@ async function stream(messages, onDelta, signal, opts = {}) {
     const payload = line.slice(5).trim();
     if (payload === '[DONE]') return true;
     try {
-      const d = JSON.parse(payload)?.choices?.[0]?.delta || {};
+      const event = JSON.parse(payload);
+      if (event?.orion_step) opts.onStep?.(String(event.orion_step)); // a short label of what Orion is thinking about
+      const d = event?.choices?.[0]?.delta || {};
       if (typeof d.content === 'string' && d.content) onDelta(d.content);
-      if (typeof d.reasoning === 'string' && d.reasoning) opts.onReasoning?.(d.reasoning);
       // Web search: each browser step (search, open page) arrives as it starts and again when done.
       if (d.executed_tools) {
         opts.onTools?.(d.executed_tools);
@@ -2279,7 +2284,8 @@ const CHEV = '<svg class="chev" width="12" height="12" viewBox="0 0 24 24" fill=
 function renderSteps(panel, thinking, label) {
   const list = panel.querySelector('.st-list');
   const open = [...list.children].map(li => !!li.querySelector('details[open]')); // keep what the user expanded
-  list.replaceChildren(...thinking.steps.map((step, i) => {
+  const actions = thinking.steps.filter(s => s.t !== 'think');
+  list.replaceChildren(...actions.map((step, i) => {
     const li = document.createElement('li');
     const link = (url, text) => {
       const a = document.createElement('a');
@@ -2288,14 +2294,14 @@ function renderSteps(panel, thinking, label) {
       return a;
     };
     const host = url => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
-    if (step.t === 'think') { li.className = 'st-think'; li.textContent = step.text; return li; }
+    if (step.t === 'note') { li.className = 'st-plain'; li.textContent = step.text; return li; }
     const details = document.createElement('details');
     details.open = !!open[i];
     const summary = document.createElement('summary');
     const detail = document.createElement('div');
     detail.className = 'st-detail';
     if (step.t === 'search') {
-      summary.textContent = 'Searched “' + step.q + '”';
+      summary.textContent = 'Searched ' + shortQuery(step.q);
       if (step.results) {
         const meta = document.createElement('span');
         meta.className = 'st-meta';
@@ -2311,10 +2317,10 @@ function renderSteps(panel, thinking, label) {
         }
       }
     } else if (step.t === 'open') {
-      summary.textContent = !step.url ? 'Opening a page' : host(step.url) === 'exa.ai' ? 'Read the search results' : 'Read ' + host(step.url);
+      summary.textContent = !step.url ? 'Opening a page' : host(step.url) === 'exa.ai' ? 'Viewed the search results' : 'Viewed ' + host(step.url);
       if (step.url) detail.append(link(step.url, step.title || step.url));
     } else {
-      summary.textContent = 'Looked for “' + step.q + '” on the page';
+      summary.textContent = 'Looked for ' + shortQuery(step.q) + ' on the page';
     }
     summary.insertAdjacentHTML('beforeend', CHEV);
     if (!detail.childNodes.length) { li.className = 'st-plain'; li.textContent = summary.textContent; return li; }
@@ -2322,7 +2328,7 @@ function renderSteps(panel, thinking, label) {
     li.appendChild(details);
     return li;
   }));
-  panel.hidden = !thinking.steps.length;
+  panel.hidden = !actions.length;
   panel.querySelector('.st-label').textContent = label || stepsSummary(thinking);
 }
 const stepsSummary = thinking => {
@@ -2330,9 +2336,10 @@ const stepsSummary = thinking => {
   const time = thinking.secs ? thinking.secs + 's' : 'a moment';
   return searches ? 'Searched the web · ' + time : 'Thought for ' + time;
 };
-const MEMORY_TALK = /memor|remember|recall|earlier chat|previous (chat|conversation)/i;
-// Groq often omits the space between sentences, so a capital letter after a full stop also starts one.
-const sentences = text => text.split(/(?<=[.!?])\s*(?=[A-Z])|(?<=[.!?])\s+|\n+/).map(s => s.trim()).filter(s => s.length > 3);
+// A search query as a few plain words: no years or month names, at most six words.
+const shortQuery = q => String(q || '')
+  .replace(/\b(19|20)\d{2}\b|\b(january|february|march|april|june|july|august|september|october|november|december)\b/gi, ' ')
+  .replace(/\s+/g, ' ').trim().split(' ').slice(0, 6).join(' ') || String(q || '');
 
 function bubble(role, text, images, index = null, files = null, sources = null, thinking = null) {
   const message = document.createElement('div');
@@ -2962,7 +2969,6 @@ async function send(regenIndex = null) {
   setStatus(files.length ? 'Reading ' + (files.length === 1 ? files[0].name : files.length + ' files')
     : lastUser?.images?.length ? 'Looking at your ' + (lastUser.images.length === 1 ? 'image' : 'images')
     : web ? 'Searching the web' : 'Thinking');
-  let thought = '';
   let accumulated = '';
   const sources = [];
   let frame = 0;
@@ -3008,15 +3014,9 @@ async function send(regenIndex = null) {
           web
         },
         // Live status: the model's latest line of reasoning, or the browser step it is on.
-        onReasoning: text => {
-          thought += text;
-          const lines = sentences(thought).filter(s => !MEMORY_TALK.test(s));
-          if (lines.length) setStatus(lines.at(-1));
-          // One short line per stretch of thinking: its first sentence, not everything it thought.
-          const first = lines[0]?.slice(0, 140);
-          if (!first) return;
-          const last = thinking.steps.at(-1);
-          if (last?.t === 'think') last.text = first; else thinking.steps.push({ t: 'think', text: first });
+        onStep: text => {
+          thinking.steps.push({ t: 'note', text: text.slice(0, 60) });
+          setStatus(text);
           redraw();
         },
         onTools: tools => {
@@ -3026,14 +3026,13 @@ async function send(regenIndex = null) {
             const results = tool.search_results?.results; // null while the step runs, filled when it finishes
             const kind = { 'browser.search': 'search', 'browser.open': 'open', 'browser.find': 'find' }[tool.name];
             if (!kind) continue;
-            thought = ''; // thinking after this step is a new stretch
             // Each step arrives twice: once when it starts, again when it finishes.
             let step = thinking.steps.at(-1);
             if (!(step?.t === kind && step.running)) thinking.steps.push(step = { t: kind, running: true });
             if (kind === 'search') {
               step.q = args.query || '';
               if (results) step.results = results.slice(0, 10).map(r => ({ title: String(r.title || '').slice(0, 200), url: String(r.url || '') }));
-              setStatus(results ? 'Reading ' + results.length + ' results' : step.q ? 'Searching for “' + step.q + '”' : 'Searching the web');
+              setStatus(results ? 'Found ' + results.length + ' results' : step.q ? 'Searching ' + shortQuery(step.q) : 'Searching the web');
             } else if (kind === 'open') {
               const page = results?.[0];
               if (page) {
@@ -3045,10 +3044,10 @@ async function send(regenIndex = null) {
               }
               let host = '';
               try { host = new URL(step.url).hostname.replace(/^www\./, ''); } catch {}
-              setStatus(host === 'exa.ai' ? 'Reading the search results' : host ? 'Reading ' + host : 'Opening a page');
+              setStatus(host === 'exa.ai' ? 'Viewing the search results' : host ? 'Viewing ' + host : 'Opening a page');
             } else {
               step.q = args.pattern || '';
-              setStatus(step.q ? 'Looking for “' + step.q + '” on the page' : 'Looking through the page');
+              setStatus(step.q ? 'Looking for ' + shortQuery(step.q) + ' on the page' : 'Looking through the page');
             }
             if (results) delete step.running;
             redraw();
