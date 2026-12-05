@@ -23,28 +23,24 @@ const speechifyVoice = process.env.SPEECHIFY_VOICE || "geffen_32"; // any id fro
 const gatewayModel = process.env.AI_GATEWAY_MODEL || "openai/gpt-4o-mini";
 
 // Tried in order: Groq, then Vercel AI Gateway, then OpenAI. Each is used only if the one before it fails.
-function providers(hasImages, small = false, web = false) {
+function providers(hasImages, small = false) {
   const list = [];
-  // Web search: Groq's built-in browser_search tool on the gpt-oss models (search runs on Groq's side).
-  if (web && !hasImages && groqApiKey) for (const model of ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]) list.push({
-    name: "Groq",
-    url: "https://api.groq.com/openai/v1/chat/completions",
-    key: groqApiKey,
-    model,
-    web: true,
-    extra: { tools: [{ type: "browser_search" }], tool_choice: "required", reasoning_effort: "low" }
-  });
   // Each Groq model has its own free per-minute token allowance, so trying them in turn multiplies capacity.
   const groqModels = hasImages ? ["qwen/qwen3.8-27b"]
     : small ? ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
     : ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
-  if (groqApiKey) for (const model of groqModels) list.push({
-    name: "Groq",
-    url: "https://api.groq.com/openai/v1/chat/completions",
-    key: groqApiKey,
-    model,
-    extra: model.startsWith("qwen/") ? { reasoning_format: "hidden" } : {}
-  });
+  // Web search is always available on the gpt-oss models (Groq's built-in browser_search); the model decides when to use it.
+  if (groqApiKey) for (const model of groqModels) {
+    const web = !small && model.startsWith("openai/gpt-oss");
+    list.push({
+      name: "Groq",
+      url: "https://api.groq.com/openai/v1/chat/completions",
+      key: groqApiKey,
+      model,
+      web,
+      extra: model.startsWith("qwen/") ? { reasoning_format: "hidden" } : web ? { tools: [{ type: "browser_search" }], tool_choice: "auto" } : {}
+    });
+  }
   if (gatewayApiKey) list.push({
     name: "Vercel AI Gateway",
     url: "https://ai-gateway.vercel.sh/v1/chat/completions",
@@ -146,13 +142,15 @@ async function stepLabel(reasoning, previous) {
 function stepNarrator(emit) {
   let pending = "";
   let busy = null;
+  let tools = 0; // browser steps started so far; a label says how many came before its thinking
   const labels = [];
   const label = min => {
     if (busy || labels.length >= 8 || pending.trim().length < min) return;
     const chunk = pending.slice(-1500);
+    const at = tools;
     pending = "";
     busy = stepLabel(chunk, labels.slice(-3))
-      .then(text => { if (text) { labels.push(text); emit({ orion_step: text }); } })
+      .then(text => { if (text) { labels.push(text); emit({ orion_step: text, at }); } })
       .catch(() => {})
       .finally(() => { busy = null; });
   };
@@ -170,6 +168,7 @@ function stepNarrator(emit) {
         label(600);
       }
       if (delta.executed_tools || delta.content) label(60); // a stretch of thinking just ended
+      if (delta.executed_tools) tools += delta.executed_tools.filter(t => !t.search_results?.results).length;
       const empty = !delta.content && !delta.executed_tools && !delta.role && !event.choices[0].finish_reason;
       return empty ? "" : "data: " + JSON.stringify(event);
     },
@@ -376,11 +375,10 @@ app.post("/api/chat", requireUser, async (req, res) => {
     ? Math.min(Math.floor(requestedTokens), 4000)
     : { low: 1200, medium: 2000, high: 4000 }[effort];
 
-  const web = req.body?.web === true;
   const webNote = {
     role: "system",
-    content: `You can search the web. Today is ${new Date().toUTCString().slice(0, 16)}. Search for anything current or that you aren't sure of, ` +
-      "and end with the sources you used as markdown links, e.g. [Site name](https://…)."
+    content: `You can search the web. Today is ${new Date().toUTCString().slice(0, 16)}. Search only when the question needs current information ` +
+      "or facts you aren't sure of; answer everything else directly without searching. If you search, end with the sources you used as markdown links, e.g. [Site name](https://…)."
   };
 
   const controller = new AbortController();
@@ -398,7 +396,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     // If every model is rate-limited, wait the few seconds Groq asks for (max 8s) and try once more.
     for (let attempt = 0; attempt < 2 && !upstream; attempt++) {
     if (attempt) { if (!waitMs) break; await sleep(waitMs); }
-    for (const p of providers(hasImages, false, web)) {
+    for (const p of providers(hasImages)) {
       try {
         const r = await fetch(p.url, {
           method: "POST",
@@ -413,7 +411,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
             temperature: 0.7,
             max_completion_tokens: maxTokens,
             stream: true,
-            ...(p.model.startsWith("openai/gpt-oss") && !p.web ? { reasoning_effort: effort } : {}),
+            ...(p.model.startsWith("openai/gpt-oss") ? { reasoning_effort: effort } : {}),
             ...p.extra
           })
         });

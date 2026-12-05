@@ -334,8 +334,9 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 .composer-btn{width:34px;height:34px;border-radius:50%;border:0;background:none;color:var(--muted);display:grid;place-items:center;padding:0}
 .composer-btn:hover{background:var(--hover-strong);color:var(--text)}
 .composer-btn.on{background:var(--betel);color:#1A0E05}
-.web-btn{width:auto;gap:6px;padding:0 10px;font-size:13px;font-weight:500;display:inline-flex;align-items:center}
-.web-btn[aria-pressed=true]{background:var(--raised);color:var(--text);box-shadow:0 0 0 1px var(--focus) inset}
+.web-btn{width:auto;gap:6px;padding:0 12px 0 10px;border-radius:999px;font-size:13px;font-weight:500;display:inline-flex;align-items:center}
+.img-btn{border:1px solid var(--line)}
+.img-btn[aria-pressed=true],.img-btn[aria-pressed=true]:hover{background:var(--betel);border-color:var(--betel);color:var(--bg)}
 .fchip{display:inline-flex;align-items:center;gap:8px;max-width:240px;height:40px;padding:0 10px 0 12px;border:1px solid var(--line);border-radius:var(--r-field);background:var(--surface);font-size:13px;color:var(--text)}
 .fchip b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fchip small{color:var(--faint);flex-shrink:0}
@@ -878,12 +879,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:1;display:grid;plac
                 <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
               </svg>
             </button>
-            <button type="button" class="composer-btn web-btn" id="web" aria-pressed="false" aria-label="Search the web" title="Search the web">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>
-              </svg><span>Search</span>
-            </button>
-            <button type="button" class="composer-btn web-btn" id="imgBtn" aria-pressed="false" aria-label="Make images" title="Let Orion make images">
+            <button type="button" class="composer-btn web-btn img-btn" id="imgBtn" aria-pressed="false" aria-label="Image generation" title="Turn on image generation">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/>
               </svg><span>Image</span>
@@ -1058,7 +1054,6 @@ let cur = null;
 let ctrl = null;
 let signup = false;
 let pend = [];
-let webOn = false;     // Search toggle in the composer
 let imgOn = false;     // Image toggle: Orion can only make pictures while it is on
 let pendFiles = [];   // [{ name, text }] text pulled from PDFs and text files
 let guestDraft = false;
@@ -1737,7 +1732,7 @@ async function stream(messages, onDelta, signal, opts = {}) {
     if (payload === '[DONE]') return true;
     try {
       const event = JSON.parse(payload);
-      if (event?.orion_step) opts.onStep?.(String(event.orion_step)); // a short label of what Orion is thinking about
+      if (event?.orion_step) opts.onStep?.(String(event.orion_step), Number(event.at) || 0); // a short label of what Orion is thinking about
       const d = event?.choices?.[0]?.delta || {};
       if (typeof d.content === 'string' && d.content) onDelta(d.content);
       // Web search: each browser step (search, open page) arrives as it starts and again when done.
@@ -2412,7 +2407,7 @@ function renderThread() {
 
   const priv = !!(cur && cur.private);
   document.body.classList.toggle('private', priv);
-  $('messageInput').placeholder = priv ? 'Ask Orion privately' : 'Ask Orion anything';
+  paintImage();
   paintSend();
 
   if (priv) {
@@ -2453,6 +2448,16 @@ function renderThread() {
   markAnsweredChoices();
 
   $('chatView').scrollTop = $('chatView').scrollHeight;
+}
+
+// Image toggle: a filled chip and its own placeholder make it obvious when pictures are on.
+function paintImage() {
+  const button = $('imgBtn');
+  button.setAttribute('aria-pressed', String(imgOn));
+  button.title = imgOn ? 'Image generation is on. Click to turn it off.' : 'Turn on image generation';
+  button.querySelector('span').textContent = imgOn ? 'Image on' : 'Image';
+  $('messageInput').placeholder = imgOn ? 'Describe the image you want'
+    : cur?.private ? 'Ask Orion privately' : 'Ask Orion anything';
 }
 
 function paintSend() {
@@ -2750,7 +2755,6 @@ function togglePreview(button) {
   button.textContent = 'Close preview';
 }
 
-const NEEDS_WEB = /\b(today|tonight|yesterday|tomorrow|this (week|weekend|month|year)|latest|newest|current(ly)?|right now|news|recent(ly)?|price of|stock|score|weather|forecast|who won|election|release date|202[5-9])\b/i;
 
 function renderThumbs() {
   const container = $('thumbs');
@@ -2953,7 +2957,6 @@ async function send(regenIndex = null) {
   const msgEl = target.closest('.message');
   msgEl.classList.add('gen');
   const lastUser = [...cur.messages].reverse().find(m => m.role === 'user');
-  const web = webOn || NEEDS_WEB.test(lastUser?.content || '');
   const status = msgEl.querySelector('.lg');
   const panel = msgEl.querySelector('.steps');
   const thinking = { secs: 0, steps: [] };
@@ -2968,7 +2971,7 @@ async function send(regenIndex = null) {
   const files = lastUser?.files || [];
   setStatus(files.length ? 'Reading ' + (files.length === 1 ? files[0].name : files.length + ' files')
     : lastUser?.images?.length ? 'Looking at your ' + (lastUser.images.length === 1 ? 'image' : 'images')
-    : web ? 'Searching the web' : 'Thinking');
+    : 'Thinking');
   let accumulated = '';
   const sources = [];
   let frame = 0;
@@ -3010,13 +3013,18 @@ async function send(regenIndex = null) {
           chat_id: cur.private ? null : cur.id,
           msg_index: cur.messages.length - 1,
           memory: !user.guest && !cur.private, // memory is always on and silent for signed-in chats
-          effort: prefs.effort || 'medium',
-          web
+          effort: prefs.effort || 'medium'
         },
         // Live status: the model's latest line of reasoning, or the browser step it is on.
-        onStep: text => {
-          thinking.steps.push({ t: 'note', text: text.slice(0, 60) });
-          setStatus(text);
+        // Labels can arrive late, so each goes after the browser step it followed (`at` = steps before it).
+        onStep: (text, at) => {
+          let index = 0, seen = 0;
+          while (index < thinking.steps.length && (seen < at || thinking.steps[index].t === 'note')) {
+            if (thinking.steps[index].t !== 'note') seen++;
+            index++;
+          }
+          thinking.steps.splice(index, 0, { t: 'note', text: text.slice(0, 60) });
+          if (index === thinking.steps.length - 1) setStatus(text); // only if it is still the latest thing
           redraw();
         },
         onTools: tools => {
@@ -3880,13 +3888,10 @@ function wire() {
     if (event.key === 'Escape' && !$('rowMenu').hidden) closeRowMenu();
   });
   listen('hist', 'scroll', closeRowMenu);
-  click('web', () => {
-    webOn = !webOn;
-    $('web').setAttribute('aria-pressed', String(webOn));
-  });
   click('imgBtn', () => {
     imgOn = !imgOn;
-    $('imgBtn').setAttribute('aria-pressed', String(imgOn));
+    paintImage();
+    $('messageInput').focus();
   });
 
   listen('messages', 'click', event => {
