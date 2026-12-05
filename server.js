@@ -15,9 +15,10 @@ const groqApiKey = process.env.GROQ_API_KEY;
 const openaiApiKey = process.env.OPENAI_API_KEY;
 const gatewayApiKey = process.env.AI_GATEWAY_API_KEY;
 const pollinationsKey = process.env.POLLINATIONS_API_KEY;
-const mistralKey = process.env.MISTRAL_API_KEY;
-// Free plan limits are per model (1 request/second, 1B tokens/month each), so a busy model hands over to the next.
-const mistralModels = (process.env.MISTRAL_MODELS || "mistral-large-latest,mistral-medium-latest,mistral-small-latest").split(",").map(m => m.trim()).filter(Boolean);
+const openrouterKey = process.env.OPENROUTER_API_KEY;
+// openrouter/free picks a free model that supports what the request needs (tools, images).
+// shortcut: free models allow 50 requests a day per account (1,000 after a one-time $10 top-up); past that Groq answers.
+const openrouterModels = (process.env.OPENROUTER_MODELS || "openrouter/free").split(",").map(m => m.trim()).filter(Boolean);
 // Any image model your Pollinations balance can pay for; see enter.pollinations.ai/models.
 const imageModel = process.env.IMAGE_MODEL || "zimage";
 const speechifyKey = process.env.SPEECHIFY_API_KEY;
@@ -26,13 +27,11 @@ const speechifyVoice = process.env.SPEECHIFY_VOICE || "geffen_32"; // any id fro
 const gatewayModel = process.env.AI_GATEWAY_MODEL || "openai/gpt-4o-mini";
 
 // Tried in order: Groq, then Vercel AI Gateway, then OpenAI. Each is used only if the one before it fails.
-function providers(hasImages, small = false, effort = "medium") {
+function providers(hasImages, small = false) {
   const list = [];
-  // Mistral is the main provider for answers. Low effort starts with its smallest model, otherwise its largest.
-  if (mistralKey && !small) {
-    const order = effort === "low" ? [...mistralModels].reverse() : mistralModels;
-    for (const model of order) list.push({ name: "Mistral", url: "https://api.mistral.ai/v1/chat/completions", key: mistralKey, model, mistral: true });
-  }
+  // OpenRouter is the main provider for answers (not for small jobs like titles, to save its daily requests).
+  if (openrouterKey && !small) for (const model of openrouterModels)
+    list.push({ name: "OpenRouter", url: "https://openrouter.ai/api/v1/chat/completions", key: openrouterKey, model, handoff: true });
   // Each Groq model has its own free per-minute token allowance, so trying them in turn multiplies capacity.
   const groqModels = hasImages ? ["qwen/qwen3.8-27b"]
     : small ? ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
@@ -64,7 +63,7 @@ function providers(hasImages, small = false, effort = "medium") {
   return list;
 }
 
-// Mistral's chat API has no built-in web search, so it gets a tool; calling it hands the question to Groq's searching models.
+// OpenRouter's free models have no built-in web search, so they get a tool; calling it hands the question to Groq's searching models.
 const SEARCH_TOOL = {
   type: "function",
   function: {
@@ -73,16 +72,6 @@ const SEARCH_TOOL = {
     parameters: { type: "object", properties: { query: { type: "string", description: "What to search for" } }, required: ["query"] }
   }
 };
-
-// Mistral wants one system message first and image_url as a plain string.
-function forMistral(messages, note) {
-  const system = messages.filter(m => m.role === "system").map(m => m.content).concat(note || []).join("\n\n");
-  const rest = messages.filter(m => m.role !== "system").map(m => !Array.isArray(m.content) ? m : {
-    ...m,
-    content: m.content.map(part => part.type === "image_url" ? { type: "image_url", image_url: part.image_url?.url || part.image_url } : part)
-  });
-  return system ? [{ role: "system", content: system }, ...rest] : rest;
-}
 
 // Reads a streamed reply until it shows what it is: text (returned for forwarding, nothing lost) or a web_search call.
 async function peekStream(body) {
@@ -244,7 +233,7 @@ app.get("/api/health", (req, res) => {
     groqConfigured: Boolean(groqApiKey),
     openaiConfigured: Boolean(openaiApiKey),
     vercelConfigured: Boolean(gatewayApiKey),
-    mistralConfigured: Boolean(mistralKey),
+    openrouterConfigured: Boolean(openrouterKey),
     imageKeyConfigured: Boolean(pollinationsKey),
     imageModel,
     speechConfigured: Boolean(speechifyKey)
@@ -446,8 +435,8 @@ app.post("/api/chat", requireUser, async (req, res) => {
     let provider = null;
     const outgoing = trimHistory(messages);
     let waitMs = 0;
-    let mustSearch = false;        // Mistral asked to search: only Groq's searching models may answer
-    let searchUnavailable = false; // ...and they were busy, so Mistral answers without searching
+    let mustSearch = false;        // OpenRouter asked to search: only Groq's searching models may answer
+    let searchUnavailable = false; // ...and they were busy, so OpenRouter answers without searching
 
     // If every model is rate-limited, wait the few seconds Groq asks for (max 8s) and try once more.
     for (let attempt = 0; attempt < 3 && !upstream; attempt++) {
@@ -456,15 +445,16 @@ app.post("/api/chat", requireUser, async (req, res) => {
       else if (waitMs) await sleep(waitMs);
       else break;
     }
-    for (const p of providers(hasImages, false, effort)) {
+    for (const p of providers(hasImages)) {
       if (mustSearch && !p.web) continue;
       try {
         const canSearch = !hasImages && !searchUnavailable;
-        const body = p.mistral ? {
-          model: p.model,
-          messages: forMistral(outgoing, searchUnavailable
+        const note = !p.handoff ? null : searchUnavailable
             ? "Web search is unavailable right now. Answer from what you know and say that it may be out of date."
-            : canSearch ? `Today is ${new Date().toUTCString().slice(0, 16)}. You have a web_search tool: call it only when the question needs current information or facts you aren't sure of, and answer everything else directly.` : null),
+            : canSearch ? `Today is ${new Date().toUTCString().slice(0, 16)}. You have a web_search tool: call it only when the question needs current information or facts you aren't sure of, and answer everything else directly.` : null;
+        const body = p.handoff ? {
+          model: p.model,
+          messages: note ? [{ role: "system", content: note }, ...outgoing] : outgoing,
           temperature: 0.7,
           max_tokens: maxTokens,
           stream: true,
@@ -489,7 +479,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
           body: JSON.stringify(body)
         });
 
-        if (r.ok && r.body && p.mistral && canSearch) {
+        if (r.ok && r.body && p.handoff && canSearch) {
           const peek = await peekStream(r.body);
           if (peek.search) { mustSearch = true; continue; } // hand over to Groq's searching models
           upstream = { body: peek.body };
