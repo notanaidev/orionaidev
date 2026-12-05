@@ -153,13 +153,23 @@ async function requireUser(req, res, next) {
 // Without POLLINATIONS_API_KEY the page uses free Pollinations directly instead (501 tells it to).
 // shortcut: daily caps live in memory and reset when Render restarts; move to Supabase if someone abuses it.
 const imageUse = new Map();
+const lastImage = new Map(); // user id -> when their last picture started
+const IMAGE_GAP_MS = 60000;  // one picture per person per minute
 app.get("/api/image", requireUser, async (req, res) => {
   if (!pollinationsKey) return res.status(501).json({ error: "Image key not set." });
   const prompt = String(req.query.prompt || "").trim().slice(0, 1800);
   if (!prompt) return res.status(400).json({ error: "Missing prompt." });
   const day = new Date().toISOString().slice(0, 10);
   const used = imageUse.get(req.user.id)?.day === day ? imageUse.get(req.user.id) : { day, n: 0 };
-  if (used.n >= (req.user.is_anonymous ? 5 : 40)) return res.status(429).json({ error: "Daily image limit reached." });
+  if (used.n >= (req.user.is_anonymous ? 5 : 40)) return res.status(429).json({ error: "You've reached today's picture limit. Try again tomorrow." });
+  const previous = lastImage.get(req.user.id) || 0;
+  const waitSecs = Math.ceil((previous + IMAGE_GAP_MS - Date.now()) / 1000);
+  if (waitSecs > 0) {
+    res.set("Retry-After", String(waitSecs));
+    return res.status(429).json({ error: `You can make one picture a minute. Try again in ${waitSecs}s.` });
+  }
+  lastImage.set(req.user.id, Date.now()); // claimed up front so two requests at once can't both pass
+  const release = () => lastImage.set(req.user.id, previous); // failed pictures don't use up the minute
   try {
     const r = await fetch(`https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}?` + new URLSearchParams({
       model: imageModel, width: "1024", height: "1024", seed: String(Number.parseInt(req.query.seed, 10) || 0), nologo: "true"
@@ -167,6 +177,7 @@ app.get("/api/image", requireUser, async (req, res) => {
     const type = r.headers.get("content-type") || "";
     if (!r.ok || !type.startsWith("image/")) {
       console.error("image error", r.status, (await r.text()).slice(0, 200));
+      release();
       // Out of credit or bad key: 501 sends the page to free Pollinations (watermarked) instead of failing.
       if ([401, 402, 403].includes(r.status)) return res.status(501).json({ error: "Image key can't pay." });
       return res.status(503).json({ error: "The image server is busy." });
@@ -176,6 +187,7 @@ app.get("/api/image", requireUser, async (req, res) => {
     res.send(Buffer.from(await r.arrayBuffer()));
   } catch (e) {
     console.error("image failed:", e.message);
+    release();
     res.status(503).json({ error: "The image server is busy." });
   }
 });

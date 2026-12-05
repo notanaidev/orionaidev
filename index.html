@@ -266,7 +266,7 @@ body.private .top-title{color:var(--betel)}
 .message.ai .mc>.t>p[style]{font-family:var(--sans);font-size:14px}
 
 /* thinking: a light sweeps across the label until the first words arrive */
-.lg{display:none;width:max-content;margin-top:6px;font-family:var(--sans);font-size:14.5px;color:transparent;
+.lg{display:none;width:max-content;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:6px;font-family:var(--sans);font-size:14.5px;color:transparent;
   background:linear-gradient(100deg,var(--faint) 40%,var(--text) 50%,var(--faint) 60%) 0 0/300% 100%;-webkit-background-clip:text;background-clip:text;animation:shimmer 1.8s linear infinite}
 .message.gen .t:empty{display:none}
 .message.gen .t:empty+.lg{display:block}
@@ -1378,8 +1378,10 @@ let imageViaBackend = true;    // turned off once the backend says it has no Pol
 async function fetchImage(prompt) {
   const asImage = async res => {
     const blob = res.ok ? await res.blob() : null;
-    if (!blob?.type.startsWith('image/')) throw new Error('busy'); // busy/limit replies are JSON, not pictures
-    return URL.createObjectURL(blob);
+    if (blob?.type.startsWith('image/')) return URL.createObjectURL(blob);
+    // Busy/limit replies are JSON, not pictures. Only our own limit messages are shown as-is.
+    const ours = res.status === 429 && res.url.startsWith(CFG.API.replace(/\/chat$/, '/image'));
+    throw new Error((ours && (await res.json().catch(() => ({}))).error) || 'The image server is busy. Try again in a moment.');
   };
   if (imageViaBackend) {
     if (!user?.guest) await sb('/auth/v1/user').catch(() => {}); // refreshes an expired session first
@@ -1403,7 +1405,10 @@ function loadImages(root) {
       fig.querySelector('img').src = url;
       fig.querySelector('a').href = url;
       fig.className = 'gen-img';
-    }, () => { fig.className = 'gen-img failed'; });
+    }, err => {
+      fig.querySelector('.gen-img-err').textContent = err.message;
+      fig.className = 'gen-img failed';
+    });
   });
 }
 const imageTagsToLinks = text => String(text).replace(IMAGE_TAG, (_, p) => imageUrl(p));
@@ -1696,10 +1701,12 @@ async function stream(messages, onDelta, signal, opts = {}) {
     try {
       const d = JSON.parse(payload)?.choices?.[0]?.delta || {};
       if (typeof d.content === 'string' && d.content) onDelta(d.content);
-      // Web search: the pages Groq's browser tool opened arrive alongside the text.
-      if (d.executed_tools && opts.onSources) {
+      if (typeof d.reasoning === 'string' && d.reasoning) opts.onReasoning?.(d.reasoning);
+      // Web search: each browser step (search, open page) arrives as it starts and again when done.
+      if (d.executed_tools) {
+        opts.onTools?.(d.executed_tools);
         const urls = JSON.stringify(d.executed_tools).match(/https?:\/\/[^"\\\s)]+/g) || [];
-        if (urls.length) opts.onSources(urls);
+        if (urls.length && opts.onSources) opts.onSources(urls);
       }
     } catch {}
     return false;
@@ -2808,7 +2815,13 @@ async function send(regenIndex = null) {
   msgEl.classList.add('gen');
   const lastUser = [...cur.messages].reverse().find(m => m.role === 'user');
   const web = webOn || NEEDS_WEB.test(lastUser?.content || '');
-  if (web) msgEl.querySelector('.lg').textContent = 'Searching the web';
+  const status = msgEl.querySelector('.lg');
+  const setStatus = text => { if (text) status.textContent = text; };
+  const files = lastUser?.files || [];
+  setStatus(files.length ? 'Reading ' + (files.length === 1 ? files[0].name : files.length + ' files')
+    : lastUser?.images?.length ? 'Looking at your ' + (lastUser.images.length === 1 ? 'image' : 'images')
+    : web ? 'Searching the web' : 'Thinking');
+  let thought = '';
   let accumulated = '';
   const sources = [];
   let frame = 0;
@@ -2847,6 +2860,27 @@ async function send(regenIndex = null) {
           memory: !user.guest && !cur.private, // memory is always on and silent for signed-in chats
           effort: prefs.effort || 'medium',
           web
+        },
+        // Live status: the model's latest line of reasoning, or the browser step it is on.
+        onReasoning: text => {
+          thought += text;
+          const line = thought.split(/(?<=[.!?])\s*(?=[A-Z])|(?<=[.!?])\s+|\n+/).map(s => s.trim()).filter(s => s.length > 3).at(-1);
+          if (line && !/memor|remember|recall|earlier chat|previous (chat|conversation)/i.test(line)) setStatus(line);
+        },
+        onTools: tools => {
+          for (const tool of tools) {
+            let args = {};
+            try { args = JSON.parse(tool.arguments || '{}'); } catch {}
+            const done = tool.search_results?.results != null;
+            if (tool.name === 'browser.search') {
+              setStatus(done ? 'Reading ' + tool.search_results.results.length + ' results' : args.query ? 'Searching for “' + args.query + '”' : 'Searching the web');
+            } else if (tool.name === 'browser.open') {
+              const url = String(tool.output || '').match(/URL: (https?:\/\/[^\s\\]+)/)?.[1];
+              setStatus(url ? 'Reading ' + new URL(url).hostname.replace(/^www\./, '') : 'Opening a page');
+            } else if (tool.name === 'browser.find') {
+              setStatus(args.pattern ? 'Looking for “' + args.pattern + '” on the page' : 'Looking through the page');
+            }
+          }
         },
         onSources: urls => {
           for (const u of urls) {
