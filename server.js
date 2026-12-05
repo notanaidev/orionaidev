@@ -204,11 +204,13 @@ app.post("/api/chat", requireUser, async (req, res) => {
     messages.splice(messages[0]?.role === "system" ? 1 : 0, 0, { role: "system", content: system });
   }
 
-  // Code Mode asks for a longer reply (max_tokens). Default 1500, never above 4000.
+  // Effort picker: how long the gpt-oss models reason, and a reply budget to match.
+  // Each budget plus ~3k tokens of history stays under the free plan's 8k tokens a minute.
+  const effort = ["low", "medium", "high"].includes(req.body?.effort) ? req.body.effort : "medium";
   const requestedTokens = Number(req.body?.max_tokens);
   const maxTokens = Number.isFinite(requestedTokens) && requestedTokens > 0
     ? Math.min(Math.floor(requestedTokens), 4000)
-    : 1500;
+    : { low: 1200, medium: 2000, high: 4000 }[effort];
 
   const web = req.body?.web === true;
   const webNote = {
@@ -247,6 +249,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
             temperature: 0.7,
             max_completion_tokens: maxTokens,
             stream: true,
+            ...(p.model.startsWith("openai/gpt-oss") && !p.web ? { reasoning_effort: effort } : {}),
             ...p.extra
           })
         });

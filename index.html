@@ -88,19 +88,19 @@ svg{display:block}
 .go.quiet:hover{background:var(--hover)}
 .alt{background:none;border:0;color:var(--muted);font-size:13.5px;font-weight:500;padding:6px 2px;border-radius:var(--r-ctl)}
 .alt:hover{color:var(--text)}
-.field,#auth input,.card input,.card textarea{
+.field,#auth input,.card input,.card textarea,.project-panel textarea,.share-link input{
   width:100%;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-field);
   padding:11px 13px;font-size:15px;color:var(--text);outline:none;
 }
-#auth input::placeholder,.card input::placeholder,.card textarea::placeholder{color:var(--faint)}
-#auth input:focus,.card input:focus,.card textarea:focus{border-color:var(--focus);box-shadow:none}
+#auth input::placeholder,.card input::placeholder,.card textarea::placeholder,.project-panel textarea::placeholder{color:var(--faint)}
+#auth input:focus,.card input:focus,.card textarea:focus,.project-panel textarea:focus{border-color:var(--focus);box-shadow:none;outline:none}
 .card textarea{resize:vertical;min-height:84px;line-height:1.5}
 .seg{display:flex;padding:3px;gap:2px;border-radius:var(--r-field);background:var(--sunken);border:1px solid var(--line)}
 .seg button{flex:1;background:none;border:0;border-radius:7px;padding:7px 10px;color:var(--muted);font-size:13.5px;font-weight:500}
 .seg button:hover{color:var(--text)}
 .seg button.on{background:var(--raised);color:var(--text);box-shadow:0 1px 0 var(--line-strong) inset,0 1px 2px rgba(0,0,0,.18)}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chips button{background:none;border:1px solid var(--line-strong);border-radius:999px;padding:6px 13px;color:var(--muted);font-size:13.5px;font-weight:500}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.chips button{background:none;border:1px solid var(--line-strong);border-radius:var(--r-field);padding:8px 10px;color:var(--muted);font-size:13.5px;font-weight:500}
 .chips button:hover{color:var(--text);border-color:var(--faint)}
 .chips button.on{background:var(--raised);color:var(--text);border-color:var(--focus)}
 .x{width:32px;height:32px;display:grid;place-items:center;background:none;border:0;color:var(--muted);font-size:15px;border-radius:var(--r-ctl);line-height:1}
@@ -144,7 +144,23 @@ body.private #privBtn .icon-wrap,#privBtn:hover .icon-wrap{color:var(--betel)}
 
 .sidebar-label{padding:12px 10px 4px;color:var(--muted);font-size:12.5px;font-weight:500;flex-shrink:0}
 .hist{flex:1;min-height:0;overflow-y:auto;margin:0 -6px;padding:0 6px}
-.hist>div:not(.hi){padding:6px 10px!important;color:var(--faint)!important}
+.hist-label{display:flex;align-items:center;justify-content:space-between;margin:16px 0 2px;padding:0 4px 0 10px;font-size:12px;font-weight:500;color:var(--faint);letter-spacing:.01em}
+.hist-label:first-child{margin-top:6px}
+.hist-add{width:24px;height:24px;border:0;border-radius:var(--r-ctl);background:none;color:var(--faint);display:grid;place-items:center;padding:0}
+.hist-add:hover{background:var(--hover-strong);color:var(--text)}
+.hist-empty{margin:2px 0 4px;padding:4px 10px;font-size:12.5px;line-height:1.45;color:var(--faint)}
+.ho.proj{display:flex;align-items:center;gap:9px}
+.ho.proj svg{flex:0 0 14px;color:var(--faint)}
+.ho.proj span{overflow:hidden;text-overflow:ellipsis}
+.ho-edit{flex:1;min-width:0;margin:1px 0;padding:6px 9px;border:1px solid var(--focus);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:13.5px;outline:none}
+.row-menu{position:fixed;z-index:60;min-width:200px;max-width:260px;padding:5px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);box-shadow:var(--float);animation:pop .12s var(--ease)}
+.row-menu button{display:flex;align-items:center;gap:10px;width:100%;padding:7px 10px;border:0;border-radius:8px;background:none;color:var(--text);font-size:13.5px;text-align:left}
+.row-menu button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row-menu button svg{flex:0 0 14px;color:var(--muted)}
+.row-menu button:hover,.row-menu button:focus-visible{background:var(--hover-strong);outline:none}
+.row-menu .danger,.row-menu .danger svg{color:var(--err)}
+.row-menu .menu-label{margin:8px 10px 3px;font-size:11.5px;font-weight:500;color:var(--faint)}
+.row-menu hr{border:0;border-top:1px solid var(--line);margin:5px 4px}
 .hi{position:relative;display:flex}
 .ho{flex:1;min-width:0;padding:7px 30px 7px 10px;border:0;border-radius:8px;background:none;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13.5px;color:var(--muted)}
 .ho:hover{background:var(--hover);color:var(--text)}
@@ -152,9 +168,9 @@ body.private #privBtn .icon-wrap,#privBtn:hover .icon-wrap{color:var(--betel)}
 body[data-view=study] .ho.sel{background:none;color:var(--muted)}
 .ho.priv{display:flex;align-items:center;gap:8px;color:var(--betel)}
 .ho.priv svg{flex:0 0 14px}
-.hd{position:absolute;right:4px;top:4px;border:0;background:none;color:var(--faint);padding:4px 7px;opacity:0;font-size:15px;border-radius:var(--r-ctl);line-height:1}
-.hi:hover .hd,.hd:focus-visible{opacity:1}
-.hd:hover{color:var(--err);background:var(--err-soft)}
+.hd{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;background:none;color:var(--faint);padding:0;display:grid;place-items:center;opacity:0;border-radius:var(--r-ctl)}
+.hi:hover .hd,.hd:focus-visible,.ho.sel+.hd{opacity:1}
+.hd:hover{color:var(--text);background:var(--hover-strong)}
 
 .sidebar-footer{border-top:1px solid var(--line);padding:8px 0 0;margin-top:8px;flex-shrink:0}
 .sidebar-item{display:flex;align-items:center;gap:11px;width:100%;padding:8px 10px;border:0;border-radius:8px;background:none;text-align:left;font-size:13.5px;font-weight:500;color:var(--muted);white-space:nowrap}
@@ -170,6 +186,41 @@ body[data-view=study] .ho.sel{background:none;color:var(--muted)}
 .topbar{position:absolute;top:0;left:0;right:0;height:56px;display:flex;align-items:center;gap:8px;padding:0 20px;z-index:5;background:linear-gradient(var(--bg) 70%,transparent)}
 .topbar-btn{width:34px;height:34px;border-radius:var(--r-ctl);border:0;background:none;color:var(--muted);display:none;place-items:center;padding:0}
 .topbar-btn:hover{background:var(--hover);color:var(--text)}
+.top-share{margin-left:auto;display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border:1px solid var(--line-strong);border-radius:var(--r-field);background:var(--bg);color:var(--text);font-size:13.5px;font-weight:500}
+.top-share:hover{background:var(--hover)}
+.top-title .crumb{border:0;background:none;padding:0;font:inherit;color:var(--faint)}
+.top-title .crumb:hover{color:var(--text);text-decoration:underline;text-underline-offset:3px}
+.project{flex:1;overflow-y:auto;padding:72px 24px 48px}
+.project-inner{width:min(760px,100%);margin:0 auto;display:flex;flex-direction:column;align-items:flex-start}
+.project-name{width:100%;margin:0 0 18px;padding:2px 0;border:0;border-bottom:1px solid transparent;background:none;color:var(--text);font-family:var(--serif);font-size:36px;letter-spacing:-.015em;outline:none}
+.project-name:hover{border-bottom-color:var(--line)}
+.project-name:focus{border-bottom-color:var(--focus)}
+.project-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:16px;width:100%;margin-top:28px}
+.project-panel{display:flex;flex-direction:column;gap:8px;padding:18px;border:1px solid var(--line);border-radius:var(--r-panel);background:var(--surface)}
+.project-panel h2,.project-chats-title{margin:0;font-size:14px;font-weight:600;color:var(--text)}
+.project-hint{margin:0 0 4px;font-size:13px;color:var(--faint)}
+.project-panel textarea{min-height:140px;resize:vertical;line-height:1.5;background:var(--bg)}
+.project-saved{margin:0;min-height:16px;font-size:12px;color:var(--faint)}
+.project-files{display:flex;flex-direction:column;gap:6px}
+.project-files .fchip{max-width:none}
+.project-files .fchip b{flex:1}
+.project-panel .go.quiet{align-self:flex-start;padding:8px 14px;font-size:13.5px}
+.project-chats-title{margin-top:36px}
+.project-chats{display:flex;flex-direction:column;width:100%;margin:10px 0 28px;border-top:1px solid var(--line)}
+.project-chats button{display:flex;justify-content:space-between;gap:16px;padding:13px 4px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--text);font-size:14.5px;text-align:left}
+.project-chats button:hover{background:var(--hover)}
+.project-chats time{flex-shrink:0;font-size:13px;color:var(--faint)}
+.project-chats p{margin:14px 4px;font-size:14px;color:var(--faint)}
+.danger-text{color:var(--err)}
+.share-card{max-width:460px}
+.share-body{display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding:18px 24px 22px}
+.share-body p{margin:0;font-size:14px;line-height:1.5;color:var(--muted)}
+.share-link{display:flex;gap:8px;width:100%}
+.share-link input{flex:1;min-width:0;font-size:13.5px}
+.share-link .go{flex-shrink:0;padding:10px 14px;font-size:13.5px}
+body.shared .sidebar,body.shared #composerWrap,body.shared .top-share,body.shared .topbar-btn,body.shared .act .regen,body.shared .act .edit{display:none!important}
+.shared-bar{position:sticky;bottom:0;display:flex;align-items:center;justify-content:center;gap:14px;padding:14px 20px 18px;background:linear-gradient(transparent,var(--bg) 35%);font-size:13.5px;color:var(--faint)}
+.shared-bar a{color:var(--text);font-weight:500}
 .main.sidebar-hidden .topbar-btn{display:grid}
 .top-title{margin:0;font-size:14.5px;font-weight:500;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw}
 body.private .top-title{color:var(--betel)}
@@ -182,12 +233,10 @@ body.private .top-title{color:var(--betel)}
 .main.empty .cw{padding-top:0}
 
 .welcome{display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 20px 32px}
-.welcome-logo{width:64px;height:64px;margin-bottom:24px;background:var(--logo) center/contain no-repeat;animation:rise 1.2s var(--ease) both}
+.welcome-logo{flex:0 0 auto;width:.82em;height:.82em;background:var(--logo) center/contain no-repeat;animation:rise 1s var(--ease) both}
 @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-.welcome h1{margin:0;font-family:var(--serif);font-size:38px;font-weight:400;letter-spacing:-.015em;line-height:1.15;max-width:22ch;text-wrap:balance}
-.welcome .sug{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:30px;width:min(560px,100%)}
-.welcome .sug button{padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-field);background:transparent;font-size:14px;color:var(--muted);text-align:left}
-.welcome .sug button:hover{border-color:var(--line-strong);background:var(--surface);color:var(--text)}
+.welcome h1{display:flex;align-items:center;justify-content:center;gap:.4em;margin:0;font-family:var(--serif);font-size:40px;font-weight:400;letter-spacing:-.015em;line-height:1.15;max-width:24ch;text-wrap:balance}
+.welcome-sub{margin:10px 0 0;font-size:14px;color:var(--faint)}
 
 .message{display:flex;margin-bottom:22px;animation:enter .2s var(--ease)}
 @keyframes enter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
@@ -229,7 +278,10 @@ body.private .top-title{color:var(--betel)}
 
 .act{display:flex;gap:2px;margin:6px 0 0 -8px;opacity:0;transition:opacity .15s}
 .message:hover .act,.message:last-child .act,.act:focus-within{opacity:1}
-.ab{display:inline-flex;align-items:center;gap:6px;background:none;border:0;color:var(--faint);font-family:var(--sans);padding:5px 8px;border-radius:var(--r-ctl);font-size:12.5px;font-weight:500}
+.ab{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:30px;height:30px;background:none;border:0;color:var(--faint);font-family:var(--sans);padding:0 8px;border-radius:var(--r-ctl);font-size:12.5px;font-weight:500}
+.ab svg{width:15px;height:15px}
+.ab span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ab.say span{position:static;width:auto;height:auto;clip-path:none}
 .ab:hover,.ab.on{background:var(--hover);color:var(--text)}
 
 .priv-note{display:flex;align-items:center;justify-content:center;gap:8px;width:fit-content;max-width:100%;margin:0 auto 24px;padding:6px 14px;border-radius:999px;background:var(--betel-soft);color:var(--betel);font-size:13px;font-weight:500}
@@ -267,6 +319,18 @@ body.private .top-title{color:var(--betel)}
 .files{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
 .code-head .code-btns{display:flex;gap:2px}
 .code-preview{display:block;width:100%;height:380px;border:0;border-top:1px solid var(--line);background:#fff;resize:vertical}
+.effort{position:relative;margin-right:2px}
+.effort-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 8px 0 10px;border:0;border-radius:var(--r-field);background:none;color:var(--text);font-size:13.5px;font-weight:500}
+.effort-btn .effort-level{color:var(--faint);font-weight:400}
+.effort-btn svg{color:var(--faint)}
+.effort-btn:hover,.effort-btn[aria-expanded=true]{background:var(--hover-strong)}
+.effort-menu{position:absolute;right:0;bottom:calc(100% + 8px);z-index:30;width:282px;padding:6px;border:1px solid var(--line-strong);border-radius:var(--r-panel);background:var(--surface);box-shadow:var(--float);animation:pop .14s var(--ease)}
+.effort-menu p{margin:6px 10px 8px;font-size:13px;line-height:1.45;color:var(--muted)}
+.effort-menu button{display:flex;align-items:center;justify-content:space-between;width:100%;padding:8px 10px;border:0;border-radius:var(--r-field);background:none;color:var(--text);font-size:14px;text-align:left}
+.effort-menu button:hover,.effort-menu button:focus-visible{background:var(--hover-strong);outline:none}
+.effort-menu small{margin-left:8px;padding:2px 7px;border-radius:6px;background:var(--raised);color:var(--muted);font-size:11.5px;font-weight:500}
+.effort-menu .tick{visibility:hidden;color:var(--text)}
+.effort-menu button[aria-checked=true] .tick{visibility:visible}
 .send-btn{width:34px;height:34px;border-radius:50%;border:0;background:var(--hover-strong);color:var(--faint);display:grid;place-items:center;padding:0}
 .send-btn.ready{background:var(--rigel);color:var(--rigel-ink)}
 .send-btn.ready:hover{background:var(--rigel-hover)}
@@ -456,8 +520,6 @@ body.private .top-title{color:var(--betel)}
 .sources span{color:var(--faint);margin-right:2px}
 .sources a{padding:3px 10px;border:1px solid var(--line);border-radius:999px;color:var(--muted);text-decoration:none;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sources a:hover{color:var(--text);border-color:var(--line-strong)}
-.recall{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-family:var(--sans);font-size:12.5px;font-weight:500;color:var(--faint)}
-.recall::before{content:'';width:14px;height:14px;flex:0 0 14px;background:var(--logo) center/contain no-repeat;opacity:.8}
 
 /* interactive options */
 .choice{margin:4px 0 2px;padding:16px;border:1px solid var(--line-strong);border-radius:var(--r-panel);background:var(--surface);font-family:var(--sans);max-width:560px;animation:enter .2s var(--ease)}
@@ -487,24 +549,16 @@ body.private .top-title{color:var(--betel)}
 .message.gen .choice{pointer-events:none}
 
 /* memory settings */
-.switch-row{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin:0;cursor:pointer}
-.switch-copy{display:flex;flex-direction:column;gap:3px}
-.switch-copy .set-lab{margin:0;color:var(--text)}
-.switch-copy .set-hint{margin:0}
-.switch-row input{appearance:none;flex:0 0 38px;width:38px;height:22px;margin:2px 0 0;border-radius:99px;background:var(--hover-strong);border:1px solid var(--line-strong);position:relative;cursor:pointer;transition:background .15s}
-.switch-row input::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--muted);transition:transform .18s var(--ease),background .15s}
-.switch-row input:checked{background:var(--rigel);border-color:var(--rigel)}
-.switch-row input:checked::after{transform:translateX(16px);background:var(--rigel-ink)}
-.mem-list{display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;margin-top:4px}
-.mem-item{display:flex;align-items:flex-start;gap:10px;padding:9px 6px 9px 12px;border:1px solid var(--line);border-radius:var(--r-field);font-size:13.5px;line-height:1.45;transition:opacity .15s}
-.mem-item.busy{opacity:.5}
-.mem-cat{flex:0 0 auto;font-size:11.5px;font-weight:600;color:var(--muted);padding:2px 7px;border-radius:999px;background:var(--hover-strong);margin-top:1px}
-.mem-text{flex:1;min-width:0;overflow-wrap:anywhere}
-.mem-item .x{width:26px;height:26px;font-size:12px;flex:0 0 26px}
-.mem-empty{margin:0;font-size:13px;color:var(--faint)}
-#memClear{align-self:flex-start;color:var(--err)}
 
 /* ---------- responsive ---------- */
+@media (max-width:480px){
+  .project-grid{grid-template-columns:1fr}
+  .project-name{font-size:30px}
+  .top-share{padding:0 10px}
+  .effort-btn>span:first-child{display:none}
+  .web-btn span{display:none}
+  .web-btn{width:34px;padding:0;justify-content:center}
+}
 @media (max-width:1024px){
   .welcome h1{font-size:34px}
 }
@@ -518,7 +572,6 @@ body.private .top-title{color:var(--betel)}
   .chat{padding:4px 16px 12px}
   .cw{padding:4px 10px calc(10px + env(safe-area-inset-bottom))}
   .welcome h1{font-size:30px}
-  .welcome-logo{width:52px;height:52px;margin-bottom:18px}
   .message.user .uwrap{max-width:88%}
   .message.ai .mc{font-size:17px}
   #studyView{padding:8px 16px 32px}
@@ -528,8 +581,6 @@ body.private .top-title{color:var(--betel)}
   .tools{order:-1;justify-content:flex-end;padding:0}
 }
 @media (max-width:480px){
-  .welcome .sug{grid-template-columns:1fr}
-  .welcome .sug button:nth-child(n+3){display:none}
   .card{max-height:100%}
   .modal{padding:10px}
 }
@@ -607,19 +658,6 @@ body.private .top-title{color:var(--betel)}
       <textarea id="about" maxlength="500" rows="3" placeholder="e.g. I'm learning Spanish. Explain things with examples."></textarea>
     </section>
 
-    <section class="set-sec" id="memorySection">
-      <h3>Memory</h3>
-      <label class="switch-row" for="memOn">
-        <span class="switch-copy">
-          <span class="set-lab">Remember things across chats</span>
-          <span class="set-hint">Orion saves useful facts about you and brings up related past chats on its own. Say “forget…” to remove a note.</span>
-        </span>
-        <input type="checkbox" id="memOn" role="switch">
-      </label>
-      <div id="memList" class="mem-list" aria-live="polite"></div>
-      <button class="alt" type="button" id="memClear" hidden>Forget everything</button>
-    </section>
-
     <section class="set-sec" id="passwordSection">
       <h3>Account</h3>
       <label for="newPw">Change password</label>
@@ -632,6 +670,23 @@ body.private .top-title{color:var(--betel)}
 
     <div class="set-foot">
       <button class="go" id="ssave">Save changes</button>
+    </div>
+  </div>
+</div>
+
+<div id="shareModal" class="modal" hidden>
+  <div class="card share-card" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+    <div class="hdr">
+      <h2 id="shareTitle">Share chat</h2>
+      <button class="x" id="shareClose" type="button" aria-label="Close">✕</button>
+    </div>
+    <div class="share-body">
+      <p id="shareNote">Anyone with the link can read this chat. Messages you send later won’t show until you share again.</p>
+      <div class="share-link">
+        <input id="shareUrl" readonly aria-label="Share link">
+        <button class="go" id="shareCopy" type="button">Copy link</button>
+      </div>
+      <button class="alt danger-text" id="shareStop" type="button">Stop sharing</button>
     </div>
   </div>
 </div>
@@ -684,7 +739,6 @@ body.private .top-title{color:var(--betel)}
       <input id="chatSearch" type="search" placeholder="Search chats" autocomplete="off">
     </div>
 
-    <div class="sidebar-label">Recent</div>
     <div id="hist" class="hist"></div>
 
     <div class="sidebar-footer">
@@ -714,6 +768,7 @@ body.private .top-title{color:var(--betel)}
     </div>
   </aside>
   <div class="scrim" id="scrim" aria-hidden="true"></div>
+  <div class="row-menu" id="rowMenu" role="menu" hidden></div>
 
   <main class="main">
     <header class="topbar">
@@ -723,10 +778,45 @@ body.private .top-title{color:var(--betel)}
         </svg>
       </button>
       <h1 id="topTitle" class="top-title">New chat</h1>
+      <button class="top-share" id="shareBtn" type="button" hidden>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4M12 2v14"/></svg>
+        Share
+      </button>
     </header>
 
     <section id="chatView" class="chat">
       <div id="messages" class="msgs"></div>
+    </section>
+
+    <section id="projectView" class="project" hidden>
+      <div class="project-inner">
+        <input id="projName" class="project-name" maxlength="80" aria-label="Project name" autocomplete="off">
+        <button class="go" id="projNewChat" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          New chat in project
+        </button>
+
+        <div class="project-grid">
+          <div class="project-panel">
+            <h2>Instructions</h2>
+            <p class="project-hint">Orion follows these in every chat in this project.</p>
+            <textarea id="projInstr" rows="6" maxlength="4000" placeholder="e.g. I'm revising for my chemistry final. Quiz me and keep answers short."></textarea>
+            <p class="project-saved" id="projSaved" aria-live="polite"></p>
+          </div>
+          <div class="project-panel">
+            <h2>Files</h2>
+            <p class="project-hint">Notes, PDFs or code Orion can refer to.</p>
+            <div id="projFiles" class="project-files"></div>
+            <input type="file" id="projFileInput" multiple hidden accept=".pdf,.txt,.md,.csv,.json,.html,.htm,.css,.js,.ts,.jsx,.tsx,.py,.java,.c,.cpp,.cs,.go,.rs,.rb,.php,.sql,.xml,.yml,.yaml,.log">
+            <button class="go quiet" id="projAddFile" type="button">Add files</button>
+          </div>
+        </div>
+
+        <h2 class="project-chats-title">Chats</h2>
+        <div id="projChats" class="project-chats"></div>
+
+        <button class="alt danger-text" id="projDelete" type="button">Delete project</button>
+      </div>
     </section>
 
     <div id="composerWrap" class="cw">
@@ -756,6 +846,18 @@ body.private .top-title{color:var(--betel)}
           </div>
 
           <div class="composer-right">
+            <div class="effort">
+              <button type="button" class="effort-btn" id="effort" aria-haspopup="menu" aria-expanded="false" aria-label="Response effort">
+                <span>Orion</span><span class="effort-level" id="effortLevel">Medium</span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+              </button>
+              <div class="effort-menu" id="effortMenu" role="menu" hidden>
+                <p>Higher effort means more thorough answers, but takes longer and uses your limits faster.</p>
+                <button type="button" role="menuitemradio" data-effort="low"><span>Low</span><svg class="tick" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+                <button type="button" role="menuitemradio" data-effort="medium"><span>Medium <small>Recommended</small></span><svg class="tick" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+                <button type="button" role="menuitemradio" data-effort="high"><span>High</span><svg class="tick" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+              </div>
+            </div>
             <button type="button" class="composer-btn" id="voice" aria-pressed="false" aria-label="Voice conversation" title="Talk with Orion">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/>
@@ -951,6 +1053,21 @@ const LENGTHS = {
   detailed: 'Give thorough, detailed answers with examples where useful.'
 };
 
+// shortcut: project files are cut to ~4k characters in total so every message fits the free plan's
+// per-minute token limit; raise PROJECT_FILE_CHARS on the paid Groq tier.
+const PROJECT_FILE_CHARS = 4000;
+function projectPrompt() {
+  const project = cur && !cur.private ? projects.find(p => p.id === cur.project_id) : null;
+  if (!project) return '';
+  let out = '\n\nThis chat is part of the project "' + project.name + '".';
+  if (project.instructions) out += ' Project instructions: ' + project.instructions;
+  if (project.files.length) {
+    const each = Math.floor(PROJECT_FILE_CHARS / project.files.length);
+    out += ' Project files for reference:\n' + project.files.map(f => '[' + f.name + ']\n' + f.text.slice(0, each)).join('\n\n');
+  }
+  return out;
+}
+
 function sysPrompt() {
   const name = nameOf(user);
   return [
@@ -959,7 +1076,8 @@ function sysPrompt() {
     name ? `The user's name is ${name}. Address them by that name naturally, but not in every message.` : '',
     PERSONALITIES[prefs.personality],
     LENGTHS[prefs.length],
-    prefs.about ? 'The user also asked you to follow these instructions: ' + prefs.about : ''
+    prefs.about ? 'The user also asked you to follow these instructions: ' + prefs.about : '',
+    projectPrompt()
   ].filter(Boolean).join(' ');
 }
 
@@ -1110,7 +1228,7 @@ const Store = {
   async load() {
     if (user.guest) return LS.get('lz_chats_guest', []);
 
-    const res = await sb('/rest/v1/chats?select=id,title,messages,updated_at&order=updated_at.desc');
+    const res = await sb('/rest/v1/chats?select=id,title,messages,updated_at,pinned,project_id&order=updated_at.desc');
     if (!res.ok) throw new Error('Could not load chats (' + res.status + ').');
 
     const data = await res.json();
@@ -1135,10 +1253,44 @@ const Store = {
         user_id: user.id,
         title: chat.title,
         messages: chat.messages,
-        updated_at: chat.updated_at
+        updated_at: chat.updated_at,
+        pinned: !!chat.pinned,
+        project_id: chat.project_id || null
       })
     });
     if (!res.ok) throw new Error('Could not save chat (' + res.status + ').');
+  },
+
+  // Change a few fields without bumping updated_at, so pinning or renaming doesn't reorder the list.
+  async patch(chat, fields) {
+    Object.assign(chat, fields);
+    if (user.guest) { LS.set('lz_chats_guest', chats); return; }
+    const res = await sb('/rest/v1/chats?id=eq.' + encodeURIComponent(chat.id), {
+      method: 'PATCH',
+      body: JSON.stringify(fields)
+    });
+    if (!res.ok) throw new Error('Could not update chat (' + res.status + ').');
+  },
+
+  async loadProjects() {
+    if (user.guest) return [];
+    const res = await sb('/rest/v1/projects?select=id,name,instructions,files,updated_at&order=updated_at.desc');
+    return res.ok ? res.json() : [];
+  },
+
+  async saveProject(project) {
+    project.updated_at = new Date().toISOString();
+    const res = await sb('/rest/v1/projects', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates' },
+      body: JSON.stringify({ id: project.id, user_id: user.id, name: project.name, instructions: project.instructions, files: project.files, updated_at: project.updated_at })
+    });
+    if (!res.ok) throw new Error('Could not save project (' + res.status + ').');
+  },
+
+  async delProject(id) {
+    const res = await sb('/rest/v1/projects?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+    if (!res.ok) throw new Error('Could not delete project (' + res.status + ').');
   },
 
   async del(id) {
@@ -1369,20 +1521,6 @@ function markAnsweredChoices() {
   });
 }
 
-// ---------- Memory note shown above a reply ----------
-function memoryNote(res) {
-  let info;
-  try { info = JSON.parse(decodeURIComponent(res.headers.get('X-Orion-Memory') || '')); } catch { return ''; }
-  if (!info) return '';
-  const parts = [];
-  if (info.chats?.length) parts.push('Recalled from ' + listJoin(info.chats.map(c => '“' + (c.title || 'an earlier chat') + '”')));
-  else if (info.searched) parts.push('Searched past chats, found no match');
-  if (info.saved === 'saved') parts.push('Saved to memory');
-  if (info.saved === 'updated') parts.push('Updated a memory');
-  if (info.forgot) parts.push('Forgot ' + info.forgot + (info.forgot === 1 ? ' memory' : ' memories'));
-  return parts.join('. ');
-}
-
 function showSources(target, urls) {
   if (!urls?.length) return;
   const box = document.createElement('div');
@@ -1405,14 +1543,6 @@ function showSources(target, urls) {
     box.appendChild(a);
   }
   target.parentNode.insertBefore(box, target.nextSibling);
-}
-
-function showRecall(target, text) {
-  if (!text) return;
-  const el = document.createElement('div');
-  el.className = 'recall';
-  el.textContent = text;
-  target.parentNode.insertBefore(el, target);
 }
 
 async function getGuestToken() {
@@ -1591,8 +1721,68 @@ function filteredChats() {
 function paintTitle() {
   const el = $('topTitle');
   if (!el) return;
-  el.textContent = document.body.dataset.view === 'study' ? 'Study'
-    : !cur ? 'New chat' : cur.private ? 'Private chat' : (cur.title || 'New chat');
+  const view = document.body.dataset.view;
+  const project = view === 'chat' && !cur?.private ? projects.find(p => p.id === (cur ? cur.project_id : activeProjectId)) : null;
+  el.replaceChildren();
+  if (project) {
+    const crumb = document.createElement('button');
+    crumb.className = 'crumb';
+    crumb.textContent = project.name;
+    crumb.onclick = () => showProject(project.id);
+    el.append(crumb, document.createTextNode(' / '));
+  }
+  el.append(view === 'study' ? 'Study' : view === 'project' ? 'Project'
+    : !cur ? 'New chat' : cur.private ? 'Private chat' : (cur.title || 'New chat'));
+  const share = $('shareBtn');
+  if (share) share.hidden = !(view === 'chat' && cur && !cur.private && cur.messages.length && !user.guest);
+}
+
+let projects = [];
+let activeProjectId = null;   // project a brand-new chat will be created in
+
+const projectOf = chat => chat && chat.project_id ? projects.find(p => p.id === chat.project_id) : null;
+
+function dateGroup(iso) {
+  const t = new Date(iso || 0);
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const days = (today - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5;
+  return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : days < 7 ? 'Previous 7 days' : 'Older';
+}
+
+function openChat(chat) {
+  if (ctrl) return;
+  cur = chat;
+  activeProjectId = chat.project_id || null;
+  cancelEdit();
+  showView('chat');
+  renderThread();
+  renderList();
+  $('sidebar').classList.remove('open');
+}
+
+function chatRow(chat) {
+  const row = document.createElement('div');
+  row.className = 'hi';
+  const open = document.createElement('button');
+  open.className = 'ho' + (cur && cur.id === chat.id ? ' sel' : '');
+  open.textContent = chat.title || 'New chat';
+  open.title = open.textContent;
+  open.onclick = () => openChat(chat);
+  const more = document.createElement('button');
+  more.className = 'hd';
+  more.setAttribute('aria-label', 'Options for ' + (chat.title || 'chat'));
+  more.setAttribute('aria-haspopup', 'menu');
+  more.innerHTML = icon('<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>');
+  more.onclick = event => { event.stopPropagation(); openRowMenu(chat, more, open); };
+  row.append(open, more);
+  return row;
+}
+
+function listLabel(text) {
+  const h = document.createElement('h3');
+  h.className = 'hist-label';
+  h.textContent = text;
+  return h;
 }
 
 function renderList() {
@@ -1610,64 +1800,344 @@ function renderList() {
     list.appendChild(row);
   }
 
-  const visible = filteredChats();
+  const searching = !!searchQuery.trim();
 
+  // Projects (signed-in only)
+  if (!searching && !user.guest) {
+    const head = listLabel('Projects');
+    const add = document.createElement('button');
+    add.className = 'hist-add';
+    add.setAttribute('aria-label', 'New project');
+    add.title = 'New project';
+    add.innerHTML = icon('<path d="M12 5v14M5 12h14"/>');
+    add.onclick = () => createProject();
+    head.appendChild(add);
+    list.appendChild(head);
+    if (!projects.length) {
+      add.remove();
+      const row = document.createElement('div');
+      row.className = 'hi';
+      const start = document.createElement('button');
+      start.className = 'ho proj';
+      start.title = 'Group chats with shared instructions and files';
+      start.innerHTML = icon('<path d="M12 5v14M5 12h14"/>') + '<span>New project</span>';
+      start.onclick = () => createProject();
+      row.appendChild(start);
+      list.appendChild(row);
+    }
+    projects.forEach(p => {
+      const row = document.createElement('div');
+      row.className = 'hi';
+      const open = document.createElement('button');
+      open.className = 'ho proj' + (document.body.dataset.view === 'project' && openProjectId === p.id ? ' sel' : '');
+      open.innerHTML = icon('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>') + '<span></span>';
+      open.lastChild.textContent = p.name;
+      open.title = p.name;
+      open.onclick = () => showProject(p.id);
+      row.appendChild(open);
+      list.appendChild(row);
+    });
+  }
+
+  const visible = filteredChats().filter(c => searching || !c.project_id);
   if (!visible.length) {
-    const empty = document.createElement('div');
-    empty.style.padding = '8px 10px';
-    empty.style.color = 'var(--muted-dim)';
-    empty.style.fontSize = '13px';
-    empty.textContent = searchQuery.trim()
-      ? 'No chats match.'
-      : 'Your chats will appear here.';
+    list.appendChild(listLabel(searching ? 'Results' : 'Chats'));
+    const empty = document.createElement('p');
+    empty.className = 'hist-empty';
+    empty.textContent = searching ? 'No chats match.' : 'Your chats will appear here.';
     list.appendChild(empty);
     return;
   }
 
-  visible.forEach(chat => {
-    const row = document.createElement('div');
-    row.className = 'hi';
+  if (searching) {
+    list.appendChild(listLabel('Results'));
+    visible.forEach(c => list.appendChild(chatRow(c)));
+    return;
+  }
 
-    const open = document.createElement('button');
-    open.className = 'ho' + (cur && cur.id === chat.id ? ' sel' : '');
-    open.textContent = chat.title || 'New chat';
-    open.title = open.textContent;
-    open.onclick = () => {
-      if (ctrl) return;
-      cur = chat;
-      cancelEdit();
-      showView('chat');
-      renderThread();
-      renderList();
-      $('sidebar').classList.remove('open');
-    };
-
-    const del = document.createElement('button');
-    del.className = 'hd';
-    del.textContent = '×';
-    del.title = 'Delete chat';
-    del.onclick = async event => {
-      event.stopPropagation();
-      if (ctrl || !confirm('Delete "' + chat.title + '"?')) return;
-
-      const previous = chats;
-      chats = chats.filter(c => c.id !== chat.id);
-
-      try {
-        await Store.del(chat.id);
-        if (cur && cur.id === chat.id) cur = chats[0] || null;
-        renderThread();
-        renderList();
-      } catch (err) {
-        chats = previous;
-        alert(err.message);
-        renderList();
-      }
-    };
-
-    row.append(open, del);
-    list.appendChild(row);
+  const pinned = visible.filter(c => c.pinned);
+  if (pinned.length) {
+    list.appendChild(listLabel('Pinned'));
+    pinned.forEach(c => list.appendChild(chatRow(c)));
+  }
+  let group = '';
+  visible.filter(c => !c.pinned).forEach(c => {
+    const g = dateGroup(c.updated_at);
+    if (g !== group) { group = g; list.appendChild(listLabel(g)); }
+    list.appendChild(chatRow(c));
   });
+}
+
+// ---------- projects ----------
+let openProjectId = null;
+
+async function createProject() {
+  if (user.guest) { openAuth(); return; }
+  const project = { id: uid(), name: 'Untitled project', instructions: '', files: [] };
+  try { await Store.saveProject(project); } catch (err) { alert(err.message); return; }
+  projects.unshift(project);
+  showProject(project.id);
+  $('projName').select();
+}
+
+function showProject(id) {
+  if (ctrl) return;
+  openProjectId = id;
+  showView('project');
+  renderProject();
+  renderList();
+  $('sidebar').classList.remove('open');
+}
+
+function renderProject() {
+  const project = projects.find(p => p.id === openProjectId);
+  if (!project) { showView('chat'); return; }
+  if (document.activeElement !== $('projName')) $('projName').value = project.name;
+  if (document.activeElement !== $('projInstr')) $('projInstr').value = project.instructions;
+  $('projSaved').textContent = '';
+
+  const files = $('projFiles');
+  files.replaceChildren();
+  project.files.forEach((f, i) => {
+    const chip = fileChip(f);
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = 'Remove';
+    remove.setAttribute('aria-label', 'Remove ' + f.name);
+    remove.onclick = () => { project.files.splice(i, 1); saveProjectSoon(project, true); renderProject(); };
+    chip.appendChild(remove);
+    files.appendChild(chip);
+  });
+
+  const list = $('projChats');
+  list.replaceChildren();
+  const inProject = chats.filter(c => c.project_id === project.id);
+  if (!inProject.length) {
+    const p = document.createElement('p');
+    p.textContent = 'No chats yet. Start one and it will use this project’s instructions and files.';
+    list.appendChild(p);
+  }
+  inProject.forEach(c => {
+    const b = document.createElement('button');
+    b.innerHTML = '<span></span><time></time>';
+    b.firstChild.textContent = c.title || 'New chat';
+    b.lastChild.textContent = new Date(c.updated_at || Date.now()).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    b.onclick = () => openChat(c);
+    list.appendChild(b);
+  });
+}
+
+let projectTimer = 0;
+function saveProjectSoon(project, now = false) {
+  clearTimeout(projectTimer);
+  $('projSaved').textContent = 'Saving…';
+  projectTimer = setTimeout(async () => {
+    try {
+      await Store.saveProject(project);
+      $('projSaved').textContent = 'Saved';
+    } catch (err) {
+      $('projSaved').textContent = err.message;
+    }
+    renderList();
+  }, now ? 0 : 600);
+}
+
+async function addProjectFiles(fileList) {
+  const project = projects.find(p => p.id === openProjectId);
+  if (!project) return;
+  for (const file of fileList) {
+    if (project.files.length >= 10) { alert('A project can hold up to 10 files.'); break; }
+    if (file.size > 20 * 1024 * 1024) { alert(file.name + ' is over 20 MB.'); continue; }
+    try {
+      const text = /\.pdf$/i.test(file.name) || file.type === 'application/pdf' ? await pdfText(file) : await file.text();
+      if (!text.trim() || /\u0000/.test(text.slice(0, 2000))) { alert('No readable text found in ' + file.name + '.'); continue; }
+      project.files.push({ name: file.name.slice(0, 120), text: text.slice(0, 40000) });
+    } catch (err) {
+      alert("Couldn't read " + file.name + ': ' + (err.message || 'unknown error'));
+    }
+  }
+  saveProjectSoon(project, true);
+  renderProject();
+}
+
+async function deleteProject() {
+  const project = projects.find(p => p.id === openProjectId);
+  if (!project || !confirm('Delete "' + project.name + '"? Its chats are kept and move back to your main list.')) return;
+  try { await Store.delProject(project.id); } catch (err) { alert(err.message); return; }
+  projects = projects.filter(p => p.id !== project.id);
+  chats.forEach(c => { if (c.project_id === project.id) c.project_id = null; });
+  if (activeProjectId === project.id) activeProjectId = null;
+  cur = null;
+  showView('chat');
+  renderThread();
+  renderList();
+}
+
+// ---------- sharing ----------
+let shareChatId = null;
+async function openShare() {
+  if (!cur || cur.private || user.guest || !cur.messages.length) return;
+  shareChatId = cur.id;
+  $('shareModal').hidden = false;
+  $('shareUrl').value = 'Creating link…';
+  $('shareCopy').disabled = true;
+  try {
+    if (!chats.includes(cur)) throw new Error('Send a message first.');
+    await Store.save(cur); // the share must point at a saved chat
+    const res = await sb('/rest/v1/shares?on_conflict=chat_id', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+      body: JSON.stringify({ chat_id: cur.id, title: cur.title || 'Shared chat', messages: cur.messages.map(({ role, content, images, files, sources }) => ({ role, content, ...(images ? { images } : {}), ...(files ? { files: files.map(f => ({ name: f.name, text: '' })) } : {}), ...(sources ? { sources } : {}) })) })
+    });
+    if (!res.ok) throw new Error('Could not create the link (' + res.status + ').');
+    const [row] = await res.json();
+    $('shareUrl').value = location.origin + location.pathname + '?share=' + row.id;
+    $('shareCopy').disabled = false;
+    $('shareUrl').select();
+  } catch (err) {
+    $('shareUrl').value = err.message;
+  }
+}
+
+async function stopSharing() {
+  if (!shareChatId) return;
+  const res = await sb('/rest/v1/shares?chat_id=eq.' + encodeURIComponent(shareChatId), { method: 'DELETE' });
+  $('shareModal').hidden = true;
+  if (!res.ok) alert('Could not stop sharing (' + res.status + ').');
+}
+
+// Read-only view of a shared chat (?share=<id>). No sign-in needed.
+async function openShared(id) {
+  document.body.classList.add('shared');
+  user = GUEST;
+  chats = [];
+  showView('chat');
+  try {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error('bad id');
+    const res = await fetch(CFG.SB_URL + '/rest/v1/rpc/get_share', {
+      method: 'POST',
+      headers: { apikey: CFG.SB_ANON, Authorization: 'Bearer ' + CFG.SB_ANON, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_id: id })
+    });
+    const [row] = res.ok ? await res.json() : [];
+    if (!row) throw new Error('not found');
+    cur = { id: 'shared', title: row.title, messages: row.messages };
+    renderThread();
+    paintTitle();
+    const bar = document.createElement('div');
+    bar.className = 'shared-bar';
+    bar.innerHTML = '<span></span><a></a>';
+    bar.firstChild.textContent = 'Shared from Orion · ' + new Date(row.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+    bar.lastChild.textContent = 'Start your own chat';
+    bar.lastChild.href = location.pathname;
+    $('chatView').appendChild(bar);
+  } catch {
+    cur = null;
+    $('messages').innerHTML = '<div class="welcome"><h1><span>This link doesn’t work</span></h1><p class="welcome-sub">It may have been turned off by the person who shared it.</p></div>';
+    $('topTitle').textContent = 'Shared chat';
+  }
+}
+
+// ---------- chat row menu: pin, rename, move to project, share, delete ----------
+function closeRowMenu() {
+  const menu = $('rowMenu');
+  if (menu) menu.hidden = true;
+}
+
+function openRowMenu(chat, anchor, titleButton) {
+  const menu = $('rowMenu');
+  menu.replaceChildren();
+  const item = (label, path, fn, cls = '') => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('role', 'menuitem');
+    b.className = cls;
+    b.innerHTML = icon(path) + '<span></span>';
+    b.lastChild.textContent = label;
+    b.onclick = () => { closeRowMenu(); fn(); };
+    menu.appendChild(b);
+  };
+  item(chat.pinned ? 'Unpin' : 'Pin', '<path d="M12 17v5M9 3h6l-1 6 3 3H7l3-3-1-6z"/>', () => togglePin(chat));
+  item('Rename', '<path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>', () => renameChat(chat, titleButton));
+  if (!user.guest) {
+    item('Share', '<path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4M12 2v14"/>', () => { if (cur !== chat) openChat(chat); openShare(); });
+    if (projects.length) {
+      const sep = document.createElement('p');
+      sep.className = 'menu-label';
+      sep.textContent = 'Move to project';
+      menu.appendChild(sep);
+      projects.forEach(p => {
+        if (p.id === chat.project_id) return;
+        item(p.name, '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', () => moveChat(chat, p.id));
+      });
+      if (chat.project_id) item('Remove from project', '<path d="M18 6 6 18M6 6l12 12"/>', () => moveChat(chat, null));
+    }
+  }
+  const hr = document.createElement('hr');
+  menu.appendChild(hr);
+  item('Delete', '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>', () => deleteChat(chat), 'danger');
+
+  menu.hidden = false;
+  const r = anchor.getBoundingClientRect();
+  const h = menu.offsetHeight;
+  menu.style.left = Math.min(r.left, innerWidth - menu.offsetWidth - 8) + 'px';
+  menu.style.top = Math.max(8, Math.min(r.bottom + 4, innerHeight - h - 8)) + 'px';
+  menu.querySelector('button')?.focus();
+}
+
+async function togglePin(chat) {
+  try { await Store.patch(chat, { pinned: !chat.pinned }); } catch (err) { alert(err.message); }
+  renderList();
+}
+
+async function moveChat(chat, projectId) {
+  try { await Store.patch(chat, { project_id: projectId }); } catch (err) { alert(err.message); }
+  if (cur === chat) activeProjectId = projectId;
+  renderList();
+  if (document.body.dataset.view === 'project') renderProject();
+}
+
+function renameChat(chat, titleButton) {
+  const input = document.createElement('input');
+  input.className = 'ho-edit';
+  input.value = chat.title || '';
+  input.maxLength = 120;
+  input.setAttribute('aria-label', 'Chat name');
+  titleButton.replaceWith(input);
+  input.focus();
+  input.select();
+  let done = false;
+  const finish = async save => {
+    if (done) return;
+    done = true;
+    const title = input.value.trim();
+    if (save && title && title !== chat.title) {
+      try { await Store.patch(chat, { title }); } catch (err) { alert(err.message); }
+    }
+    renderList();
+  };
+  input.onkeydown = e => {
+    if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+    if (e.key === 'Escape') finish(false);
+  };
+  input.onblur = () => finish(true);
+}
+
+async function deleteChat(chat) {
+  if (ctrl || !confirm('Delete "' + (chat.title || 'this chat') + '"? This can’t be undone.')) return;
+  const previous = chats;
+  chats = chats.filter(c => c.id !== chat.id);
+  try {
+    await Store.del(chat.id);
+    if (cur && cur.id === chat.id) cur = null;
+    renderThread();
+    renderList();
+    if (document.body.dataset.view === 'project') renderProject();
+  } catch (err) {
+    chats = previous;
+    alert(err.message);
+    renderList();
+  }
 }
 
 const icon = path =>
@@ -1675,30 +2145,35 @@ const icon = path =>
   'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg>';
 
 const MESSAGE_ACTIONS =
-  '<button class="ab copy">' +
+  '<button class="ab copy" title="Copy" aria-label="Copy">' +
     icon('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>') +
     '<span>Copy</span></button>' +
-  '<button class="ab regen">' +
+  '<button class="ab regen" title="Regenerate" aria-label="Regenerate">' +
     icon('<path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2"/>') +
     '<span>Regenerate</span></button>' +
-  '<button class="ab spk">' +
+  '<button class="ab spk" title="Read aloud" aria-label="Read aloud">' +
     icon('<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/>') +
     '<span>Read aloud</span></button>';
 
 const USER_ACTIONS =
-  '<button class="ab copy">' +
+  '<button class="ab copy" title="Copy" aria-label="Copy">' +
     icon('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>') +
     '<span>Copy</span></button>' +
-  '<button class="ab edit">' +
+  '<button class="ab edit" title="Edit" aria-label="Edit">' +
     icon('<path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>') +
     '<span>Edit</span></button>';
 
+// Reply actions are icon-only; the label lives in the tooltip and for screen readers,
+// and is shown briefly in words for feedback like "Copied".
 function setActionLabel(button, label) {
   const span = button.querySelector('span');
   if (span) span.textContent = label;
+  button.title = label;
+  button.setAttribute('aria-label', label);
+  button.classList.toggle('say', label === 'Copied');
 }
 
-function bubble(role, text, images, index = null, recall = '', files = null, sources = null) {
+function bubble(role, text, images, index = null, files = null, sources = null) {
   const message = document.createElement('div');
   message.className = 'message ' + (role === 'user' ? 'user' : 'ai');
 
@@ -1750,7 +2225,6 @@ function bubble(role, text, images, index = null, recall = '', files = null, sou
   target._act = message.querySelector('.act');
 
   target.innerHTML = text ? md(text) : '';
-  if (recall) showRecall(target, recall);
   if (sources) showSources(target, sources);
   enhance(target);
 
@@ -1781,35 +2255,26 @@ function renderThread() {
   if (empty) {
     const welcome = document.createElement('div');
     welcome.className = 'welcome';
-    welcome.innerHTML =
-      '<div class="welcome-logo" aria-hidden="true"></div>' +
-      '<h1></h1>' +
-      '<div class="sug"></div>';
+    welcome.innerHTML = '<h1><span class="welcome-logo" aria-hidden="true"></span><span></span></h1><p class="welcome-sub" hidden></p>';
 
+    const project = projects.find(p => p.id === activeProjectId);
     const name = nameOf(user);
-    welcome.querySelector('h1').textContent = name
-      ? 'Hi ' + name + '. What can I help with?'
-      : 'What can I help with?';
-
-    const suggestions = [
-      'Explain how a CPU works',
-      'Help me write a cover letter',
-      'Debug my JavaScript',
-      'Plan a weekend trip'
-    ];
-    suggestions.forEach(text => {
-      const button = document.createElement('button');
-      button.textContent = text;
-      button.onclick = () => { $('messageInput').value = text; growInput(); $('messageInput').focus(); };
-      welcome.querySelector('.sug').appendChild(button);
-    });
+    const hour = new Date().getHours();
+    const greeting = hour < 5 ? 'Up late' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+    welcome.querySelector('h1 span:last-child').textContent = project ? project.name : greeting + (name ? ', ' + name : '');
+    if (project) {
+      const sub = welcome.querySelector('.welcome-sub');
+      const n = project.files.length;
+      sub.textContent = 'New chat in this project' + (project.instructions || n ? ' · uses its instructions' + (n ? ' and ' + n + (n === 1 ? ' file' : ' files') : '') : '');
+      sub.hidden = false;
+    }
 
     container.appendChild(welcome);
     return;
   }
 
   cur.messages.forEach((m, i) => {
-    const el = bubble(m.role === 'user' ? 'user' : 'ai', m.content, m.images, i, m.recall, m.files, m.sources);
+    const el = bubble(m.role === 'user' ? 'user' : 'ai', m.content, m.images, i, m.files, m.sources);
     if (m.role !== 'user' && el && el._act) {
       const regen = el._act.querySelector('.regen');
       if (regen) regen.dataset.index = i;
@@ -1977,6 +2442,20 @@ function voiceSpeak(text) {
   const utterance = new SpeechSynthesisUtterance(words);
   utterance.onend = utterance.onerror = () => voiceListen();
   synth.speak(utterance);
+}
+
+const EFFORT_LABEL = { low: 'Low', medium: 'Medium', high: 'High' };
+function paintEffort() {
+  const level = EFFORT_LABEL[prefs.effort] ? prefs.effort : 'medium';
+  $('effortLevel').textContent = EFFORT_LABEL[level];
+  $('effortMenu').querySelectorAll('[data-effort]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.effort === level)));
+}
+function toggleEffortMenu(open) {
+  const menu = $('effortMenu');
+  open = open ?? menu.hidden;
+  menu.hidden = !open;
+  $('effort').setAttribute('aria-expanded', String(open));
+  if (open) menu.querySelector('[aria-checked=true]')?.focus();
 }
 
 function toggleMic() {
@@ -2278,7 +2757,7 @@ async function send(regenIndex = null) {
   if (listening) recognition.stop();
 
   if (!cur) {
-    cur = { id: uid(), title: 'New chat', messages: [] };
+    cur = { id: uid(), title: 'New chat', messages: [], ...(activeProjectId ? { project_id: activeProjectId } : {}) };
     chats.unshift(cur);
   }
 
@@ -2331,7 +2810,6 @@ async function send(regenIndex = null) {
   const web = webOn || NEEDS_WEB.test(lastUser?.content || '');
   if (web) msgEl.querySelector('.lg').textContent = 'Searching the web';
   let accumulated = '';
-  let recall = '';
   const sources = [];
   let frame = 0;
   let shown = 0;
@@ -2366,10 +2844,10 @@ async function send(regenIndex = null) {
         extra: {
           chat_id: cur.private ? null : cur.id,
           msg_index: cur.messages.length - 1,
-          memory: prefs.memory !== false && !user.guest && !cur.private,
+          memory: !user.guest && !cur.private, // memory is always on and silent for signed-in chats
+          effort: prefs.effort || 'medium',
           web
         },
-        onResponse: res => { recall = memoryNote(res); showRecall(target, recall); },
         onSources: urls => {
           for (const u of urls) {
             if (/^https?:\/\/(www\.)?exa\.ai\//.test(u)) continue; // the search engine's own results page
@@ -2405,7 +2883,7 @@ async function send(regenIndex = null) {
     enhance(target);
     target._act.hidden = false;
     showSources(target, sources);
-    cur.messages.push({ role: 'assistant', content: accumulated, ...(recall ? { recall } : {}), ...(sources.length ? { sources } : {}) });
+    cur.messages.push({ role: 'assistant', content: accumulated, ...(sources.length ? { sources } : {}) });
     target._act.querySelector('.regen').dataset.index = cur.messages.length - 1;
   }
 
@@ -2985,16 +3463,19 @@ function wireDragDrop() {
 }
 
 function showView(view) {
+  view = ['study', 'project'].includes(view) ? view : 'chat';
   const isStudy = view === 'study';
-  document.body.dataset.view = isStudy ? 'study' : 'chat';
+  document.body.dataset.view = view;
 
   const chatView = document.getElementById('chatView');
   const studyView = document.getElementById('studyView');
   const composerWrap = document.getElementById('composerWrap');
 
-  if (chatView) chatView.hidden = isStudy;
+  if (chatView) chatView.hidden = view !== 'chat';
   if (studyView) studyView.hidden = !isStudy;
-  if (composerWrap) composerWrap.hidden = isStudy;
+  $('projectView').hidden = view !== 'project';
+  if (composerWrap) composerWrap.hidden = view !== 'chat';
+  document.querySelector('.main')?.classList.toggle('empty', view === 'chat' && (!cur || !cur.messages.length));
 
   if (!isStudy) {
     const calc = document.getElementById('calc');
@@ -3021,50 +3502,9 @@ function applyTheme() {
     theme === 'light' ? '#F9F8F6' : '#262624';
 }
 
-const MEM_LABEL = { long_term: 'About you', project: 'Project', episodic: 'Moment', contextual: 'Context' };
-
-async function loadMemories() {
-  const box = $('memList');
-  if (!box || !user || user.guest) return;
-  box.innerHTML = '<p class="mem-empty">Loading memories…</p>';
-  try {
-    const res = await sb('/rest/v1/memories?select=id,category,content,updated_at&order=updated_at.desc&limit=100');
-    if (!res.ok) throw new Error('load failed');
-    const rows = await res.json();
-    box.replaceChildren();
-    $('memClear').hidden = !rows.length;
-    if (!rows.length) {
-      box.innerHTML = '<p class="mem-empty">Nothing saved yet. Tell Orion “remember that…” in any chat.</p>';
-      return;
-    }
-    rows.forEach(r => {
-      const item = document.createElement('div');
-      item.className = 'mem-item';
-      item.innerHTML = '<span class="mem-cat"></span><span class="mem-text"></span><button class="x" type="button" aria-label="Forget this memory">✕</button>';
-      item.querySelector('.mem-cat').textContent = MEM_LABEL[r.category] || 'Note';
-      item.querySelector('.mem-text').textContent = r.content;
-      item.querySelector('button').onclick = async () => {
-        item.classList.add('busy');
-        const del = await sb('/rest/v1/memories?id=eq.' + encodeURIComponent(r.id), { method: 'DELETE' });
-        if (!del.ok) { item.classList.remove('busy'); return; }
-        item.remove();
-        if (!box.children.length) loadMemories();
-      };
-      box.appendChild(item);
-    });
-  } catch {
-    box.innerHTML = '<p class="mem-empty">Couldn’t load memories right now.</p>';
-  }
-}
-
 function syncSettings() {
   $('dn').value = prefs.name;
   $('about').value = prefs.about;
-
-  const memorySection = $('memorySection');
-  if (memorySection) memorySection.hidden = !!(user && user.guest);
-  if ($('memOn')) $('memOn').checked = prefs.memory !== false;
-  if (user && !user.guest) loadMemories();
 
   const passwordSection = $('passwordSection');
   if (passwordSection) {
@@ -3121,7 +3561,7 @@ async function enter(account) {
   paintUser();
 
   try {
-    chats = await Store.load();
+    [chats, projects] = await Promise.all([Store.load(), Store.loadProjects().catch(() => [])]);
   } catch (err) {
     chats = [];
     alert(err.message);
@@ -3176,6 +3616,65 @@ function wire() {
 
   click('mic', () => { if (voiceOn) setVoice(false); toggleMic(); });
   click('voice', () => setVoice(!voiceOn));
+  click('shareBtn', openShare);
+  click('shareClose', () => { $('shareModal').hidden = true; });
+  click('shareStop', stopSharing);
+  click('shareCopy', async () => {
+    await navigator.clipboard?.writeText($('shareUrl').value).catch(() => {});
+    $('shareUrl').select();
+    $('shareCopy').textContent = 'Copied';
+    setTimeout(() => { $('shareCopy').textContent = 'Copy link'; }, 1500);
+  });
+  listen('shareModal', 'click', event => { if (event.target === $('shareModal')) $('shareModal').hidden = true; });
+  click('projNewChat', () => {
+    activeProjectId = openProjectId;
+    cur = null;
+    cancelEdit();
+    showView('chat');
+    renderThread();
+    renderList();
+    $('messageInput').focus();
+  });
+  listen('projName', 'input', () => {
+    const project = projects.find(p => p.id === openProjectId);
+    if (project) { project.name = $('projName').value.trim() || 'Untitled project'; saveProjectSoon(project); }
+  });
+  listen('projName', 'keydown', event => { if (event.key === 'Enter') $('projName').blur(); });
+  listen('projInstr', 'input', () => {
+    const project = projects.find(p => p.id === openProjectId);
+    if (project) { project.instructions = $('projInstr').value; saveProjectSoon(project); }
+  });
+  click('projAddFile', () => $('projFileInput').click());
+  listen('projFileInput', 'change', event => { addProjectFiles([...event.target.files]); event.target.value = ''; });
+  click('projDelete', deleteProject);
+  paintEffort();
+  click('effort', event => { event.stopPropagation(); toggleEffortMenu(); });
+  listen('effortMenu', 'click', event => {
+    const pick = event.target.closest('[data-effort]');
+    if (!pick) return;
+    prefs.effort = pick.dataset.effort;
+    LS.set('lz_prefs', prefs);
+    paintEffort();
+    toggleEffortMenu(false);
+    $('messageInput').focus();
+  });
+  listen('effortMenu', 'keydown', event => {
+    const items = [...$('effortMenu').querySelectorAll('[data-effort]')];
+    const i = items.indexOf(document.activeElement);
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      items[(i + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
+    }
+    if (event.key === 'Escape') { toggleEffortMenu(false); $('effort').focus(); }
+  });
+  document.addEventListener('click', event => {
+    if (!$('effortMenu').hidden && !event.target.closest('.effort')) toggleEffortMenu(false);
+    if (!$('rowMenu').hidden && !event.target.closest('#rowMenu')) closeRowMenu();
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !$('rowMenu').hidden) closeRowMenu();
+  });
+  listen('hist', 'scroll', closeRowMenu);
   click('web', () => {
     webOn = !webOn;
     $('web').setAttribute('aria-pressed', String(webOn));
@@ -3210,6 +3709,7 @@ function wire() {
   click('newChat', () => {
     if (ctrl) return;
     cur = null;
+    activeProjectId = null;
     cancelEdit();
     searchQuery = '';
     const search = byId('chatSearch');
@@ -3347,17 +3847,6 @@ function wire() {
         pwErr.textContent = err.message;
       }
     }
-  });
-
-  listen('memOn', 'change', event => {
-    prefs.memory = event.target.checked;
-    LS.set('lz_prefs', prefs);
-  });
-
-  click('memClear', async () => {
-    if (!user || user.guest || !confirm('Forget everything Orion remembers about you? Your chats stay.')) return;
-    await sb('/rest/v1/memories?user_id=eq.' + encodeURIComponent(user.id), { method: 'DELETE' });
-    loadMemories();
   });
 
   document.addEventListener('click', event => {
@@ -3521,6 +4010,9 @@ if (authChannel) {
     applyTheme();
     wire();
     setSignup(false);
+
+    const shareId = new URLSearchParams(location.search).get('share');
+    if (shareId) { await openShared(shareId); return; }
 
     let oauthError = '';
     let restored = null;
