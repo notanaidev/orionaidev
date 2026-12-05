@@ -1087,7 +1087,7 @@ function sysPrompt() {
     LENGTHS[prefs.length],
     prefs.about ? 'The user also asked you to follow these instructions: ' + prefs.about : '',
     projectPrompt(),
-    'You can make pictures. When the user asks you to draw, generate, create or show an image, reply with one short sentence, then <image>a detailed English description of the picture</image>. One image per reply. Never say you cannot make images.'
+    'You can make pictures. When the user asks you to draw, generate, create or show an image, reply with one short sentence, then <image>description</image>. Write the description in English as one coherent scene: the main subject first, then a few supporting elements, the setting, the art style and the lighting. Keep it to the elements that matter (crowds of tiny extra objects come out garbled), and give characters clear, well-proportioned faces. One image per reply. Never say you cannot make images.'
   ].filter(Boolean).join(' ');
 }
 

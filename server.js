@@ -15,6 +15,8 @@ const groqApiKey = process.env.GROQ_API_KEY;
 const openaiApiKey = process.env.OPENAI_API_KEY;
 const gatewayApiKey = process.env.AI_GATEWAY_API_KEY;
 const pollinationsKey = process.env.POLLINATIONS_API_KEY;
+// Any image model your Pollinations balance can pay for; see enter.pollinations.ai/models.
+const imageModel = process.env.IMAGE_MODEL || "zimage";
 // Which model Vercel AI Gateway uses; change it on Render if your plan doesn't cover the default.
 const gatewayModel = process.env.AI_GATEWAY_MODEL || "openai/gpt-4o-mini";
 
@@ -159,7 +161,7 @@ app.get("/api/image", requireUser, async (req, res) => {
   if (used.n >= (req.user.is_anonymous ? 5 : 40)) return res.status(429).json({ error: "Daily image limit reached." });
   try {
     const r = await fetch(`https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}?` + new URLSearchParams({
-      model: "flux", width: "1024", height: "1024", seed: String(Number.parseInt(req.query.seed, 10) || 0), nologo: "true"
+      model: imageModel, width: "1024", height: "1024", seed: String(Number.parseInt(req.query.seed, 10) || 0), nologo: "true"
     }), { signal: AbortSignal.timeout(60000), headers: { Authorization: `Bearer ${pollinationsKey}` } });
     const type = r.headers.get("content-type") || "";
     if (!r.ok || !type.startsWith("image/")) {
