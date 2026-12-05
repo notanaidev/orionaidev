@@ -14,6 +14,7 @@ const supabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY;
 const groqApiKey = process.env.GROQ_API_KEY;
 const openaiApiKey = process.env.OPENAI_API_KEY;
 const gatewayApiKey = process.env.AI_GATEWAY_API_KEY;
+const pollinationsKey = process.env.POLLINATIONS_API_KEY;
 // Which model Vercel AI Gateway uses; change it on Render if your plan doesn't cover the default.
 const gatewayModel = process.env.AI_GATEWAY_MODEL || "openai/gpt-4o-mini";
 
@@ -110,7 +111,8 @@ app.get("/api/health", (req, res) => {
     supabaseConfigured: Boolean(supabase),
     groqConfigured: Boolean(groqApiKey),
     openaiConfigured: Boolean(openaiApiKey),
-    vercelConfigured: Boolean(gatewayApiKey)
+    vercelConfigured: Boolean(gatewayApiKey),
+    imageKeyConfigured: Boolean(pollinationsKey)
   });
 });
 
@@ -143,6 +145,35 @@ async function requireUser(req, res, next) {
     return res.status(401).json({ error: "Could not verify your session." });
   }
 }
+
+// Pictures for <image> tags, drawn with the Pollinations secret key (no watermark, no per-IP limit).
+// Without POLLINATIONS_API_KEY the page uses free Pollinations directly instead (501 tells it to).
+// shortcut: daily caps live in memory and reset when Render restarts; move to Supabase if someone abuses it.
+const imageUse = new Map();
+app.get("/api/image", requireUser, async (req, res) => {
+  if (!pollinationsKey) return res.status(501).json({ error: "Image key not set." });
+  const prompt = String(req.query.prompt || "").trim().slice(0, 900);
+  if (!prompt) return res.status(400).json({ error: "Missing prompt." });
+  const day = new Date().toISOString().slice(0, 10);
+  const used = imageUse.get(req.user.id)?.day === day ? imageUse.get(req.user.id) : { day, n: 0 };
+  if (used.n >= (req.user.is_anonymous ? 5 : 40)) return res.status(429).json({ error: "Daily image limit reached." });
+  try {
+    const r = await fetch(`https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}?` + new URLSearchParams({
+      model: "flux", width: "1024", height: "1024", seed: String(Number.parseInt(req.query.seed, 10) || 0), nologo: "true"
+    }), { signal: AbortSignal.timeout(60000), headers: { Authorization: `Bearer ${pollinationsKey}` } });
+    const type = r.headers.get("content-type") || "";
+    if (!r.ok || !type.startsWith("image/")) {
+      console.error("image error", r.status, (await r.text()).slice(0, 200));
+      return res.status(503).json({ error: "The image server is busy." });
+    }
+    imageUse.set(req.user.id, { day, n: used.n + 1 });
+    res.set({ "Content-Type": type, "Cache-Control": "private, max-age=86400" });
+    res.send(Buffer.from(await r.arrayBuffer()));
+  } catch (e) {
+    console.error("image failed:", e.message);
+    res.status(503).json({ error: "The image server is busy." });
+  }
+});
 
 app.post("/api/chat", requireUser, async (req, res) => {
   if (!groqApiKey && !gatewayApiKey && !openaiApiKey) {

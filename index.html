@@ -553,7 +553,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:1;display:grid;plac
 .gen-img figcaption a,.gen-img-retry{color:var(--muted);background:none;border:0;padding:0;font:inherit;cursor:pointer;text-decoration:none}
 .gen-img figcaption a:hover,.gen-img-retry:hover{color:var(--text)}
 .gen-img-err,.gen-img-retry{display:none}
-.gen-img.failed img{display:none}
+.gen-img.failed img,.gen-img.failed figcaption a{display:none}
 .gen-img.failed figcaption{flex-wrap:wrap}
 .gen-img.failed .gen-img-err{display:block;width:100%;color:var(--muted)}
 .gen-img.failed .gen-img-retry{display:inline}
@@ -1362,22 +1362,53 @@ const escAttr = s => esc(String(s)).replace(/"/g, '&quot;');
 // Also drops web-search citation markers like 【2†L6-L10】 (sources are listed as links instead).
 const stripMemoryTags = s => String(s).replace(/<remember[\s\S]*?(<\/remember>|$)/gi, '').replace(/【[^】\n]*(】|$)/g, '').replace(/\s+$/, '');
 // ---------- Images ----------
-// Orion writes <image>prompt</image>; the browser fetches the picture from Pollinations (free, no key).
-// shortcut: anonymous Pollinations allows ~1 image per 15s per visitor and may watermark; add a key on a backend proxy if that bites.
+// Orion writes <image>prompt</image>. The backend draws it with the Pollinations key (no watermark);
+// without a key there, the browser falls back to free Pollinations (watermarked, 1 image per 45s).
 const IMAGE_TAG = /<image>([\s\S]*?)(<\/image>|$)/gi;
-const imageUrl = prompt => {
-  let seed = 0;
-  for (const ch of prompt) seed = (seed * 31 + ch.charCodeAt(0)) % 1e9; // same prompt, same picture on reload
-  return 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt.trim().slice(0, 900)) +
-    '?width=1024&height=1024&model=flux&nologo=true&seed=' + seed;
-};
+const imageSeed = prompt => { let seed = 0; for (const ch of prompt) seed = (seed * 31 + ch.charCodeAt(0)) % 1e9; return seed; }; // same prompt, same picture
+const imageUrl = prompt => 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt.trim().slice(0, 900)) +
+  '?width=1024&height=1024&model=flux&seed=' + imageSeed(prompt.trim());
 function imageCard(prompt, done, final) {
   prompt = prompt.trim();
   if (!done || !final || !prompt) return '<div class="gen-img loading" role="status"><span>Drawing…</span></div>';
-  const url = imageUrl(prompt);
-  return '<figure class="gen-img loading"><img src="' + escAttr(url) + '" alt="' + escAttr(prompt) + '" width="1024" height="1024">' +
-    '<figcaption><span class="gen-img-err">Couldn’t load the picture. The free image service may be busy.</span>' +
-    '<button type="button" class="gen-img-retry">Try again</button><a href="' + escAttr(url) + '" target="_blank" rel="noopener noreferrer">Open full size</a></figcaption></figure>';
+  return '<figure class="gen-img loading" data-prompt="' + escAttr(prompt) + '"><img alt="' + escAttr(prompt) + '" width="1024" height="1024">' +
+    '<figcaption><span class="gen-img-err">The image server is busy. Try again in a moment.</span>' +
+    '<button type="button" class="gen-img-retry">Try again</button><a target="_blank" rel="noopener noreferrer" download="orion-image.jpg">Open full size</a></figcaption></figure>';
+}
+
+const imageCache = new Map(); // prompt -> Promise<blob URL>
+let imageViaBackend = true;    // turned off once the backend says it has no Pollinations key
+
+async function fetchImage(prompt) {
+  const asImage = async res => {
+    const blob = res.ok ? await res.blob() : null;
+    if (!blob?.type.startsWith('image/')) throw new Error('busy'); // busy/limit replies are JSON, not pictures
+    return URL.createObjectURL(blob);
+  };
+  if (imageViaBackend) {
+    if (!user?.guest) await sb('/auth/v1/user').catch(() => {}); // refreshes an expired session first
+    const token = user?.guest ? await getGuestToken() : LS.get('lz_session')?.access_token;
+    const res = token ? await fetch(CFG.API.replace(/\/chat$/, '/image') + '?' + new URLSearchParams({ prompt: prompt.slice(0, 900), seed: imageSeed(prompt) }),
+      { headers: { Authorization: 'Bearer ' + token } }).catch(() => null) : null;
+    if (res?.status === 501) imageViaBackend = false;
+    // Backend reached and signed in: its answer stands (busy stays busy, no watermarked fallback).
+    if (res && res.status !== 501 && res.status !== 401) return asImage(res);
+  }
+  return asImage(await fetch(imageUrl(prompt)));
+}
+
+function loadImages(root) {
+  root.querySelectorAll('.gen-img[data-prompt]').forEach(fig => {
+    if (fig._started) return;
+    fig._started = true;
+    const prompt = fig.dataset.prompt;
+    if (!imageCache.has(prompt)) imageCache.set(prompt, fetchImage(prompt).catch(err => { imageCache.delete(prompt); throw err; }));
+    imageCache.get(prompt).then(url => {
+      fig.querySelector('img').src = url;
+      fig.querySelector('a').href = url;
+      fig.className = 'gen-img';
+    }, () => { fig.className = 'gen-img failed'; });
+  });
 }
 const imageTagsToLinks = text => String(text).replace(IMAGE_TAG, (_, p) => imageUrl(p));
 
@@ -1499,6 +1530,7 @@ function md(src, final = true) {
 
 // Syntax highlighting once a block is complete (the library loads after the page).
 function enhance(root) {
+  if (root) loadImages(root);
   if (!root || !window.hljs) return;
   root.querySelectorAll('pre code:not(.hljs)').forEach(el => { try { hljs.highlightElement(el); } catch {} });
 }
@@ -3836,18 +3868,11 @@ function wire() {
     const retry = event.target.closest('.gen-img-retry');
     if (retry) {
       const fig = retry.closest('.gen-img');
-      const img = fig.querySelector('img');
+      fig._started = false;
       fig.className = 'gen-img loading';
-      img.src = img.src.replace(/&r=\d+$/, '') + '&r=' + Date.now();
+      loadImages(fig.parentNode);
     }
   });
-  // Image load/error events don't bubble, so listen in the capture phase.
-  document.addEventListener('load', event => {
-    if (event.target.matches?.('.gen-img img')) event.target.closest('.gen-img').classList.remove('loading');
-  }, true);
-  document.addEventListener('error', event => {
-    if (event.target.matches?.('.gen-img img')) event.target.closest('.gen-img').className = 'gen-img failed';
-  }, true);
 
   window.addEventListener('load', () => enhance($('messages')));
 
