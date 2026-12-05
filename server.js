@@ -18,8 +18,17 @@ const gatewayApiKey = process.env.AI_GATEWAY_API_KEY;
 const gatewayModel = process.env.AI_GATEWAY_MODEL || "openai/gpt-4o-mini";
 
 // Tried in order: Groq, then Vercel AI Gateway, then OpenAI. Each is used only if the one before it fails.
-function providers(hasImages, small = false) {
+function providers(hasImages, small = false, web = false) {
   const list = [];
+  // groq/compound searches the web itself (free: 250 requests a day), so it's only used when asked.
+  if (web && !hasImages && groqApiKey) list.push({
+    name: "Groq",
+    url: "https://api.groq.com/openai/v1/chat/completions",
+    key: groqApiKey,
+    model: "groq/compound",
+    web: true,
+    extra: {}
+  });
   // Each Groq model has its own free per-minute token allowance, so trying them in turn multiplies capacity.
   const groqModels = hasImages ? ["qwen/qwen3.8-27b"]
     : small ? ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
@@ -201,6 +210,13 @@ app.post("/api/chat", requireUser, async (req, res) => {
     ? Math.min(Math.floor(requestedTokens), 4000)
     : 1500;
 
+  const web = req.body?.web === true;
+  const webNote = {
+    role: "system",
+    content: `You can search the web. Today is ${new Date().toUTCString().slice(0, 16)}. Search for anything current or that you aren't sure of, ` +
+      "and end with the sources you used as markdown links, e.g. [Site name](https://…)."
+  };
+
   const controller = new AbortController();
 
   res.on("close", () => {
@@ -216,7 +232,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     // If every model is rate-limited, wait the few seconds Groq asks for (max 8s) and try once more.
     for (let attempt = 0; attempt < 2 && !upstream; attempt++) {
     if (attempt) { if (!waitMs) break; await sleep(waitMs); }
-    for (const p of providers(hasImages)) {
+    for (const p of providers(hasImages, false, web)) {
       try {
         const r = await fetch(p.url, {
           method: "POST",
@@ -227,7 +243,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
           },
           body: JSON.stringify({
             model: p.model,
-            messages: outgoing,
+            messages: p.web ? [webNote, ...outgoing] : outgoing,
             temperature: 0.7,
             max_completion_tokens: maxTokens,
             stream: true,
