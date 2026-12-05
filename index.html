@@ -542,6 +542,22 @@ body.private .top-title{color:var(--betel)}
 .choice-go:disabled{opacity:.35;cursor:default}
 .choice-loading{color:var(--faint);font-size:13.5px}
 /* answered or older cards are a record, not controls */
+.gen-img{margin:6px 0;max-width:min(100%,420px);border:1px solid var(--line);border-radius:var(--r-panel);overflow:hidden;background:var(--surface)}
+.gen-img img{display:block;width:100%;height:auto;aspect-ratio:1}
+.gen-img.loading img{opacity:0;position:absolute}
+div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:1;display:grid;place-items:center;color:var(--muted);font-size:13.5px;background:linear-gradient(100deg,var(--surface) 30%,var(--hover) 50%,var(--surface) 70%) 0 0/200% 100%;animation:imgwait 1.6s linear infinite}
+.gen-img.loading figcaption>*{display:none}
+.gen-img.loading figcaption::after{content:'Drawing…'}
+@keyframes imgwait{to{background-position:-200% 0}}
+.gen-img figcaption{display:flex;gap:14px;align-items:center;padding:8px 12px;font-size:13px}
+.gen-img figcaption a,.gen-img-retry{color:var(--muted);background:none;border:0;padding:0;font:inherit;cursor:pointer;text-decoration:none}
+.gen-img figcaption a:hover,.gen-img-retry:hover{color:var(--text)}
+.gen-img-err,.gen-img-retry{display:none}
+.gen-img.failed img{display:none}
+.gen-img.failed figcaption{flex-wrap:wrap}
+.gen-img.failed .gen-img-err{display:block;width:100%;color:var(--muted)}
+.gen-img.failed .gen-img-retry{display:inline}
+@media (prefers-reduced-motion:reduce){.gen-img.loading figcaption,div.gen-img.loading{animation:none}}
 .choice.done,.msgs>.message:not(:last-child) .choice{pointer-events:none}
 .choice.done .choice-go,.msgs>.message:not(:last-child) .choice-go{display:none}
 .choice.done .choice-opt:not([aria-checked=true]),.msgs>.message:not(:last-child) .choice-opt:not([aria-checked=true]){opacity:.55}
@@ -1070,7 +1086,8 @@ function sysPrompt() {
     PERSONALITIES[prefs.personality],
     LENGTHS[prefs.length],
     prefs.about ? 'The user also asked you to follow these instructions: ' + prefs.about : '',
-    projectPrompt()
+    projectPrompt(),
+    'You can make pictures. When the user asks you to draw, generate, create or show an image, reply with one short sentence, then <image>a detailed English description of the picture</image>. One image per reply. Never say you cannot make images.'
   ].filter(Boolean).join(' ');
 }
 
@@ -1344,6 +1361,26 @@ function legacyMd(src) {
 const escAttr = s => esc(String(s)).replace(/"/g, '&quot;');
 // Also drops web-search citation markers like 【2†L6-L10】 (sources are listed as links instead).
 const stripMemoryTags = s => String(s).replace(/<remember[\s\S]*?(<\/remember>|$)/gi, '').replace(/【[^】\n]*(】|$)/g, '').replace(/\s+$/, '');
+// ---------- Images ----------
+// Orion writes <image>prompt</image>; the browser fetches the picture from Pollinations (free, no key).
+// shortcut: anonymous Pollinations allows ~1 image per 15s per visitor and may watermark; add a key on a backend proxy if that bites.
+const IMAGE_TAG = /<image>([\s\S]*?)(<\/image>|$)/gi;
+const imageUrl = prompt => {
+  let seed = 0;
+  for (const ch of prompt) seed = (seed * 31 + ch.charCodeAt(0)) % 1e9; // same prompt, same picture on reload
+  return 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt.trim().slice(0, 900)) +
+    '?width=1024&height=1024&model=flux&nologo=true&seed=' + seed;
+};
+function imageCard(prompt, done, final) {
+  prompt = prompt.trim();
+  if (!done || !final || !prompt) return '<div class="gen-img loading" role="status"><span>Drawing…</span></div>';
+  const url = imageUrl(prompt);
+  return '<figure class="gen-img loading"><img src="' + escAttr(url) + '" alt="' + escAttr(prompt) + '" width="1024" height="1024">' +
+    '<figcaption><span class="gen-img-err">Couldn’t load the picture. The free image service may be busy.</span>' +
+    '<button type="button" class="gen-img-retry">Try again</button><a href="' + escAttr(url) + '" target="_blank" rel="noopener noreferrer">Open full size</a></figcaption></figure>';
+}
+const imageTagsToLinks = text => String(text).replace(IMAGE_TAG, (_, p) => imageUrl(p));
+
 let mdSlots = [];
 let mdFinal = true;
 
@@ -1443,6 +1480,7 @@ function md(src, final = true) {
   const slot = (tex, display) => { math.push([tex, display]); return 'ORIONMATH' + (math.length - 1) + 'X'; };
   // Pull maths out first (never from code), so Markdown can't mangle backslashes or underscores.
   const text = stripMemoryTags(src).split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/g).map((part, i) => i % 2 ? part : part
+    .replace(IMAGE_TAG, (_, p, end) => { mdSlots.push(imageCard(p, !!end, final)); return '\n\nORIONSLOT' + (mdSlots.length - 1) + 'X\n\n'; })
     .replace(/\$\$([\s\S]+?)\$\$/g, (_, t) => slot(t, true))
     .replace(/\\\[([\s\S]+?)\\\]/g, (_, t) => slot(t, true))
     .replace(/\\\(([\s\S]+?)\\\)/g, (_, t) => slot(t, false))
@@ -2346,6 +2384,7 @@ let listening = false;
 let speakingButton = null;
 
 const cleanForSpeech = text => text
+  .replace(IMAGE_TAG, ' ')
   .replace(/```[\s\S]*?(?:```|$)/g, ' ')
   .replace(/`([^`]+)`/g, '$1')
   .replace(/[*_#>|~]+/g, '')
@@ -3624,7 +3663,7 @@ function wire() {
     const target = mc.querySelector('.t') || mc;
 
     if (button.classList.contains('copy')) {
-      navigator.clipboard?.writeText(target._raw || target.innerText);
+      navigator.clipboard?.writeText(target._raw ? imageTagsToLinks(target._raw) : target.innerText);
       setActionLabel(button, 'Copied');
       setTimeout(() => setActionLabel(button, 'Copy'), 1500);
     } else if (button.classList.contains('regen')) {
@@ -3793,8 +3832,22 @@ function wire() {
     const opt = event.target.closest('.choice-opt');
     if (opt) { pickChoice(opt); return; }
     const go = event.target.closest('.choice-go');
-    if (go) confirmChoice(go);
+    if (go) { confirmChoice(go); return; }
+    const retry = event.target.closest('.gen-img-retry');
+    if (retry) {
+      const fig = retry.closest('.gen-img');
+      const img = fig.querySelector('img');
+      fig.className = 'gen-img loading';
+      img.src = img.src.replace(/&r=\d+$/, '') + '&r=' + Date.now();
+    }
   });
+  // Image load/error events don't bubble, so listen in the capture phase.
+  document.addEventListener('load', event => {
+    if (event.target.matches?.('.gen-img img')) event.target.closest('.gen-img').classList.remove('loading');
+  }, true);
+  document.addEventListener('error', event => {
+    if (event.target.matches?.('.gen-img img')) event.target.closest('.gen-img').className = 'gen-img failed';
+  }, true);
 
   window.addEventListener('load', () => enhance($('messages')));
 
