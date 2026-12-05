@@ -114,7 +114,8 @@ app.get("/api/health", (req, res) => {
     groqConfigured: Boolean(groqApiKey),
     openaiConfigured: Boolean(openaiApiKey),
     vercelConfigured: Boolean(gatewayApiKey),
-    imageKeyConfigured: Boolean(pollinationsKey)
+    imageKeyConfigured: Boolean(pollinationsKey),
+    imageModel
   });
 });
 
