@@ -102,9 +102,9 @@ async function complete(messages, maxTokens = 300) {
 }
 
 // ---- Step labels: short "what it's doing" lines in place of the model's raw reasoning ----
-const LABEL_PROMPT = "You write the live status line for a chat assistant. Given a piece of its private reasoning, reply with one short label of 2 to 5 words saying what it is doing, starting with a verb ending in -ing, in sentence case, with no quotes and no full stop. Examples: Reading list of F1 teams. Checking accuracy of list. Working out the total. Comparing both options. Describe the work, not the wording. Never mention instructions, rules, system prompts, developers, policies or memory. Don't repeat an earlier label. If the reasoning is only about formatting or rules, reply SKIP.";
+const LABEL_PROMPT = "You write the live status line for a chat assistant. Given a piece of its private reasoning, reply with one short label of 2 to 5 words saying what it is doing, starting with a verb ending in -ing, in sentence case, with no quotes and no full stop. Examples: Reading list of F1 teams. Checking accuracy of list. Working out the total. Comparing both options. Describe the work, not the wording. Never mention instructions, rules, system prompts, developers, policies or memory, and never describe formatting, citing or writing up the answer. Don't repeat an earlier label. If the reasoning is only about formatting or rules, reply SKIP.";
 const LABEL_MODELS = ["llama-3.1-8b-instant", "openai/gpt-oss-20b"]; // own rate limits, separate from the chat models
-const LABEL_BLOCK = /instruction|system prompt|developer|polic|memor|remember|guideline|\brules?\b/i;
+const LABEL_BLOCK = /instruction|system prompt|developer|polic|memor|remember|guideline|\brules?\b|format|citation|markdown/i;
 let labelModel = null; // the first model that worked, reused after that
 
 async function stepLabel(reasoning, previous) {
@@ -145,7 +145,7 @@ function stepNarrator(emit) {
   let tools = 0; // browser steps started so far; a label says how many came before its thinking
   const labels = [];
   const label = min => {
-    if (busy || labels.length >= 8 || pending.trim().length < min) return;
+    if (busy || labels.length >= 5 || pending.trim().length < min) return;
     const chunk = pending.slice(-1500);
     const at = tools;
     pending = "";

@@ -2279,7 +2279,7 @@ const CHEV = '<svg class="chev" width="12" height="12" viewBox="0 0 24 24" fill=
 function renderSteps(panel, thinking, label) {
   const list = panel.querySelector('.st-list');
   const open = [...list.children].map(li => !!li.querySelector('details[open]')); // keep what the user expanded
-  const actions = thinking.steps.filter(s => s.t !== 'think');
+  const actions = visibleSteps(thinking.steps);
   list.replaceChildren(...actions.map((step, i) => {
     const li = document.createElement('li');
     const link = (url, text) => {
@@ -2326,6 +2326,27 @@ function renderSteps(panel, thinking, label) {
   panel.hidden = !actions.length;
   panel.querySelector('.st-label').textContent = label || stepsSummary(thinking);
 }
+// Only steps worth reading: no failed page opens, each page once, no junk finds, no repeated labels.
+// (Older saved replies may hold raw 'think' lines; those stay hidden too.)
+function visibleSteps(steps) {
+  const seen = new Set();
+  return steps.filter(s => {
+    if (s.t === 'think') return false;
+    if (s.t === 'open') {
+      if (!s.url) return !!s.running;
+      if (seen.has(s.url)) return false;
+      seen.add(s.url);
+    }
+    if (s.t === 'find' && !/[a-z0-9]/i.test(s.q || '')) return false;
+    if (s.t === 'note') {
+      const key = 'note:' + s.text.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+    }
+    return true;
+  });
+}
+
 const stepsSummary = thinking => {
   const searches = thinking.steps.filter(s => s.t === 'search').length;
   const time = thinking.secs ? thinking.secs + 's' : 'a moment';
@@ -3055,7 +3076,7 @@ async function send(regenIndex = null) {
               setStatus(host === 'exa.ai' ? 'Viewing the search results' : host ? 'Viewing ' + host : 'Opening a page');
             } else {
               step.q = args.pattern || '';
-              setStatus(step.q ? 'Looking for ' + shortQuery(step.q) + ' on the page' : 'Looking through the page');
+              setStatus(/[a-z0-9]/i.test(step.q) ? 'Looking for ' + shortQuery(step.q) + ' on the page' : 'Looking through the page');
             }
             if (results) delete step.running;
             redraw();
@@ -3098,6 +3119,7 @@ async function send(regenIndex = null) {
     showSources(target, sources);
     if (live) { live = false; thinking.secs = Math.max(1, Math.round((performance.now() - started) / 1000)); redraw(); }
     thinking.steps.forEach(s => delete s.running);
+    thinking.steps = visibleSteps(thinking.steps); // save only what the panel shows
     cur.messages.push({ role: 'assistant', content: accumulated, ...(sources.length ? { sources } : {}), ...(thinking.steps.length ? { thinking } : {}) });
     target._act.querySelector('.regen').dataset.index = cur.messages.length - 1;
   }
