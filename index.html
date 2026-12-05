@@ -1126,14 +1126,9 @@ const Auth = {
       if (!/^[a-zA-Z0-9_.-]{2,30}$/.test(username || '')) {
         throw new Error('Username must be 2–30 characters: letters, numbers, dots, underscores or hyphens.');
       }
-      const check = await sb('/rest/v1/rpc/name_available', {
-        method: 'POST',
-        body: JSON.stringify({ n: username })
-      }, false);
-      if (check.ok && (await check.json()) === false) {
-        throw new Error('That username is already taken.');
-      }
     }
+    // No username pre-check: it blamed the username when the email already had an account.
+    // A taken username still fails below, as a database error from the profiles trigger.
 
     const res = await sb(
       create ? '/auth/v1/signup' : '/auth/v1/token?grant_type=password',
@@ -1150,6 +1145,7 @@ const Auth = {
     const message = data.msg || data.error_description || data.message || '';
 
     if (!res.ok) {
+      if (/already (registered|exists)/i.test(message)) throw new Error('That email already has an account. Sign in instead.');
       throw new Error(/database error/i.test(message) ? 'That username is already taken.' : (message || 'Something went wrong'));
     }
     if (!data.access_token) {
