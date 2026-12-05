@@ -1193,7 +1193,8 @@ function legacyMd(src) {
 // ---------- Rich replies ----------
 // marked parses, DOMPurify sanitizes, then math and choice cards (built here with escaped text) fill placeholders.
 const escAttr = s => esc(String(s)).replace(/"/g, '&quot;');
-const stripMemoryTags = s => String(s).replace(/<remember[\s\S]*?(<\/remember>|$)/gi, '').replace(/\s+$/, '');
+// Also drops web-search citation markers like 【2†L6-L10】 (sources are listed as links instead).
+const stripMemoryTags = s => String(s).replace(/<remember[\s\S]*?(<\/remember>|$)/gi, '').replace(/【[^】\n]*(】|$)/g, '').replace(/\s+$/, '');
 let mdSlots = [];
 let mdFinal = true;
 

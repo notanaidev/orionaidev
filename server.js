@@ -20,14 +20,14 @@ const gatewayModel = process.env.AI_GATEWAY_MODEL || "openai/gpt-4o-mini";
 // Tried in order: Groq, then Vercel AI Gateway, then OpenAI. Each is used only if the one before it fails.
 function providers(hasImages, small = false, web = false) {
   const list = [];
-  // groq/compound searches the web itself (free: 250 requests a day), so it's only used when asked.
-  if (web && !hasImages && groqApiKey) list.push({
+  // Web search: Groq's built-in browser_search tool on the gpt-oss models (search runs on Groq's side).
+  if (web && !hasImages && groqApiKey) for (const model of ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]) list.push({
     name: "Groq",
     url: "https://api.groq.com/openai/v1/chat/completions",
     key: groqApiKey,
-    model: "groq/compound",
+    model,
     web: true,
-    extra: {}
+    extra: { tools: [{ type: "browser_search" }], tool_choice: "required", reasoning_effort: "low" }
   });
   // Each Groq model has its own free per-minute token allowance, so trying them in turn multiplies capacity.
   const groqModels = hasImages ? ["qwen/qwen3.8-27b"]
