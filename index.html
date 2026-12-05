@@ -2311,7 +2311,7 @@ function renderSteps(panel, thinking, label) {
         }
       }
     } else if (step.t === 'open') {
-      summary.textContent = step.url ? 'Read ' + host(step.url) : 'Opening a page';
+      summary.textContent = !step.url ? 'Opening a page' : host(step.url) === 'exa.ai' ? 'Read the search results' : 'Read ' + host(step.url);
       if (step.url) detail.append(link(step.url, step.title || step.url));
     } else {
       summary.textContent = 'Looked for “' + step.q + '” on the page';
@@ -3038,11 +3038,14 @@ async function send(regenIndex = null) {
               const page = results?.[0];
               if (page) {
                 step.url = String(page.url || '');
-                step.title = String(page.content || '').match(/L3: (.+)/)?.[1]?.replace(/\\+\|/g, '|').slice(0, 200) || '';
+                // The page's title is the line right after its address (which line that is varies).
+                const lines = String(page.content || '').split('\n').map(l => l.replace(/^L\d+: ?/, ''));
+                const at = lines.findIndex(l => step.url && l.includes(step.url));
+                step.title = at < 0 ? '' : (lines[at + 1] || '').replace(/\\+\|/g, '|').replace(/^#+\s*/, '').trim().slice(0, 200);
               }
               let host = '';
               try { host = new URL(step.url).hostname.replace(/^www\./, ''); } catch {}
-              setStatus(host ? 'Reading ' + host : 'Opening a page');
+              setStatus(host === 'exa.ai' ? 'Reading the search results' : host ? 'Reading ' + host : 'Opening a page');
             } else {
               step.q = args.pattern || '';
               setStatus(step.q ? 'Looking for “' + step.q + '” on the page' : 'Looking through the page');
