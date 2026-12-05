@@ -154,7 +154,7 @@ async function requireUser(req, res, next) {
 const imageUse = new Map();
 app.get("/api/image", requireUser, async (req, res) => {
   if (!pollinationsKey) return res.status(501).json({ error: "Image key not set." });
-  const prompt = String(req.query.prompt || "").trim().slice(0, 900);
+  const prompt = String(req.query.prompt || "").trim().slice(0, 1800);
   if (!prompt) return res.status(400).json({ error: "Missing prompt." });
   const day = new Date().toISOString().slice(0, 10);
   const used = imageUse.get(req.user.id)?.day === day ? imageUse.get(req.user.id) : { day, n: 0 };

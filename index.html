@@ -1087,7 +1087,7 @@ function sysPrompt() {
     LENGTHS[prefs.length],
     prefs.about ? 'The user also asked you to follow these instructions: ' + prefs.about : '',
     projectPrompt(),
-    'You can make pictures. When the user asks you to draw, generate, create or show an image, reply with one short sentence, then <image>description</image>. Write the description in English as one coherent scene: the main subject first, then a few supporting elements, the setting, the art style and the lighting. Keep it to the elements that matter (crowds of tiny extra objects come out garbled), and give characters clear, well-proportioned faces. One image per reply. Never say you cannot make images.'
+    'You can make pictures. When the user asks you to draw, generate, create or show an image, reply with one short sentence, then <image>description</image>. Write the description in English as one coherent scene: the main subject first, then a few supporting elements, the setting, the art style and the lighting. Keep it to the elements that matter (crowds of tiny extra objects come out garbled), and give characters clear, well-proportioned faces. Leave out logos, brand names and written text. If the user shared a picture and wants one like it, first study that picture closely, then write a description of 120 to 220 words: the layout from foreground to background and left to right, each main character with their position, pose, clothing, colors and expression, the setting, the color palette and the exact art style (for example, detailed hand-painted storybook illustration). The image model cannot see their picture, only your words. One image per reply. Never say you cannot make images.'
   ].filter(Boolean).join(' ');
 }
 
@@ -1366,7 +1366,7 @@ const stripMemoryTags = s => String(s).replace(/<remember[\s\S]*?(<\/remember>|$
 // without a key there, the browser falls back to free Pollinations (watermarked, 1 image per 45s).
 const IMAGE_TAG = /<image>([\s\S]*?)(<\/image>|$)/gi;
 const imageSeed = prompt => { let seed = 0; for (const ch of prompt) seed = (seed * 31 + ch.charCodeAt(0)) % 1e9; return seed; }; // same prompt, same picture
-const imageUrl = prompt => 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt.trim().slice(0, 900)) +
+const imageUrl = prompt => 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt.trim().slice(0, 1800)) +
   '?width=1024&height=1024&model=flux&seed=' + imageSeed(prompt.trim());
 function imageCard(prompt, done, final) {
   prompt = prompt.trim();
@@ -1388,7 +1388,7 @@ async function fetchImage(prompt) {
   if (imageViaBackend) {
     if (!user?.guest) await sb('/auth/v1/user').catch(() => {}); // refreshes an expired session first
     const token = user?.guest ? await getGuestToken() : LS.get('lz_session')?.access_token;
-    const res = token ? await fetch(CFG.API.replace(/\/chat$/, '/image') + '?' + new URLSearchParams({ prompt: prompt.slice(0, 900), seed: imageSeed(prompt) }),
+    const res = token ? await fetch(CFG.API.replace(/\/chat$/, '/image') + '?' + new URLSearchParams({ prompt: prompt.slice(0, 1800), seed: imageSeed(prompt) }),
       { headers: { Authorization: 'Bearer ' + token } }).catch(() => null) : null;
     if (res?.status === 501) imageViaBackend = false;
     // Backend reached and signed in: its answer stands (busy stays busy, no watermarked fallback).
