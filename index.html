@@ -269,12 +269,33 @@ body.private .top-title{color:var(--betel)}
 .lg{display:none;width:max-content;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:6px;font-family:var(--sans);font-size:14.5px;color:transparent;
   background:linear-gradient(100deg,var(--faint) 40%,var(--text) 50%,var(--faint) 60%) 0 0/300% 100%;-webkit-background-clip:text;background-clip:text;animation:shimmer 1.8s linear infinite}
 .message.gen .t:empty{display:none}
+.steps:not([hidden])~.lg{display:none!important}
+/* undo the reply's own details/summary look for the steps panel */
+.mc .steps,.mc .steps details{border:0;border-radius:0;padding:0;margin:0}
+.mc .steps{margin:0 0 10px}
+.mc .steps summary{padding:2px 0;font-weight:400;font-size:inherit;color:inherit}
+.mc .steps summary::before{content:none}
+.steps{margin:0 0 10px;font-family:var(--sans);font-size:13.5px;color:var(--muted)}
+.steps summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;max-width:100%;border-radius:6px}
+.steps summary::-webkit-details-marker{display:none}
+.steps summary:hover{color:var(--text)}
+.steps summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.st-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.message.gen .st-label{color:transparent;background:linear-gradient(100deg,var(--faint) 40%,var(--text) 50%,var(--faint) 60%) 0 0/300% 100%;-webkit-background-clip:text;background-clip:text;animation:shimmer 1.8s linear infinite}
+.chev{flex:none;transition:transform .15s}
+details[open]>summary>.chev{transform:rotate(90deg)}
+.st-list{list-style:none;margin:8px 0 4px 5px;padding:0 0 0 14px;border-left:1px solid var(--line);display:grid;gap:6px}
+.st-think,.st-plain{color:var(--muted)}
+.st-meta{color:var(--faint)}
+.st-detail{display:grid;gap:4px;margin:6px 0 4px 18px;font-size:12.5px}
+.st-detail a{color:var(--muted);text-decoration:none}
+.st-detail a:hover{color:var(--text);text-decoration:underline}
 .message.gen .t:empty+.lg{display:block}
 @keyframes shimmer{from{background-position:100% 0}to{background-position:0 0}}
 /* streamed text fades in */
 .fade{animation:fadein .45s ease-out both}
 @keyframes fadein{from{opacity:0}}
-@media (prefers-reduced-motion:reduce){.lg{animation:none;background:none;color:var(--muted)}.fade{animation:none}}
+@media (prefers-reduced-motion:reduce){.lg,.message.gen .st-label{animation:none;background:none;color:var(--muted)}.fade{animation:none}.chev{transition:none}}
 
 .act{display:flex;gap:2px;margin:6px 0 0 -8px;opacity:0;transition:opacity .15s}
 .message:hover .act,.message:last-child .act,.act:focus-within{opacity:1}
@@ -858,6 +879,11 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:1;display:grid;plac
                 <circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>
               </svg><span>Search</span>
             </button>
+            <button type="button" class="composer-btn web-btn" id="imgBtn" aria-pressed="false" aria-label="Make images" title="Let Orion make images">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/>
+              </svg><span>Image</span>
+            </button>
           </div>
 
           <div class="composer-right">
@@ -1029,6 +1055,7 @@ let ctrl = null;
 let signup = false;
 let pend = [];
 let webOn = false;     // Search toggle in the composer
+let imgOn = false;     // Image toggle: Orion can only make pictures while it is on
 let pendFiles = [];   // [{ name, text }] text pulled from PDFs and text files
 let guestDraft = false;
 let guestFreeUsed = LS.get('lz_guest_free', false);
@@ -1087,7 +1114,8 @@ function sysPrompt() {
     LENGTHS[prefs.length],
     prefs.about ? 'The user also asked you to follow these instructions: ' + prefs.about : '',
     projectPrompt(),
-    'You can make pictures. When the user asks you to draw, generate, create or show an image, reply with one short sentence, then <image>description</image>. Write the description in English as one coherent scene: the main subject first, then a few supporting elements, the setting, the art style and the lighting. Keep it to the elements that matter (crowds of tiny extra objects come out garbled), and give characters clear, well-proportioned faces. Leave out logos, brand names and written text. If the user shared a picture and wants one like it, first study that picture closely, then write a description of 120 to 220 words: the layout from foreground to background and left to right, each main character with their position, pose, clothing, colors and expression, the setting, the color palette and the exact art style (for example, detailed hand-painted storybook illustration). The image model cannot see their picture, only your words. One image per reply. Never say you cannot make images.'
+    imgOn ? 'You can make pictures. When the user asks you to draw, generate, create or show an image, reply with one short sentence, then <image>description</image>. Write the description in English as one coherent scene: the main subject first, then a few supporting elements, the setting, the art style and the lighting. Keep it to the elements that matter (crowds of tiny extra objects come out garbled), and give characters clear, well-proportioned faces. Leave out logos, brand names and written text. If the user shared a picture and wants one like it, first study that picture closely, then write a description of 120 to 220 words: the layout from foreground to background and left to right, each main character with their position, pose, clothing, colors and expression, the setting, the color palette and the exact art style (for example, detailed hand-painted storybook illustration). The image model cannot see their picture, only your words. One image per reply. Never say you cannot make images.'
+      : 'You cannot make pictures right now. If the user asks for one, tell them to turn on Image (the button below the message box) and ask again.'
   ].filter(Boolean).join(' ');
 }
 
@@ -2244,7 +2272,69 @@ function setActionLabel(button, label) {
   button.classList.toggle('say', label === 'Copied');
 }
 
-function bubble(role, text, images, index = null, files = null, sources = null) {
+const CHEV = '<svg class="chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+
+// What Orion did for a reply: short thinking lines, plus searches and pages that open to show their details.
+// thinking = { secs, steps: [{ t: 'think', text } | { t: 'search', q, results: [{ title, url }] } | { t: 'open', url, title } | { t: 'find', q }] }
+function renderSteps(panel, thinking, label) {
+  const list = panel.querySelector('.st-list');
+  const open = [...list.children].map(li => !!li.querySelector('details[open]')); // keep what the user expanded
+  list.replaceChildren(...thinking.steps.map((step, i) => {
+    const li = document.createElement('li');
+    const link = (url, text) => {
+      const a = document.createElement('a');
+      if (/^https?:\/\//.test(url || '')) { a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+      a.textContent = text;
+      return a;
+    };
+    const host = url => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
+    if (step.t === 'think') { li.className = 'st-think'; li.textContent = step.text; return li; }
+    const details = document.createElement('details');
+    details.open = !!open[i];
+    const summary = document.createElement('summary');
+    const detail = document.createElement('div');
+    detail.className = 'st-detail';
+    if (step.t === 'search') {
+      summary.textContent = 'Searched “' + step.q + '”';
+      if (step.results) {
+        const meta = document.createElement('span');
+        meta.className = 'st-meta';
+        meta.textContent = step.results.length + ' results';
+        summary.append(' ', meta);
+        for (const r of step.results) {
+          const row = document.createElement('div');
+          const h = document.createElement('span');
+          h.className = 'st-meta';
+          h.textContent = host(r.url);
+          row.append(link(r.url, r.title || r.url), ' ', h);
+          detail.appendChild(row);
+        }
+      }
+    } else if (step.t === 'open') {
+      summary.textContent = step.url ? 'Read ' + host(step.url) : 'Opening a page';
+      if (step.url) detail.append(link(step.url, step.title || step.url));
+    } else {
+      summary.textContent = 'Looked for “' + step.q + '” on the page';
+    }
+    summary.insertAdjacentHTML('beforeend', CHEV);
+    if (!detail.childNodes.length) { li.className = 'st-plain'; li.textContent = summary.textContent; return li; }
+    details.append(summary, detail);
+    li.appendChild(details);
+    return li;
+  }));
+  panel.hidden = !thinking.steps.length;
+  panel.querySelector('.st-label').textContent = label || stepsSummary(thinking);
+}
+const stepsSummary = thinking => {
+  const searches = thinking.steps.filter(s => s.t === 'search').length;
+  const time = thinking.secs ? thinking.secs + 's' : 'a moment';
+  return searches ? 'Searched the web · ' + time : 'Thought for ' + time;
+};
+const MEMORY_TALK = /memor|remember|recall|earlier chat|previous (chat|conversation)/i;
+// Groq often omits the space between sentences, so a capital letter after a full stop also starts one.
+const sentences = text => text.split(/(?<=[.!?])\s*(?=[A-Z])|(?<=[.!?])\s+|\n+/).map(s => s.trim()).filter(s => s.length > 3);
+
+function bubble(role, text, images, index = null, files = null, sources = null, thinking = null) {
   const message = document.createElement('div');
   message.className = 'message ' + (role === 'user' ? 'user' : 'ai');
 
@@ -2288,7 +2378,8 @@ function bubble(role, text, images, index = null, files = null, sources = null) 
   }
 
   message.innerHTML =
-    '<div class="mc"><div class="t"></div><div class="lg" role="status">Thinking</div>' +
+    '<div class="mc"><details class="steps" hidden><summary><span class="st-label" role="status">Thinking</span>' + CHEV + '</summary><ol class="st-list"></ol></details>' +
+    '<div class="t"></div><div class="lg" role="status">Thinking</div>' +
     '<div class="act"' + (text ? '' : ' hidden') + '>' + MESSAGE_ACTIONS + '</div></div>';
 
   const target = message.querySelector('.t');
@@ -2296,6 +2387,7 @@ function bubble(role, text, images, index = null, files = null, sources = null) 
   target._act = message.querySelector('.act');
 
   target.innerHTML = text ? md(text) : '';
+  if (thinking?.steps?.length) renderSteps(message.querySelector('.steps'), thinking);
   if (sources) showSources(target, sources);
   enhance(target);
 
@@ -2345,7 +2437,7 @@ function renderThread() {
   }
 
   cur.messages.forEach((m, i) => {
-    const el = bubble(m.role === 'user' ? 'user' : 'ai', m.content, m.images, i, m.files, m.sources);
+    const el = bubble(m.role === 'user' ? 'user' : 'ai', m.content, m.images, i, m.files, m.sources, m.thinking);
     if (m.role !== 'user' && el && el._act) {
       const regen = el._act.querySelector('.regen');
       if (regen) regen.dataset.index = i;
@@ -2856,7 +2948,16 @@ async function send(regenIndex = null) {
   const lastUser = [...cur.messages].reverse().find(m => m.role === 'user');
   const web = webOn || NEEDS_WEB.test(lastUser?.content || '');
   const status = msgEl.querySelector('.lg');
-  const setStatus = text => { if (text) status.textContent = text; };
+  const panel = msgEl.querySelector('.steps');
+  const thinking = { secs: 0, steps: [] };
+  const started = performance.now();
+  let live = true; // header shows the live status until the reply text starts
+  const setStatus = text => {
+    if (!text) return;
+    status.textContent = text;
+    if (live) panel.querySelector('.st-label').textContent = text;
+  };
+  const redraw = () => renderSteps(panel, thinking, live ? status.textContent : null);
   const files = lastUser?.files || [];
   setStatus(files.length ? 'Reading ' + (files.length === 1 ? files[0].name : files.length + ' files')
     : lastUser?.images?.length ? 'Looking at your ' + (lastUser.images.length === 1 ? 'image' : 'images')
@@ -2888,6 +2989,11 @@ async function send(regenIndex = null) {
     await stream(
       apiMessages(),
       delta => {
+        if (live) {
+          live = false;
+          thinking.secs = Math.max(1, Math.round((performance.now() - started) / 1000));
+          redraw();
+        }
         accumulated += delta;
         target._raw = accumulated;
         if (!frame) frame = requestAnimationFrame(paint); // at most one render per screen frame
@@ -2904,22 +3010,45 @@ async function send(regenIndex = null) {
         // Live status: the model's latest line of reasoning, or the browser step it is on.
         onReasoning: text => {
           thought += text;
-          const line = thought.split(/(?<=[.!?])\s*(?=[A-Z])|(?<=[.!?])\s+|\n+/).map(s => s.trim()).filter(s => s.length > 3).at(-1);
-          if (line && !/memor|remember|recall|earlier chat|previous (chat|conversation)/i.test(line)) setStatus(line);
+          const lines = sentences(thought).filter(s => !MEMORY_TALK.test(s));
+          if (lines.length) setStatus(lines.at(-1));
+          // One short line per stretch of thinking: its first sentence, not everything it thought.
+          const first = lines[0]?.slice(0, 140);
+          if (!first) return;
+          const last = thinking.steps.at(-1);
+          if (last?.t === 'think') last.text = first; else thinking.steps.push({ t: 'think', text: first });
+          redraw();
         },
         onTools: tools => {
           for (const tool of tools) {
             let args = {};
             try { args = JSON.parse(tool.arguments || '{}'); } catch {}
-            const done = tool.search_results?.results != null;
-            if (tool.name === 'browser.search') {
-              setStatus(done ? 'Reading ' + tool.search_results.results.length + ' results' : args.query ? 'Searching for “' + args.query + '”' : 'Searching the web');
-            } else if (tool.name === 'browser.open') {
-              const url = String(tool.output || '').match(/URL: (https?:\/\/[^\s\\]+)/)?.[1];
-              setStatus(url ? 'Reading ' + new URL(url).hostname.replace(/^www\./, '') : 'Opening a page');
-            } else if (tool.name === 'browser.find') {
-              setStatus(args.pattern ? 'Looking for “' + args.pattern + '” on the page' : 'Looking through the page');
+            const results = tool.search_results?.results; // null while the step runs, filled when it finishes
+            const kind = { 'browser.search': 'search', 'browser.open': 'open', 'browser.find': 'find' }[tool.name];
+            if (!kind) continue;
+            thought = ''; // thinking after this step is a new stretch
+            // Each step arrives twice: once when it starts, again when it finishes.
+            let step = thinking.steps.at(-1);
+            if (!(step?.t === kind && step.running)) thinking.steps.push(step = { t: kind, running: true });
+            if (kind === 'search') {
+              step.q = args.query || '';
+              if (results) step.results = results.slice(0, 10).map(r => ({ title: String(r.title || '').slice(0, 200), url: String(r.url || '') }));
+              setStatus(results ? 'Reading ' + results.length + ' results' : step.q ? 'Searching for “' + step.q + '”' : 'Searching the web');
+            } else if (kind === 'open') {
+              const page = results?.[0];
+              if (page) {
+                step.url = String(page.url || '');
+                step.title = String(page.content || '').match(/L3: (.+)/)?.[1]?.replace(/\\+\|/g, '|').slice(0, 200) || '';
+              }
+              let host = '';
+              try { host = new URL(step.url).hostname.replace(/^www\./, ''); } catch {}
+              setStatus(host ? 'Reading ' + host : 'Opening a page');
+            } else {
+              step.q = args.pattern || '';
+              setStatus(step.q ? 'Looking for “' + step.q + '” on the page' : 'Looking through the page');
             }
+            if (results) delete step.running;
+            redraw();
           }
         },
         onSources: urls => {
@@ -2957,7 +3086,9 @@ async function send(regenIndex = null) {
     enhance(target);
     target._act.hidden = false;
     showSources(target, sources);
-    cur.messages.push({ role: 'assistant', content: accumulated, ...(sources.length ? { sources } : {}) });
+    if (live) { live = false; thinking.secs = Math.max(1, Math.round((performance.now() - started) / 1000)); redraw(); }
+    thinking.steps.forEach(s => delete s.running);
+    cur.messages.push({ role: 'assistant', content: accumulated, ...(sources.length ? { sources } : {}), ...(thinking.steps.length ? { thinking } : {}) });
     target._act.querySelector('.regen').dataset.index = cur.messages.length - 1;
   }
 
@@ -3750,6 +3881,10 @@ function wire() {
   click('web', () => {
     webOn = !webOn;
     $('web').setAttribute('aria-pressed', String(webOn));
+  });
+  click('imgBtn', () => {
+    imgOn = !imgOn;
+    $('imgBtn').setAttribute('aria-pressed', String(imgOn));
   });
 
   listen('messages', 'click', event => {
