@@ -290,6 +290,7 @@ body.private .top-title{color:var(--betel)}
 details[open]>summary>.chev{transform:rotate(90deg)}
 .st-list{list-style:none;margin:8px 0 4px 5px;padding:0 0 0 14px;border-left:1px solid var(--line);display:grid;gap:6px}
 .st-plain{color:var(--muted)}
+.st-sub{color:var(--text);margin-top:4px}
 .st-meta{color:var(--faint)}
 .st-detail{display:grid;gap:4px;margin:6px 0 4px 18px;font-size:12.5px}
 .st-detail a{color:var(--muted);text-decoration:none}
@@ -2279,43 +2280,47 @@ const CHEV = '<svg class="chev" width="12" height="12" viewBox="0 0 24 24" fill=
 function renderSteps(panel, thinking, label) {
   const list = panel.querySelector('.st-list');
   const open = [...list.children].map(li => !!li.querySelector('details[open]')); // keep what the user expanded
-  const actions = visibleSteps(thinking.steps);
-  list.replaceChildren(...actions.map((step, i) => {
+  const items = panelItems(thinking.steps);
+  const host = url => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
+  const link = (url, text) => {
+    const a = document.createElement('a');
+    if (/^https?:\/\//.test(url || '')) { a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+    a.textContent = text;
+    return a;
+  };
+  const row = (...parts) => { const div = document.createElement('div'); div.append(...parts); return div; };
+  const meta = text => { const span = document.createElement('span'); span.className = 'st-meta'; span.textContent = text; return span; };
+  const resultRows = results => results.map(r => row(link(r.url, r.title || r.url), ' ', meta(host(r.url))));
+
+  list.replaceChildren(...items.map((item, i) => {
     const li = document.createElement('li');
-    const link = (url, text) => {
-      const a = document.createElement('a');
-      if (/^https?:\/\//.test(url || '')) { a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
-      a.textContent = text;
-      return a;
-    };
-    const host = url => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
-    if (step.t === 'note') { li.className = 'st-plain'; li.textContent = step.text; return li; }
+    if (item.t === 'note' || item.t === 'opening') {
+      li.className = 'st-plain';
+      li.textContent = item.t === 'note' ? item.text : 'Opening a page';
+      return li;
+    }
     const details = document.createElement('details');
     details.open = !!open[i];
     const summary = document.createElement('summary');
     const detail = document.createElement('div');
     detail.className = 'st-detail';
-    if (step.t === 'search') {
-      summary.textContent = 'Searched ' + shortQuery(step.q);
-      if (step.results) {
-        const meta = document.createElement('span');
-        meta.className = 'st-meta';
-        meta.textContent = step.results.length + ' results';
-        summary.append(' ', meta);
-        for (const r of step.results) {
-          const row = document.createElement('div');
-          const h = document.createElement('span');
-          h.className = 'st-meta';
-          h.textContent = host(r.url);
-          row.append(link(r.url, r.title || r.url), ' ', h);
-          detail.appendChild(row);
+    if (item.t === 'searches') {
+      const [only] = item.searches;
+      if (item.searches.length === 1) {
+        summary.append('Searched ' + shortQuery(only.q));
+        if (only.results) { summary.append(' ', meta(only.results.length + ' results')); detail.append(...resultRows(only.results)); }
+      } else {
+        summary.append('Searched ' + item.searches.length + ' times');
+        for (const search of item.searches) {
+          const head = row(shortQuery(search.q));
+          head.className = 'st-sub';
+          detail.append(head, ...resultRows((search.results || []).slice(0, 3))); // top results of each, to keep it short
         }
       }
-    } else if (step.t === 'open') {
-      summary.textContent = !step.url ? 'Opening a page' : host(step.url) === 'exa.ai' ? 'Viewed the search results' : 'Viewed ' + host(step.url);
-      if (step.url) detail.append(link(step.url, step.title || step.url));
     } else {
-      summary.textContent = 'Looked for ' + shortQuery(step.q) + ' on the page';
+      const name = item.host === 'exa.ai' ? 'the search results' : item.host;
+      summary.append(item.pages.length === 1 ? 'Viewed ' + name : 'Viewed ' + item.pages.length + ' pages on ' + name);
+      detail.append(...item.pages.map(page => row(link(page.url, page.title || page.url))));
     }
     summary.insertAdjacentHTML('beforeend', CHEV);
     if (!detail.childNodes.length) { li.className = 'st-plain'; li.textContent = summary.textContent; return li; }
@@ -2323,8 +2328,32 @@ function renderSteps(panel, thinking, label) {
     li.appendChild(details);
     return li;
   }));
-  panel.hidden = !actions.length;
+  panel.hidden = !items.length;
   panel.querySelector('.st-label').textContent = label || stepsSummary(thinking);
+}
+
+// What the panel lists: all searches in one row, all pages from one site in one row, labels as plain lines.
+// Finds within a page show live only.
+function panelItems(steps) {
+  const items = [];
+  const sites = {};
+  let searches = null;
+  for (const step of visibleSteps(steps)) {
+    if (step.t === 'find') continue;
+    if (step.t === 'search') {
+      if (searches) searches.searches.push(step);
+      else items.push(searches = { t: 'searches', searches: [step] });
+    } else if (step.t === 'open') {
+      if (!step.url) { items.push({ t: 'opening' }); continue; }
+      let site = '';
+      try { site = new URL(step.url).hostname.replace(/^www\./, ''); } catch {}
+      if (sites[site]) sites[site].pages.push(step);
+      else items.push(sites[site] = { t: 'pages', host: site, pages: [step] });
+    } else {
+      items.push(step);
+    }
+  }
+  return items;
 }
 // Only steps worth reading: no failed page opens, each page once, no junk finds, no repeated labels.
 // (Older saved replies may hold raw 'think' lines; those stay hidden too.)
@@ -3119,7 +3148,8 @@ async function send(regenIndex = null) {
     showSources(target, sources);
     if (live) { live = false; thinking.secs = Math.max(1, Math.round((performance.now() - started) / 1000)); redraw(); }
     thinking.steps.forEach(s => delete s.running);
-    thinking.steps = visibleSteps(thinking.steps); // save only what the panel shows
+    thinking.steps = visibleSteps(thinking.steps); // save only what the panel can show
+    redraw();
     cur.messages.push({ role: 'assistant', content: accumulated, ...(sources.length ? { sources } : {}), ...(thinking.steps.length ? { thinking } : {}) });
     target._act.querySelector('.regen').dataset.index = cur.messages.length - 1;
   }
