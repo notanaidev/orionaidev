@@ -1375,6 +1375,12 @@ function imageCard(prompt, done, final) {
 const imageCache = new Map(); // prompt -> Promise<blob URL>
 let imageViaBackend = true;    // turned off once the backend says it has no Pollinations key
 
+// Token for our backend: refreshes an expired session first; guests get their guest token.
+async function backendToken() {
+  if (!user?.guest) await sb('/auth/v1/user').catch(() => {});
+  return user?.guest ? await getGuestToken() : LS.get('lz_session')?.access_token;
+}
+
 async function fetchImage(prompt) {
   const asImage = async res => {
     const blob = res.ok ? await res.blob() : null;
@@ -1384,8 +1390,7 @@ async function fetchImage(prompt) {
     throw new Error((ours && (await res.json().catch(() => ({}))).error) || 'The image server is busy. Try again in a moment.');
   };
   if (imageViaBackend) {
-    if (!user?.guest) await sb('/auth/v1/user').catch(() => {}); // refreshes an expired session first
-    const token = user?.guest ? await getGuestToken() : LS.get('lz_session')?.access_token;
+    const token = await backendToken();
     const res = token ? await fetch(CFG.API.replace(/\/chat$/, '/image') + '?' + new URLSearchParams({ prompt: prompt.slice(0, 1800), seed: imageSeed(prompt) }),
       { headers: { Authorization: 'Bearer ' + token } }).catch(() => null) : null;
     if (res?.status === 501) imageViaBackend = false;
@@ -2426,8 +2431,14 @@ const cleanForSpeech = text => text
   .replace(/\s+/g, ' ')
   .trim();
 
+let speechAudio = null;
+let speechViaBackend = true; // turned off once the backend says it has no Speechify key
+// A short silent sound started inside the click, so phones allow the real audio to play once it arrives.
+const SILENT_WAV = 'data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
+
 function stopSpeaking() {
   if (synth) synth.cancel();
+  if (speechAudio) { speechAudio.pause(); speechAudio = null; }
   document.querySelectorAll('.spk').forEach(button => {
     button.classList.remove('on');
     setActionLabel(button, 'Read aloud');
@@ -2435,15 +2446,44 @@ function stopSpeaking() {
   speakingButton = null;
 }
 
-function speak(text, button) {
+async function speak(text, button) {
   const wasSpeaking = button === speakingButton;
   stopSpeaking();
-  if (wasSpeaking || !synth) return;
+  if (wasSpeaking) return;
 
-  const utterance = new SpeechSynthesisUtterance(cleanForSpeech(text));
+  const clean = cleanForSpeech(text);
   speakingButton = button;
   button.classList.add('on');
   setActionLabel(button, 'Stop');
+  const stillMine = () => speakingButton === button;
+
+  // Speechify voice through our backend; falls back to the browser voice if it isn't set up or fails.
+  if (speechViaBackend && clean) {
+    const audio = speechAudio = new Audio(SILENT_WAV);
+    audio.play().catch(() => {});
+    try {
+      const token = await backendToken();
+      const res = token ? await fetch(CFG.API.replace(/\/chat$/, '/speech'), {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: clean })
+      }) : null;
+      if (res?.status === 501) speechViaBackend = false;
+      if (res?.ok) {
+        // shortcut: waits for the whole clip before playing; stream with MediaSource if long replies feel slow.
+        const url = URL.createObjectURL(await res.blob());
+        if (!stillMine()) return URL.revokeObjectURL(url);
+        audio.src = url;
+        audio.onended = audio.onerror = () => { URL.revokeObjectURL(url); if (stillMine()) stopSpeaking(); };
+        return await audio.play();
+      }
+    } catch {}
+    if (!stillMine()) return;
+    if (speechAudio === audio) speechAudio = null;
+  }
+
+  if (!synth) return stopSpeaking();
+  const utterance = new SpeechSynthesisUtterance(clean);
 
   utterance.onend = utterance.onerror = () => {
     if (speakingButton === button) stopSpeaking();

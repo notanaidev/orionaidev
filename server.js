@@ -17,6 +17,8 @@ const gatewayApiKey = process.env.AI_GATEWAY_API_KEY;
 const pollinationsKey = process.env.POLLINATIONS_API_KEY;
 // Any image model your Pollinations balance can pay for; see enter.pollinations.ai/models.
 const imageModel = process.env.IMAGE_MODEL || "zimage";
+const speechifyKey = process.env.SPEECHIFY_API_KEY;
+const speechifyVoice = process.env.SPEECHIFY_VOICE || "geffen_32"; // any id from Speechify's /v1/voices
 // Which model Vercel AI Gateway uses; change it on Render if your plan doesn't cover the default.
 const gatewayModel = process.env.AI_GATEWAY_MODEL || "openai/gpt-4o-mini";
 
@@ -115,7 +117,8 @@ app.get("/api/health", (req, res) => {
     openaiConfigured: Boolean(openaiApiKey),
     vercelConfigured: Boolean(gatewayApiKey),
     imageKeyConfigured: Boolean(pollinationsKey),
-    imageModel
+    imageModel,
+    speechConfigured: Boolean(speechifyKey)
   });
 });
 
@@ -189,6 +192,43 @@ app.get("/api/image", requireUser, async (req, res) => {
     console.error("image failed:", e.message);
     release();
     res.status(503).json({ error: "The image server is busy." });
+  }
+});
+
+// Read aloud with Speechify. Without SPEECHIFY_API_KEY the page uses the browser's own voice (501 tells it to).
+// shortcut: daily character caps live in memory and reset when Render restarts.
+const speechUse = new Map();
+app.post("/api/speech", requireUser, async (req, res) => {
+  if (!speechifyKey) return res.status(501).json({ error: "Speech key not set." });
+  const text = String(req.body?.text || "").trim().slice(0, 5000);
+  if (!text) return res.status(400).json({ error: "Nothing to read." });
+  const day = new Date().toISOString().slice(0, 10);
+  const used = speechUse.get(req.user.id)?.day === day ? speechUse.get(req.user.id) : { day, chars: 0 };
+  if (used.chars + text.length > (req.user.is_anonymous ? 5000 : 50000)) {
+    return res.status(429).json({ error: "You've reached today's read-aloud limit." });
+  }
+  try {
+    const r = await fetch("https://api.speechify.ai/v1/audio/stream", {
+      method: "POST",
+      signal: AbortSignal.timeout(60000),
+      headers: { Authorization: `Bearer ${speechifyKey}`, Accept: "audio/mpeg", "Content-Type": "application/json" },
+      body: JSON.stringify({ input: text, voice_id: speechifyVoice })
+    });
+    if (!r.ok || !r.body) {
+      console.error("speech error", r.status, (await r.text()).slice(0, 200));
+      return res.status(503).json({ error: "Read aloud isn't available right now." });
+    }
+    speechUse.set(req.user.id, { day, chars: used.chars + text.length });
+    res.set({ "Content-Type": "audio/mpeg", "Cache-Control": "no-store" });
+    for await (const chunk of r.body) {
+      if (res.destroyed) break;
+      res.write(chunk);
+    }
+    res.end();
+  } catch (e) {
+    console.error("speech failed:", e.message);
+    if (!res.headersSent) res.status(503).json({ error: "Read aloud isn't available right now." });
+    else res.end();
   }
 });
 
