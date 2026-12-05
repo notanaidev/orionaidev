@@ -32,7 +32,7 @@
   --text:#F1F0EB; --muted:#BAB7AE; --faint:#9A978E;
   /* action: plain off-white, no brand hue */
   --rigel:#ECEAE3; --rigel-hover:#FFFFFF; --rigel-ink:#1F1E1D; --rigel-soft:rgba(236,234,227,.07); --rigel-ring:rgba(236,234,227,.2);
-  --betel:#E4A574; --betel-soft:rgba(228,165,116,.12);
+  --betel:#34D399; --betel-soft:rgba(52,211,153,.12);
   --ok:#8BD3A8; --ok-soft:rgba(139,211,168,.12);
   --err:#FF8A80; --err-soft:rgba(255,138,128,.12);
   /* type */
@@ -53,7 +53,7 @@
   --line:#E4E2DC; --line-strong:#D2D0C8; --focus:#A4A199;
   --text:#1F1E1D; --muted:#5C5A54; --faint:#6E6C65;
   --rigel:#1F1E1D; --rigel-hover:#000000; --rigel-ink:#FFFFFF; --rigel-soft:rgba(31,30,29,.05); --rigel-ring:rgba(31,30,29,.18);
-  --betel:#A8521A; --betel-soft:rgba(168,82,26,.10);
+  --betel:#047857; --betel-soft:rgba(4,120,87,.10);
   --ok:#23855A; --ok-soft:rgba(35,133,90,.09);
   --err:#C8423A; --err-soft:rgba(200,66,58,.08);
   --float:0 20px 60px rgba(31,30,29,.12),0 2px 8px rgba(31,30,29,.06);
@@ -335,9 +335,7 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 .composer-btn{width:34px;height:34px;border-radius:50%;border:0;background:none;color:var(--muted);display:grid;place-items:center;padding:0}
 .composer-btn:hover{background:var(--hover-strong);color:var(--text)}
 .composer-btn.on{background:var(--betel);color:#1A0E05}
-.web-btn{width:auto;gap:6px;padding:0 12px 0 10px;border-radius:999px;font-size:13px;font-weight:500;display:inline-flex;align-items:center}
-.img-btn{border:1px solid var(--line)}
-.img-btn[aria-pressed=true],.img-btn[aria-pressed=true]:hover{background:var(--betel);border-color:var(--betel);color:var(--bg)}
+#imgBtn[aria-pressed=true]{background:var(--hover-strong);color:var(--text)}
 .fchip{display:inline-flex;align-items:center;gap:8px;max-width:240px;height:40px;padding:0 10px 0 12px;border:1px solid var(--line);border-radius:var(--r-field);background:var(--surface);font-size:13px;color:var(--text)}
 .fchip b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fchip small{color:var(--faint);flex-shrink:0}
@@ -598,8 +596,6 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:1;display:grid;plac
   .project-name{font-size:30px}
   .top-share{padding:0 10px}
   .effort-btn>span:first-child{display:none}
-  .web-btn span{display:none}
-  .web-btn{width:34px;padding:0;justify-content:center}
 }
 @media (max-width:1024px){
   .welcome h1{font-size:34px}
@@ -880,10 +876,10 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:1;display:grid;plac
                 <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
               </svg>
             </button>
-            <button type="button" class="composer-btn web-btn img-btn" id="imgBtn" aria-pressed="false" aria-label="Image generation" title="Turn on image generation">
+            <button type="button" class="composer-btn" id="imgBtn" aria-pressed="false" aria-label="Image generation" title="Turn on image generation">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/>
-              </svg><span>Image</span>
+              </svg>
             </button>
           </div>
 
@@ -2505,7 +2501,6 @@ function paintImage() {
   const button = $('imgBtn');
   button.setAttribute('aria-pressed', String(imgOn));
   button.title = imgOn ? 'Image generation is on. Click to turn it off.' : 'Turn on image generation';
-  button.querySelector('span').textContent = imgOn ? 'Image on' : 'Image';
   $('messageInput').placeholder = imgOn ? 'Describe the image you want'
     : cur?.private ? 'Ask Orion privately' : 'Ask Orion anything';
 }
