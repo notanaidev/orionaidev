@@ -15,6 +15,9 @@ const groqApiKey = process.env.GROQ_API_KEY;
 const openaiApiKey = process.env.OPENAI_API_KEY;
 const gatewayApiKey = process.env.AI_GATEWAY_API_KEY;
 const pollinationsKey = process.env.POLLINATIONS_API_KEY;
+const mistralKey = process.env.MISTRAL_API_KEY;
+// Free plan limits are per model (1 request/second, 1B tokens/month each), so a busy model hands over to the next.
+const mistralModels = (process.env.MISTRAL_MODELS || "mistral-large-latest,mistral-medium-latest,mistral-small-latest").split(",").map(m => m.trim()).filter(Boolean);
 // Any image model your Pollinations balance can pay for; see enter.pollinations.ai/models.
 const imageModel = process.env.IMAGE_MODEL || "zimage";
 const speechifyKey = process.env.SPEECHIFY_API_KEY;
@@ -23,8 +26,13 @@ const speechifyVoice = process.env.SPEECHIFY_VOICE || "geffen_32"; // any id fro
 const gatewayModel = process.env.AI_GATEWAY_MODEL || "openai/gpt-4o-mini";
 
 // Tried in order: Groq, then Vercel AI Gateway, then OpenAI. Each is used only if the one before it fails.
-function providers(hasImages, small = false) {
+function providers(hasImages, small = false, effort = "medium") {
   const list = [];
+  // Mistral is the main provider for answers. Low effort starts with its smallest model, otherwise its largest.
+  if (mistralKey && !small) {
+    const order = effort === "low" ? [...mistralModels].reverse() : mistralModels;
+    for (const model of order) list.push({ name: "Mistral", url: "https://api.mistral.ai/v1/chat/completions", key: mistralKey, model, mistral: true });
+  }
   // Each Groq model has its own free per-minute token allowance, so trying them in turn multiplies capacity.
   const groqModels = hasImages ? ["qwen/qwen3.8-27b"]
     : small ? ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
@@ -54,6 +62,51 @@ function providers(hasImages, small = false) {
     model: "gpt-4o-mini"
   });
   return list;
+}
+
+// Mistral's chat API has no built-in web search, so it gets a tool; calling it hands the question to Groq's searching models.
+const SEARCH_TOOL = {
+  type: "function",
+  function: {
+    name: "web_search",
+    description: "Search the web. Use only when the question needs current information (news, prices, scores, weather, recent events) or facts you aren't sure of.",
+    parameters: { type: "object", properties: { query: { type: "string", description: "What to search for" } }, required: ["query"] }
+  }
+};
+
+// Mistral wants one system message first and image_url as a plain string.
+function forMistral(messages, note) {
+  const system = messages.filter(m => m.role === "system").map(m => m.content).concat(note || []).join("\n\n");
+  const rest = messages.filter(m => m.role !== "system").map(m => !Array.isArray(m.content) ? m : {
+    ...m,
+    content: m.content.map(part => part.type === "image_url" ? { type: "image_url", image_url: part.image_url?.url || part.image_url } : part)
+  });
+  return system ? [{ role: "system", content: system }, ...rest] : rest;
+}
+
+// Reads a streamed reply until it shows what it is: text (returned for forwarding, nothing lost) or a web_search call.
+async function peekStream(body) {
+  const chunks = body[Symbol.asyncIterator]();
+  const seen = [];
+  const decoder = new TextDecoder();
+  let text = "";
+  const replay = async function* () {
+    yield* seen;
+    for (;;) { const { value, done } = await chunks.next(); if (done) return; yield value; }
+  };
+  for (;;) {
+    const { value, done } = await chunks.next();
+    if (done) return { body: replay() };
+    seen.push(value);
+    text += decoder.decode(value, { stream: true });
+    for (const line of text.split("\n")) {
+      if (!line.startsWith("data:")) continue;
+      let delta;
+      try { delta = JSON.parse(line.slice(5))?.choices?.[0]?.delta; } catch { continue; } // a line cut mid-chunk
+      if (delta?.tool_calls?.length) { await chunks.return?.(); return { search: true }; }
+      if (delta?.content) return { body: replay() };
+    }
+  }
 }
 
 // Keep each request well under the free per-minute token allowance: system messages plus the newest
@@ -191,6 +244,7 @@ app.get("/api/health", (req, res) => {
     groqConfigured: Boolean(groqApiKey),
     openaiConfigured: Boolean(openaiApiKey),
     vercelConfigured: Boolean(gatewayApiKey),
+    mistralConfigured: Boolean(mistralKey),
     imageKeyConfigured: Boolean(pollinationsKey),
     imageModel,
     speechConfigured: Boolean(speechifyKey)
@@ -392,12 +446,39 @@ app.post("/api/chat", requireUser, async (req, res) => {
     let provider = null;
     const outgoing = trimHistory(messages);
     let waitMs = 0;
+    let mustSearch = false;        // Mistral asked to search: only Groq's searching models may answer
+    let searchUnavailable = false; // ...and they were busy, so Mistral answers without searching
 
     // If every model is rate-limited, wait the few seconds Groq asks for (max 8s) and try once more.
-    for (let attempt = 0; attempt < 2 && !upstream; attempt++) {
-    if (attempt) { if (!waitMs) break; await sleep(waitMs); }
-    for (const p of providers(hasImages)) {
+    for (let attempt = 0; attempt < 3 && !upstream; attempt++) {
+    if (attempt) {
+      if (mustSearch) { mustSearch = false; searchUnavailable = true; }
+      else if (waitMs) await sleep(waitMs);
+      else break;
+    }
+    for (const p of providers(hasImages, false, effort)) {
+      if (mustSearch && !p.web) continue;
       try {
+        const canSearch = !hasImages && !searchUnavailable;
+        const body = p.mistral ? {
+          model: p.model,
+          messages: forMistral(outgoing, searchUnavailable
+            ? "Web search is unavailable right now. Answer from what you know and say that it may be out of date."
+            : canSearch ? `Today is ${new Date().toUTCString().slice(0, 16)}. You have a web_search tool: call it only when the question needs current information or facts you aren't sure of, and answer everything else directly.` : null),
+          temperature: 0.7,
+          max_tokens: maxTokens,
+          stream: true,
+          ...(canSearch ? { tools: [SEARCH_TOOL], tool_choice: "auto" } : {})
+        } : {
+          model: p.model,
+          messages: p.web ? [webNote, ...outgoing] : outgoing,
+          temperature: 0.7,
+          max_completion_tokens: maxTokens,
+          stream: true,
+          ...(p.model.startsWith("openai/gpt-oss") ? { reasoning_effort: effort } : {}),
+          ...p.extra,
+          ...(mustSearch ? { tool_choice: "required" } : {})
+        };
         const r = await fetch(p.url, {
           method: "POST",
           signal: controller.signal,
@@ -405,17 +486,16 @@ app.post("/api/chat", requireUser, async (req, res) => {
             Authorization: `Bearer ${p.key}`,
             "Content-Type": "application/json"
           },
-          body: JSON.stringify({
-            model: p.model,
-            messages: p.web ? [webNote, ...outgoing] : outgoing,
-            temperature: 0.7,
-            max_completion_tokens: maxTokens,
-            stream: true,
-            ...(p.model.startsWith("openai/gpt-oss") ? { reasoning_effort: effort } : {}),
-            ...p.extra
-          })
+          body: JSON.stringify(body)
         });
 
+        if (r.ok && r.body && p.mistral && canSearch) {
+          const peek = await peekStream(r.body);
+          if (peek.search) { mustSearch = true; continue; } // hand over to Groq's searching models
+          upstream = { body: peek.body };
+          provider = p;
+          break;
+        }
         if (r.ok && r.body) {
           upstream = r;
           provider = p;
