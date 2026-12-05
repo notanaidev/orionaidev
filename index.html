@@ -353,6 +353,14 @@ body.private .top-title{color:var(--betel)}
 .pw-row{display:flex;gap:8px}
 .pw-row input{flex:1}
 #pwErr{font-size:13px;min-height:18px;color:var(--err)}
+.app-row{display:flex;align-items:center;gap:12px}
+.app-ico{width:28px;height:28px;flex:none;padding:5px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.app-txt{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.app-txt strong{font-size:14px;font-weight:600}
+.app-txt span{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.app-row .go.quiet{padding:7px 14px;font-size:13.5px}
+#gErr{font-size:13px;color:var(--err)}
+#gErr:empty{display:none}
 
 /* sign in */
 #auth{background:var(--bg);z-index:99;backdrop-filter:none}
@@ -656,6 +664,16 @@ body.private .top-title{color:var(--betel)}
       </div>
       <label for="about">Custom instructions</label>
       <textarea id="about" maxlength="500" rows="3" placeholder="e.g. I'm learning Spanish. Explain things with examples."></textarea>
+    </section>
+
+    <section class="set-sec" id="appsSection">
+      <h3>Connected apps</h3>
+      <div class="app-row">
+        <svg class="app-ico" viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M45.1 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8a10 10 0 0 1-4.4 6.6v5.5h7.1c4.2-3.8 6.6-9.5 6.6-16.1z"/><path fill="#34A853" d="M24 46c5.9 0 10.9-2 14.5-5.3l-7.1-5.5c-2 1.3-4.5 2.1-7.4 2.1-5.7 0-10.6-3.8-12.3-9H4.4v5.7A22 22 0 0 0 24 46z"/><path fill="#FBBC05" d="M11.7 28.3a13 13 0 0 1 0-8.6V14H4.4a22 22 0 0 0 0 20z"/><path fill="#EA4335" d="M24 10.7c3.2 0 6.1 1.1 8.4 3.3l6.3-6.3A22 22 0 0 0 4.4 14l7.3 5.7c1.7-5.2 6.6-9 12.3-9z"/></svg>
+        <div class="app-txt"><strong>Google</strong><span id="gStatus">Let Orion read your Calendar, Gmail and Drive. It can't send, change or delete anything.</span></div>
+        <button class="go quiet" id="gBtn" type="button">Connect</button>
+      </div>
+      <div id="gErr" role="status"></div>
     </section>
 
     <section class="set-sec" id="passwordSection">
@@ -2604,6 +2622,8 @@ function togglePreview(button) {
   button.textContent = 'Close preview';
 }
 
+// Same pattern as the backend's: questions that likely need the user's Google data.
+const NEEDS_GOOGLE = /\b(e-?mails?|inbox|gmail|mail|unread|calendar|schedule|meetings?|events?|appointments?|agenda|busy|free (on|at|this|tomorrow)|drive|docs?|documents?|sheets?|spreadsheets?|slides|my files?)\b/i;
 const NEEDS_WEB = /\b(today|tonight|yesterday|tomorrow|this (week|weekend|month|year)|latest|newest|current(ly)?|right now|news|recent(ly)?|price of|stock|score|weather|forecast|who won|election|release date|202[5-9])\b/i;
 
 function renderThumbs() {
@@ -2807,8 +2827,10 @@ async function send(regenIndex = null) {
   const msgEl = target.closest('.message');
   msgEl.classList.add('gen');
   const lastUser = [...cur.messages].reverse().find(m => m.role === 'user');
-  const web = webOn || NEEDS_WEB.test(lastUser?.content || '');
+  const forGoogle = !!googleConn && NEEDS_GOOGLE.test(lastUser?.content || '');
+  const web = webOn || (!forGoogle && NEEDS_WEB.test(lastUser?.content || ''));
   if (web) msgEl.querySelector('.lg').textContent = 'Searching the web';
+  else if (forGoogle) msgEl.querySelector('.lg').textContent = 'Checking your Google account';
   let accumulated = '';
   const sources = [];
   let frame = 0;
@@ -3502,6 +3524,81 @@ function applyTheme() {
     theme === 'light' ? '#F9F8F6' : '#262624';
 }
 
+/* ---------- connected apps ---------- */
+let googleConn = null; // { email } when Google is connected
+const API_BASE = CFG.API.replace(/\/chat$/, '');
+
+async function backend(path, options = {}) {
+  await sb('/auth/v1/user'); // refreshes the session first if it has expired
+  return fetch(API_BASE + path, {
+    ...options,
+    headers: { Authorization: 'Bearer ' + LS.get('lz_session')?.access_token, 'Content-Type': 'application/json' }
+  });
+}
+
+async function loadApps() {
+  if (!user || user.guest) { googleConn = null; return; }
+  const res = await sb('/rest/v1/connections?select=email&provider=eq.google').catch(() => null);
+  const rows = res?.ok ? await res.json() : [];
+  googleConn = rows[0] || null;
+}
+
+async function paintApps(note) {
+  const section = $('appsSection');
+  section.hidden = !user || user.guest;
+  if (section.hidden) return;
+  if (note === undefined) await loadApps();
+  $('gStatus').textContent = note || (googleConn
+    ? 'Connected' + (googleConn.email ? ' as ' + googleConn.email : '') + '. Orion can read your Calendar, Gmail and Drive.'
+    : 'Let Orion read your Calendar, Gmail and Drive. It can\'t send, change or delete anything.');
+  $('gBtn').textContent = googleConn ? 'Disconnect' : 'Connect';
+  $('gBtn').disabled = !!note;
+}
+
+async function toggleGoogle() {
+  $('gErr').textContent = '';
+  try {
+    if (googleConn) {
+      paintApps('Disconnecting…');
+      const res = await backend('/connect/google', { method: 'DELETE' });
+      if (!res.ok) throw new Error('Could not disconnect Google. Try again.');
+      googleConn = null;
+      return paintApps();
+    }
+    paintApps('Opening Google…');
+    const state = uid() + '-g';
+    sessionStorage.setItem('orion_gstate', state);
+    const res = await backend('/connect/google?state=' + encodeURIComponent(state));
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || !body.url) throw new Error(body.error || 'Could not reach Google. Try again.');
+    location.href = body.url;
+  } catch (err) {
+    $('gErr').textContent = err.message;
+    paintApps(); // shortcut: refetches status after an error; fine for one row
+  }
+}
+
+// Back from Google's consent page with ?code=…&state=…
+async function finishGoogle(back) {
+  syncSettings();
+  $('set').hidden = false;
+  if (!back.code) {
+    $('gErr').textContent = back.error === 'access_denied' ? 'Google wasn\'t connected.' : 'Google sign-in failed. Try again.';
+    return;
+  }
+  paintApps('Connecting…');
+  try {
+    const res = await backend('/connect/google', { method: 'POST', body: JSON.stringify({ code: back.code }) });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || 'Could not connect Google.');
+    googleConn = { email: body.email };
+    paintApps();
+  } catch (err) {
+    $('gErr').textContent = err.message;
+    paintApps();
+  }
+}
+
 function syncSettings() {
   $('dn').value = prefs.name;
   $('about').value = prefs.about;
@@ -3512,6 +3609,7 @@ function syncSettings() {
   }
   const pwErr = $('pwErr');
   if (pwErr) pwErr.textContent = '';
+  paintApps();
   const newPw = $('newPw');
   if (newPw) newPw.value = '';
 
@@ -3567,6 +3665,7 @@ async function enter(account) {
     alert(err.message);
   }
 
+  loadApps();
   cur = null;
   renderThread();
   renderList();
@@ -3780,6 +3879,7 @@ function wire() {
   });
 
   click('sx', () => byId('set').hidden = true);
+  click('gBtn', toggleGoogle);
 
   click('seg', event => {
     const button = event.target.closest('button');
@@ -4014,6 +4114,14 @@ if (authChannel) {
     const shareId = new URLSearchParams(location.search).get('share');
     if (shareId) { await openShared(shareId); return; }
 
+    const query = new URLSearchParams(location.search);
+    let googleBack = null;
+    if (query.get('state') && query.get('state') === sessionStorage.getItem('orion_gstate')) {
+      sessionStorage.removeItem('orion_gstate');
+      history.replaceState(null, '', location.pathname);
+      googleBack = { code: query.get('code'), error: query.get('error') };
+    }
+
     let oauthError = '';
     let restored = null;
     try {
@@ -4025,6 +4133,7 @@ if (authChannel) {
 
     if (restored) {
       await enter(restored);
+      if (googleBack) finishGoogle(googleBack);
     } else {
       user = GUEST;
       chats = LS.get('lz_chats_guest', []);
