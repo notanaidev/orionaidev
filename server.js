@@ -260,7 +260,13 @@ async function requireUser(req, res, next) {
 const imageUse = new Map();
 const lastImage = new Map(); // user id -> when their last picture started
 const IMAGE_GAP_MS = 60000;  // one picture per person per minute
-const side = v => Math.min(3072, Math.max(256, Number.parseInt(v, 10) || 1024)); // up to a 4:1 banner (3072x768)
+// The MAI image models refuse any side under 768px, so small sizes (even from an old cached page) are scaled up, keeping the shape.
+function imageDims(width, height) {
+  const w = Number.parseInt(width, 10) || 1024, h = Number.parseInt(height, 10) || 1024;
+  const up = Math.max(1, 768 / Math.min(w, h));
+  const fit = v => Math.min(3072, Math.max(768, Math.round(v * up / 16) * 16));
+  return [fit(w), fit(h)];
+}
 app.get("/api/image", requireUser, async (req, res) => {
   if (!pollinationsKey) return res.status(501).json({ error: "Image key not set." });
   const prompt = String(req.query.prompt || "").trim().slice(0, 1800);
@@ -274,11 +280,12 @@ app.get("/api/image", requireUser, async (req, res) => {
     res.set("Retry-After", String(waitSecs));
     return res.status(429).json({ error: `You can make one picture a minute. Try again in ${waitSecs}s.` });
   }
+  const dims = imageDims(req.query.width, req.query.height);
   lastImage.set(req.user.id, Date.now()); // claimed up front so two requests at once can't both pass
   const release = () => lastImage.set(req.user.id, previous); // failed pictures don't use up the minute
   try {
     const r = await fetch(`https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}?` + new URLSearchParams({
-      model: imageModel, width: String(side(req.query.width)), height: String(side(req.query.height)), seed: String(Number.parseInt(req.query.seed, 10) || 0), nologo: "true"
+      model: imageModel, width: String(dims[0]), height: String(dims[1]), seed: String(Number.parseInt(req.query.seed, 10) || 0), nologo: "true"
     }), { signal: AbortSignal.timeout(60000), headers: { Authorization: `Bearer ${pollinationsKey}` } });
     const type = r.headers.get("content-type") || "";
     if (!r.ok || !type.startsWith("image/")) {
