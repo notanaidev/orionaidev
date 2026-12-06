@@ -260,7 +260,7 @@ async function requireUser(req, res, next) {
 const imageUse = new Map();
 const lastImage = new Map(); // user id -> when their last picture started
 const IMAGE_GAP_MS = 60000;  // one picture per person per minute
-const side = v => Math.min(1536, Math.max(256, Number.parseInt(v, 10) || 1024)); // any ratio, sane pixel bounds
+const side = v => Math.min(3072, Math.max(256, Number.parseInt(v, 10) || 1024)); // up to a 4:1 banner (3072x768)
 app.get("/api/image", requireUser, async (req, res) => {
   if (!pollinationsKey) return res.status(501).json({ error: "Image key not set." });
   const prompt = String(req.query.prompt || "").trim().slice(0, 1800);

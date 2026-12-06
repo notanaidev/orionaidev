@@ -1383,10 +1383,14 @@ const stripMemoryTags = s => String(s).replace(/<remember[\s\S]*?(<\/remember>|$
 // Orion writes <image>prompt</image>. The backend draws it with the Pollinations key (no watermark);
 // without a key there, the browser falls back to free Pollinations (watermarked, 1 image per 45s).
 const IMAGE_TAG = /<image(?:\s+ratio=["']?(\d+(?:\.\d+)?)\s*[:x\/]\s*(\d+(?:\.\d+)?)["']?)?\s*>([\s\S]*?)(<\/image>|$)/gi;
-// Width and height for a ratio like 16:9: long side 1024, clamped to 4:1 either way, multiples of 16.
+// Width and height for a ratio like 16:9: about 1024x1024 worth of pixels, but no side under 768
+// (the MAI image models refuse smaller), clamped to 4:1 either way, multiples of 16.
 function imageSize(w, h) {
   const r = Math.min(4, Math.max(1 / 4, (+w || 1) / (+h || 1)));
-  return r >= 1 ? [1024, Math.round(1024 / r / 16) * 16] : [Math.round(1024 * r / 16) * 16, 1024];
+  const R = Math.max(r, 1 / r);
+  const long = Math.floor(Math.max(Math.sqrt(1048576 * R), 768 * R) / 16) * 16;
+  const short = Math.max(768, Math.floor(long / R / 16) * 16);
+  return r >= 1 ? [long, short] : [short, long];
 }
 const imageSeed = prompt => { let seed = 0; for (const ch of prompt) seed = (seed * 31 + ch.charCodeAt(0)) % 1e9; return seed; }; // same prompt, same picture
 const imageUrl = (prompt, [w, h] = [1024, 1024]) => 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt.trim().slice(0, 1800)) +
