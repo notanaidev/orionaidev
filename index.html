@@ -1077,6 +1077,13 @@ const PERSONALITIES = {
   nerdy: 'Personality: curious and nerdy. Enjoy explaining how things work, with interesting details.'
 };
 
+// Each model in the picker answers in its own style; the user's own personality and length settings come after and win.
+const MODEL_STYLES = {
+  low: 'You are running as Spark, Orion\'s fastest model. Lead with the answer and keep it brief: a few sentences or a short list, unless the question truly needs more.',
+  medium: 'You are running as Tempo, Orion\'s everyday model. Give complete, well-organised answers without padding.',
+  high: 'You are running as Auren, Orion\'s smartest model. Think carefully before answering, check your reasoning and any numbers, and give a thorough, well-structured answer. Point out assumptions, edge cases and anything the user may have missed.'
+};
+
 const LENGTHS = {
   short: 'Keep replies short, a few sentences at most unless the user asks for more.',
   balanced: '',
@@ -1103,6 +1110,7 @@ function sysPrompt() {
   return [
     CFG.SYSTEM,
     `Today is ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}.`,
+    MODEL_STYLES[prefs.effort] || MODEL_STYLES.medium,
     name ? `The user's name is ${name}. Address them by that name naturally, but not in every message.` : '',
     PERSONALITIES[prefs.personality],
     LENGTHS[prefs.length],
@@ -1740,6 +1748,7 @@ async function stream(messages, onDelta, signal, opts = {}) {
     try {
       const event = JSON.parse(payload);
       if (event?.orion_step) opts.onStep?.(String(event.orion_step), Number(event.at) || 0); // a short label of what Orion is thinking about
+      if (typeof event?.orion_summary === 'string') opts.onSummary?.(event.orion_summary, Number(event.count) || 0);
       const d = event?.choices?.[0]?.delta || {};
       if (typeof d.content === 'string' && d.content) onDelta(d.content);
       // Web search: each browser step (search, open page) arrives as it starts and again when done.
@@ -1799,7 +1808,8 @@ async function generateTitle(chat) {
       d => { raw += d; },
       typeof AbortSignal.timeout === 'function'
         ? AbortSignal.timeout(15000)
-        : new AbortController().signal
+        : new AbortController().signal,
+      { extra: { effort: 'low', max_tokens: 300 } } // Spark: titles don't need the bigger models
     );
     const title = raw
       .split('\n')[0]
@@ -2876,8 +2886,15 @@ async function addFiles(files) {
   renderThumbs();
 }
 
+// Long chats: the backend folds older messages into a running summary and sends it back (orion_summary);
+// it is kept on the last message it covers, so editing an earlier message drops it automatically.
+function summaryStart() {
+  for (let i = cur.messages.length - 1; i >= 0; i--) if (cur.messages[i].summary) return { at: i + 1, text: cur.messages[i].summary };
+  return { at: 0, text: '' };
+}
+
 function apiMessages() {
-  const recent = cur.messages.slice(-LIMITS.historyTurns);
+  const recent = cur.messages.slice(summaryStart().at).slice(-LIMITS.historyTurns);
   const imageCutoff = Math.max(0, recent.length - LIMITS.imageTurnWindow);
 
   let imageBudget = LIMITS.imageBudget;
@@ -3049,9 +3066,13 @@ async function send(regenIndex = null) {
   ctrl = new AbortController();
   setBusy(true);
 
+  const earlier = summaryStart();
+  const sent = apiMessages();
+  const firstSent = cur.messages.length - (sent.length - 1); // index in cur.messages of the first message sent
+
   try {
     await stream(
-      apiMessages(),
+      sent,
       delta => {
         if (live) {
           live = false;
@@ -3068,7 +3089,13 @@ async function send(regenIndex = null) {
           chat_id: cur.private ? null : cur.id,
           msg_index: cur.messages.length - 1,
           memory: !user.guest && !cur.private, // memory is always on and silent for signed-in chats
-          effort: prefs.effort || 'medium'
+          effort: prefs.effort || 'medium',
+          summary: earlier.text || undefined,
+          read_links: true
+        },
+        onSummary: (text, count) => {
+          const m = count > 0 && cur.messages[firstSent + count - 1];
+          if (m) m.summary = text; // saved with the chat when the reply finishes
         },
         // Live status: the model's latest line of reasoning, or the browser step it is on.
         // Labels can arrive late, so each goes after the browser step it followed (`at` = steps before it).

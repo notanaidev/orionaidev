@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import { createClient } from "@supabase/supabase-js";
 import { userDb, buildMemoryContext, extractRememberTags, sseTextCollector } from "./memory.js";
+import { linkNote } from "./links.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -89,18 +90,11 @@ async function peekStream(body) {
 export function trimHistory(messages, budget = 12000) {
   const len = m => typeof m.content === "string" ? m.content.length
     : Array.isArray(m.content) ? m.content.reduce((n, p) => n + (p.text?.length || 0), 0) : 0;
-  const system = messages.filter(m => m.role === "system");
   const rest = messages.filter(m => m.role !== "system");
-  const kept = [];
-  let used = 0;
-  for (let i = rest.length - 1; i >= 0; i--) {
-    let m = rest[i];
-    if (i < rest.length - 2 && typeof m.content === "string" && m.content.length > 1500) m = { ...m, content: m.content.slice(0, 1500) + " …" };
-    if (kept.length && used + len(m) > budget) break;
-    used += len(m);
-    kept.unshift(m);
-  }
-  return [...system, ...kept];
+  let used = 0, from = rest.length;
+  while (from > 0 && (from === rest.length || used + len(rest[from - 1]) <= budget)) used += len(rest[--from]);
+  const dropped = new Set(rest.slice(0, from));
+  return messages.filter(m => !dropped.has(m)); // system notes keep their places (memory and links sit near the end)
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -118,7 +112,7 @@ async function complete(messages, maxTokens = 300) {
         method: "POST",
         signal: AbortSignal.timeout(12000),
         headers: { Authorization: `Bearer ${p.key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: p.model, messages, temperature: 0, max_completion_tokens: maxTokens, stream: false, ...p.extra })
+        body: JSON.stringify({ model: p.model, messages, temperature: 0, max_completion_tokens: maxTokens, stream: false, ...(p.model.startsWith("openai/gpt-oss") ? { reasoning_effort: "low" } : {}), ...p.extra })
       });
       if (!r.ok) { console.error(`${p.name} planner error ${r.status}`); continue; }
       const d = await r.json();
@@ -127,6 +121,32 @@ async function complete(messages, maxTokens = 300) {
     } catch (e) { console.error(`${p.name} planner failed:`, e.message); }
   }
   throw new Error("no provider answered");
+}
+
+// ---- Long chats: older messages are folded into a running summary, which the page keeps (orion_summary) ----
+// Folding in chunks keeps the start of every request the same between folds, so Groq's prompt cache covers
+// the history (cached tokens don't count toward the rate limits).
+const FOLD_AT = 12000, FOLD_TO = 5000, FOLD_MESSAGES = 24; // characters / messages of word-for-word history
+const SUMMARY_PROMPT = "You keep the running summary of a conversation between a user and Orion, an AI assistant. Merge the summary so far (if any) with the new messages into one updated summary of at most 250 words. Keep what later replies may need: the user's goals and preferences, facts and numbers they gave, decisions made, what Orion produced (briefly), and open questions. Write plain notes, no greeting, no preamble.";
+const textOf = m => typeof m.content === "string" ? m.content
+  : Array.isArray(m.content) ? m.content.map(p => p.text || "").join(" ") : "";
+
+async function foldHistory(rest, summary) {
+  const total = rest.reduce((n, m) => n + textOf(m).length, 0);
+  if (rest.length <= 2 || (total <= FOLD_AT && rest.length <= FOLD_MESSAGES)) return null;
+  let kept = 0, keep = 0;
+  while (keep < rest.length - 1 && (keep < 2 || (kept + textOf(rest[rest.length - 1 - keep]).length <= FOLD_TO && keep < 10))) {
+    kept += textOf(rest[rest.length - 1 - keep]).length;
+    keep++;
+  }
+  let count = rest.length - keep;
+  if (rest[count]?.role === "assistant" && count < rest.length - 2) count++; // word-for-word part starts with a user turn
+  const transcript = rest.slice(0, count).map(m => (m.role === "user" ? "User: " : "Orion: ") + textOf(m).slice(0, 3000)).join("\n\n");
+  const text = await complete([
+    { role: "system", content: SUMMARY_PROMPT },
+    { role: "user", content: (summary ? "Summary so far:\n" + summary + "\n\n" : "") + "New messages:\n" + transcript }
+  ], 900);
+  return { text: text.trim().slice(0, 3000), count };
 }
 
 // ---- Step labels: short "what it's doing" lines in place of the model's raw reasoning ----
@@ -173,7 +193,7 @@ function stepNarrator(emit) {
   let tools = 0; // browser steps started so far; a label says how many came before its thinking
   const labels = [];
   const label = min => {
-    if (busy || labels.length >= 5 || pending.trim().length < min) return;
+    if (busy || labels.length >= 3 || pending.trim().length < min) return; // each label is an extra model call
     const chunk = pending.slice(-1500);
     const at = tools;
     pending = "";
@@ -193,7 +213,7 @@ function stepNarrator(emit) {
         pending += delta.reasoning;
         delete delta.reasoning;
         delete delta.channel;
-        label(600);
+        label(900);
       }
       if (delta.executed_tools || delta.content) label(60); // a stretch of thinking just ended
       if (delta.executed_tools) tools += delta.executed_tools.filter(t => !t.search_results?.results).length;
@@ -389,6 +409,30 @@ app.post("/api/chat", requireUser, async (req, res) => {
     m.content.some(part => part.type === "image_url")
   );
 
+  // Long chats: the page sends the running summary plus the messages after it; fold more when that grows.
+  const events = []; // sent to the page once the stream starts
+  let summary = typeof req.body?.summary === "string" ? req.body.summary.slice(0, 4000) : "";
+  const firstChat = messages.findIndex(m => m.role !== "system");
+  if (firstChat >= 0) try {
+    const folded = await foldHistory(messages.slice(firstChat), summary);
+    if (folded) {
+      summary = folded.text;
+      messages.splice(firstChat, folded.count);
+      events.push({ orion_summary: summary, count: folded.count });
+    }
+  } catch (e) { console.error("fold failed:", e.message); } // trimHistory below still keeps the request small
+  if (summary && firstChat >= 0) messages.splice(firstChat, 0, { role: "system", content: "Summary of the earlier part of this conversation:\n" + summary });
+
+  // Pages the user linked to in their latest message.
+  const last = messages[messages.length - 1];
+  if (req.body?.read_links === true && last?.role === "user") {
+    const links = await linkNote(textOf(last)).catch(e => { console.error("links failed:", e.message); return null; });
+    if (links) {
+      messages.splice(messages.length - 1, 0, { role: "system", content: links.content });
+      for (const host of links.hosts) events.push({ orion_step: "Reading " + host, at: 0 });
+    }
+  }
+
   // Cross-chat memory: signed-in (non-guest) users who have it switched on.
   const chatId = typeof req.body?.chat_id === "string" ? req.body.chat_id.slice(0, 80) : null;
   const msgIndex = Number.isInteger(req.body?.msg_index) && req.body.msg_index >= 0 ? req.body.msg_index : null;
@@ -399,7 +443,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
   if (db) {
     const { system, info } = await buildMemoryContext({ db, complete, messages, chatId, msgIndex });
     memoryInfo = info;
-    messages.splice(messages[0]?.role === "system" ? 1 : 0, 0, { role: "system", content: system });
+    messages.splice(messages.length - 1, 0, { role: "system", content: system }); // last, so the start of the request stays cacheable
   }
 
   // Effort picker: how long the gpt-oss models reason, and a reply budget to match.
@@ -519,6 +563,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
       })));
     }
     res.flushHeaders();
+    for (const event of events) res.write("data: " + JSON.stringify(event) + "\n\n");
 
     const collected = sseTextCollector();
     // Whole events only, so step labels can be slipped in between them safely.

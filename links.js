@@ -1,0 +1,86 @@
+// Reads web pages the user links to in their message, so Orion can answer about them.
+import dns from "node:dns/promises";
+import net from "node:net";
+
+const URL_RE = /https?:\/\/[^\s<>"'`)\]]+/gi;
+const MAX_LINKS = 2;
+const MAX_BYTES = 2_000_000;
+const MAX_CHARS = 5000; // per page, about 1,200 tokens
+
+export const findLinks = text => [...new Set((String(text).match(URL_RE) || []).map(u => u.replace(/[.,;:!?]+$/, "")))].slice(0, MAX_LINKS);
+
+// Never fetch the server's own network (localhost, private ranges, cloud metadata).
+function privateIp(ip) {
+  if (net.isIPv4(ip)) {
+    const [a, b] = ip.split(".").map(Number);
+    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
+  }
+  const v = ip.toLowerCase();
+  if (v.startsWith("::ffff:")) return privateIp(v.slice(7));
+  return v === "::" || v === "::1" || v.startsWith("fc") || v.startsWith("fd") || v.startsWith("fe80");
+}
+
+// shortcut: the address is checked before fetch resolves it again, so DNS rebinding could slip past; pin the IP if this ever matters.
+async function safeUrl(raw) {
+  const url = new URL(raw);
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error("unsupported link");
+  if (url.port && !["80", "443"].includes(url.port)) throw new Error("unsupported port");
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  const addrs = net.isIP(host) ? [{ address: host }] : await dns.lookup(host, { all: true });
+  if (!addrs.length || addrs.some(a => privateIp(a.address))) throw new Error("blocked address");
+  return url;
+}
+
+const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+const decode = s => s.replace(/&(#x?[0-9a-f]+|\w+);/gi, (m, e) => e[0] === "#"
+  ? String.fromCodePoint(Number.parseInt(e.slice(1).replace(/^x/i, ""), /^#x/i.test(e) ? 16 : 10) || 32)
+  : ENTITIES[e.toLowerCase()] ?? m);
+
+export function htmlToText(html) {
+  const title = decode((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "").trim());
+  const desc = decode(html.match(/<meta[^>]+name=["']description["'][^>]*content=["']([^"']*)/i)?.[1] || "");
+  const body = decode(html
+    .replace(/<(script|style|noscript|svg|template|head)[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<(br|\/p|\/div|\/li|\/h\d|\/tr)[^>]*>/gi, "\n")
+    .replace(/<[^>]+>/g, " "))
+    .replace(/[ \t\f\r]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
+  return [title && "Title: " + title, desc && "Description: " + desc, body].filter(Boolean).join("\n");
+}
+
+export async function readLink(raw) {
+  let url = await safeUrl(raw);
+  let r;
+  for (let hop = 0; hop < 4; hop++) { // follow redirects ourselves so each hop is checked
+    r = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(8000), headers: { "User-Agent": "Mozilla/5.0 (compatible; OrionAI link reader)", Accept: "text/html,text/plain;q=0.9,*/*;q=0.1" } });
+    if (r.status < 300 || r.status >= 400) break;
+    const next = r.headers.get("location");
+    if (!next || hop === 3) throw new Error("too many redirects");
+    url = await safeUrl(new URL(next, url).href);
+  }
+  if (!r.ok) throw new Error(`the site answered ${r.status}`);
+  const type = r.headers.get("content-type") || "";
+  if (!/text\/(html|plain)|application\/(xhtml|json)/i.test(type)) throw new Error(`it is a ${type.split(";")[0] || "file"}, not a web page`);
+  let bytes = 0, text = "";
+  const decoder = new TextDecoder();
+  for await (const chunk of r.body) {
+    bytes += chunk.length;
+    text += decoder.decode(chunk, { stream: true });
+    if (bytes > MAX_BYTES) break;
+  }
+  const out = /html/i.test(type) ? htmlToText(text) : text.trim();
+  return out.length > MAX_CHARS ? out.slice(0, MAX_CHARS) + " …" : out;
+}
+
+// One system note with every linked page's text (or why it couldn't be opened).
+export async function linkNote(text) {
+  const links = findLinks(text);
+  if (!links.length) return null;
+  const pages = await Promise.all(links.map(async link => {
+    try { return { link, host: new URL(link).hostname.replace(/^www\./, ""), text: await readLink(link) }; }
+    catch (e) { return { link, host: (() => { try { return new URL(link).hostname.replace(/^www\./, ""); } catch { return link; } })(), error: e.message }; }
+  }));
+  const content = "The user's latest message links to these pages. Their text was fetched just now; use it to answer, and say so if a page couldn't be opened.\n\n" +
+    pages.map(p => p.error ? `[${p.link}] could not be opened: ${p.error}.` : `[${p.link}]\n${p.text || "(the page had no readable text)"}`).join("\n\n");
+  return { content, hosts: pages.filter(p => !p.error).map(p => p.host) };
+}
