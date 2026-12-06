@@ -149,6 +149,34 @@ async function foldHistory(rest, summary) {
   return { text: text.trim().slice(0, 3000), count };
 }
 
+// ---- Deep Research: plan a few searches, run them one by one (paced for the free plan), then write a report ----
+// shortcut: daily counts live in memory and reset when Render restarts, like the picture limit.
+const RESEARCH_PER_DAY = 3;
+const researchUse = new Map(); // user id -> { day, n }
+const PLAN_PROMPT = "You plan web research. Given the user's question, reply with ONLY a JSON array of 3 or 4 short, specific web search queries that together cover it from different angles (key facts, latest news, numbers, expert views). No other text.";
+const notesPrompt = q => `Search the web for: "${q}". Then write concise research notes (at most 180 words): the key facts, numbers and dates you found, each followed by its source as a markdown link [Site](URL). Notes only, no introduction.`;
+
+// One search on Groq's searching models, waiting out the per-minute limit when needed.
+async function researchStep(query, model) {
+  for (let tries = 0; tries < 3; tries++) {
+    const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      signal: AbortSignal.timeout(90000),
+      headers: { Authorization: `Bearer ${groqApiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model, stream: false, max_completion_tokens: 1500, reasoning_effort: "low",
+        messages: [{ role: "user", content: notesPrompt(query) }],
+        tools: [{ type: "browser_search" }], tool_choice: "required"
+      })
+    });
+    if (r.status === 429) { await sleep(Math.min(60, Number(r.headers.get("retry-after")) || 10) * 1000); continue; }
+    if (!r.ok) throw new Error(`${model} answered ${r.status}`);
+    const m = (await r.json())?.choices?.[0]?.message || {};
+    return { notes: (m.content || "").trim(), tools: m.executed_tools || [] };
+  }
+  throw new Error("the search models stayed busy");
+}
+
 // ---- Step labels: short "what it's doing" lines in place of the model's raw reasoning ----
 const LABEL_PROMPT = "You write the live status line for a chat assistant. Given a piece of its private reasoning, reply with one short label of 2 to 5 words saying what it is doing, starting with a verb ending in -ing, in sentence case, with no quotes and no full stop. Examples: Reading list of F1 teams. Checking accuracy of list. Working out the total. Comparing both options. Describe the work, not the wording. Never mention instructions, rules, system prompts, developers, policies or memory, and never describe formatting, citing or writing up the answer. Don't repeat an earlier label. If the reasoning is only about formatting or rules, reply SKIP.";
 const LABEL_MODELS = ["openai/gpt-oss-20b"]; // Llama 3.1 8B isn't available on the free plan (404)
@@ -450,9 +478,66 @@ app.post("/api/chat", requireUser, async (req, res) => {
   // Each budget plus ~3k tokens of history stays under the free plan's 8k tokens a minute.
   const effort = ["low", "medium", "high"].includes(req.body?.effort) ? req.body.effort : "medium";
   const requestedTokens = Number(req.body?.max_tokens);
-  const maxTokens = Number.isFinite(requestedTokens) && requestedTokens > 0
+  let maxTokens = Number.isFinite(requestedTokens) && requestedTokens > 0
     ? Math.min(Math.floor(requestedTokens), 4000)
     : { low: 1200, medium: 2000, high: 4000 }[effort];
+
+  // Streams can start early (Deep Research shows its progress before the report is written).
+  const startStream = () => {
+    if (res.headersSent) return;
+    res.status(200);
+    res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("X-Accel-Buffering", "no");
+    res.flushHeaders();
+  };
+  const sendEvent = event => { if (!res.destroyed) res.write("data: " + JSON.stringify(event) + "\n\n"); };
+
+  const research = req.body?.research === true;
+  if (research) maxTokens = 4000;
+  let releaseResearch = () => {};
+  if (research) {
+    if (req.user.is_anonymous) return res.status(403).json({ error: "Sign in to use Deep Research." });
+    if (!groqApiKey) return res.status(503).json({ error: "Deep Research isn't available right now." });
+    const day = new Date().toISOString().slice(0, 10);
+    const used = researchUse.get(req.user.id)?.day === day ? researchUse.get(req.user.id) : { day, n: 0 };
+    if (used.n >= RESEARCH_PER_DAY) return res.status(429).json({ error: `You've used today's ${RESEARCH_PER_DAY} Deep Research reports. Try again tomorrow.` });
+    researchUse.set(req.user.id, { day, n: used.n + 1 }); // claimed up front; given back if nothing is found
+    releaseResearch = () => researchUse.set(req.user.id, used);
+
+    startStream();
+    for (const event of events.splice(0)) sendEvent(event);
+    const question = textOf(messages[messages.length - 1]).slice(0, 2000);
+    sendEvent({ orion_step: "Planning the research", at: 0 });
+    let queries = [];
+    try { queries = JSON.parse((await complete([{ role: "system", content: PLAN_PROMPT }, { role: "user", content: question }], 500)).match(/\[[\s\S]*\]/)?.[0] || "[]"); } catch {}
+    queries = (Array.isArray(queries) ? queries : []).filter(q => typeof q === "string" && q.trim()).slice(0, 4);
+    if (!queries.length) queries = [question.slice(0, 200)];
+
+    const notes = [];
+    let steps = 0;
+    for (const [i, query] of queries.entries()) {
+      if (res.destroyed) return releaseResearch();
+      try {
+        // Alternating models keeps each one under its per-minute token limit.
+        const out = await researchStep(query, i % 2 ? "openai/gpt-oss-20b" : "openai/gpt-oss-120b");
+        if (out.tools.length) { sendEvent({ choices: [{ index: 0, delta: { executed_tools: out.tools } }] }); steps += out.tools.length; }
+        if (out.notes) notes.push(`### ${query}\n${out.notes}`);
+      } catch (e) { console.error("research step failed:", e.message); }
+      sendEvent({ orion_step: `Read up on ${query}`.slice(0, 48), at: steps });
+    }
+    if (!notes.length) {
+      releaseResearch();
+      sendEvent({ choices: [{ index: 0, delta: { content: "Deep Research couldn't reach its search tools right now, so this didn't count toward today's reports. Try again in a minute." } }] });
+      res.write("data: [DONE]\n\n");
+      return res.end();
+    }
+    sendEvent({ orion_step: "Writing the report", at: steps });
+    messages.splice(messages.length - 1, 0, { role: "system", content:
+      "Deep Research notes, gathered just now from web searches:\n\n" + notes.join("\n\n") +
+      "\n\nWrite a research report answering the user's question below: start with a short summary, then sections with headings, then a Sources list. " +
+      "Use only facts from these notes, say where they disagree or are thin, and cite sources inline as markdown links. Don't search again." });
+  }
 
   const webNote = {
     role: "system",
@@ -484,7 +569,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     for (const p of providers(hasImages, false, effort)) {
       if (mustSearch && !p.web) continue;
       try {
-        const canSearch = !hasImages && !searchUnavailable;
+        const canSearch = !hasImages && !searchUnavailable && !research;
         const note = !p.handoff ? null : searchUnavailable
             ? "Web search is unavailable right now. Answer from what you know and say that it may be out of date."
             : canSearch ? `Today is ${new Date().toUTCString().slice(0, 16)}. You have a web_search tool: call it only when the question needs current information or facts you aren't sure of, and answer everything else directly.` : null;
@@ -498,13 +583,14 @@ app.post("/api/chat", requireUser, async (req, res) => {
           ...(canSearch ? { tools: [SEARCH_TOOL], tool_choice: "auto" } : {})
         } : {
           model: p.model,
-          messages: p.web ? [webNote, ...outgoing] : outgoing,
+          messages: p.web && !research ? [webNote, ...outgoing] : outgoing,
           temperature: 0.7,
           max_completion_tokens: maxTokens,
           stream: true,
           ...(p.model.startsWith("openai/gpt-oss") ? { reasoning_effort: effort } : {}),
           ...p.extra,
-          ...(mustSearch ? { tool_choice: "required" } : {})
+          ...(mustSearch ? { tool_choice: "required" } : {}),
+          ...(research ? { tools: undefined, tool_choice: undefined } : {}) // the report is written from the notes
         };
         const r = await fetch(p.url, {
           method: "POST",
@@ -542,6 +628,12 @@ app.post("/api/chat", requireUser, async (req, res) => {
     }
     }
 
+    if (!upstream && res.headersSent) { // Deep Research already started streaming
+      releaseResearch();
+      sendEvent({ choices: [{ index: 0, delta: { content: "The report couldn't be written because every model is busy. This didn't count toward today's reports. Try again in a minute." } }] });
+      res.write("data: [DONE]\n\n");
+      return res.end();
+    }
     if (!upstream) {
       return res.status(502).json({
         error: "The AI service could not complete the request. Try again in a moment."
@@ -549,12 +641,8 @@ app.post("/api/chat", requireUser, async (req, res) => {
     }
 
     // Forward the provider's SSE stream (both use the same format).
-    res.status(200);
-    res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
-    res.setHeader("Cache-Control", "no-cache, no-transform");
-    res.setHeader("X-Accel-Buffering", "no");
-    res.setHeader("X-Orion-Provider", `${provider.name} ${provider.model}`);
-    if (memoryInfo) {
+    if (!res.headersSent) res.setHeader("X-Orion-Provider", `${provider.name} ${provider.model}`);
+    if (memoryInfo && !res.headersSent) {
       res.setHeader("X-Orion-Memory", encodeURIComponent(JSON.stringify({
         searched: memoryInfo.searched,
         chats: memoryInfo.chats.map(c => ({ id: c.id, title: c.title })),
@@ -562,8 +650,8 @@ app.post("/api/chat", requireUser, async (req, res) => {
         forgot: memoryInfo.forgot?.length || 0
       })));
     }
-    res.flushHeaders();
-    for (const event of events) res.write("data: " + JSON.stringify(event) + "\n\n");
+    startStream();
+    for (const event of events) sendEvent(event);
 
     const collected = sseTextCollector();
     // Whole events only, so step labels can be slipped in between them safely.

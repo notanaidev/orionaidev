@@ -335,7 +335,7 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 .composer-btn{width:34px;height:34px;border-radius:50%;border:0;background:none;color:var(--muted);display:grid;place-items:center;padding:0}
 .composer-btn:hover{background:var(--hover-strong);color:var(--text)}
 .composer-btn.on{background:var(--betel);color:#1A0E05}
-#imgBtn[aria-pressed=true]{background:var(--hover-strong);color:var(--text)}
+#imgBtn[aria-pressed=true],#researchBtn[aria-pressed=true]{background:var(--hover-strong);color:var(--text)}
 .fchip{display:inline-flex;align-items:center;gap:8px;max-width:240px;height:40px;padding:0 10px 0 12px;border:1px solid var(--line);border-radius:var(--r-field);background:var(--surface);font-size:13px;color:var(--text)}
 .fchip b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fchip small{color:var(--faint);flex-shrink:0}
@@ -879,6 +879,11 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
                 <rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/>
               </svg>
             </button>
+            <button type="button" class="composer-btn" id="researchBtn" aria-pressed="false" aria-label="Deep Research" title="Turn on Deep Research">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8M7.5 10.5h6M10.5 7.5v6"/>
+              </svg>
+            </button>
           </div>
 
           <div class="composer-right">
@@ -1050,6 +1055,7 @@ let ctrl = null;
 let signup = false;
 let pend = [];
 let imgOn = false;     // Image toggle: Orion can only make pictures while it is on
+let researchOn = false; // Deep Research toggle: the next message gets a researched report (signed-in only, 3 a day)
 let pendFiles = [];   // [{ name, text }] text pulled from PDFs and text files
 let guestDraft = false;
 let guestFreeUsed = LS.get('lz_guest_free', false);
@@ -2521,7 +2527,11 @@ function paintImage() {
   const button = $('imgBtn');
   button.setAttribute('aria-pressed', String(imgOn));
   button.title = imgOn ? 'Image generation is on. Click to turn it off.' : 'Turn on image generation';
-  $('messageInput').placeholder = imgOn ? 'Describe the image you want'
+  const research = $('researchBtn');
+  research.hidden = !!user?.guest;
+  research.setAttribute('aria-pressed', String(researchOn));
+  research.title = researchOn ? 'Deep Research is on for your next message. Click to turn it off.' : 'Turn on Deep Research: a researched report with sources (3 a day)';
+  $('messageInput').placeholder = researchOn ? 'What should Orion research?' : imgOn ? 'Describe the image you want'
     : cur?.private ? 'Ask Orion privately' : 'Ask Orion anything';
 }
 
@@ -3068,6 +3078,8 @@ async function send(regenIndex = null) {
 
   const earlier = summaryStart();
   const sent = apiMessages();
+  const research = researchOn && !user.guest;
+  if (researchOn) { researchOn = false; paintImage(); } // one report per click: each uses a lot of the free limits
   const firstSent = cur.messages.length - (sent.length - 1); // index in cur.messages of the first message sent
 
   try {
@@ -3091,7 +3103,8 @@ async function send(regenIndex = null) {
           memory: !user.guest && !cur.private, // memory is always on and silent for signed-in chats
           effort: prefs.effort || 'medium',
           summary: earlier.text || undefined,
-          read_links: true
+          read_links: true,
+          research: research || undefined
         },
         onSummary: (text, count) => {
           const m = count > 0 && cur.messages[firstSent + count - 1];
@@ -3974,6 +3987,13 @@ function wire() {
   listen('hist', 'scroll', closeRowMenu);
   click('imgBtn', () => {
     imgOn = !imgOn;
+    if (imgOn) researchOn = false;
+    paintImage();
+    $('messageInput').focus();
+  });
+  click('researchBtn', () => {
+    researchOn = !researchOn;
+    if (researchOn) imgOn = false;
     paintImage();
     $('messageInput').focus();
   });
