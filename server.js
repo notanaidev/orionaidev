@@ -515,6 +515,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     if (!queries.length) queries = [question.slice(0, 200)];
 
     const notes = [];
+    const sources = []; // real pages the searches found, so the report can link to them
     let steps = 0;
     for (const [i, query] of queries.entries()) {
       if (res.destroyed) return releaseResearch();
@@ -522,7 +523,10 @@ app.post("/api/chat", requireUser, async (req, res) => {
         // Alternating models keeps each one under its per-minute token limit.
         const out = await researchStep(query, i % 2 ? "openai/gpt-oss-20b" : "openai/gpt-oss-120b");
         if (out.tools.length) { sendEvent({ choices: [{ index: 0, delta: { executed_tools: out.tools } }] }); steps += out.tools.length; }
-        if (out.notes) notes.push(`### ${query}\n${out.notes}`);
+        for (const hit of out.tools.flatMap(t => t.search_results?.results || []).filter(h => /^https?:/.test(h?.url || "")).slice(0, 6)) {
+          if (!sources.some(s => s.url === hit.url)) sources.push({ url: hit.url, title: String(hit.title || hit.url).slice(0, 120) });
+        }
+        if (out.notes) notes.push(`### ${query}\n${out.notes.replace(/【[^】]*】/g, "")}`);
       } catch (e) { console.error("research step failed:", e.message); }
       sendEvent({ orion_step: `Read up on ${query}`.slice(0, 48), at: steps });
     }
@@ -535,8 +539,10 @@ app.post("/api/chat", requireUser, async (req, res) => {
     sendEvent({ orion_step: "Writing the report", at: steps });
     messages.splice(messages.length - 1, 0, { role: "system", content:
       "Deep Research notes, gathered just now from web searches:\n\n" + notes.join("\n\n") +
+      (sources.length ? "\n\nPages the searches found:\n" + sources.slice(0, 20).map(s => `- ${s.title}: ${s.url}`).join("\n") : "") +
       "\n\nWrite a research report answering the user's question below: start with a short summary, then sections with headings, then a Sources list. " +
-      "Use only facts from these notes, say where they disagree or are thin, and cite sources inline as markdown links. Don't search again." });
+      "Use only facts from these notes and say where they disagree or are thin. Cite inline as markdown links to the pages above, like [Formula 1](https://www.formula1.com/...), never as numbers. " +
+      "Don't mention the notes themselves, their headings or numbering, or anything missing from them. Don't search again." });
   }
 
   const webNote = {
