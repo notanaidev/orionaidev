@@ -22,28 +22,30 @@ const imageModel = process.env.IMAGE_MODEL || "zimage";
 const speechifyKey = process.env.SPEECHIFY_API_KEY;
 const speechifyVoice = process.env.SPEECHIFY_VOICE || "geffen_32"; // any id from Speechify's /v1/voices
 
-// Tried in order: OpenRouter, then Groq. Each is used only if the one before it fails.
-function providers(hasImages, small = false) {
-  const list = [];
-  // OpenRouter is the main provider for answers (not for small jobs like titles, to save its daily requests).
-  if (openrouterKey && !small) for (const model of openrouterModels)
-    list.push({ name: "OpenRouter", url: "https://openrouter.ai/api/v1/chat/completions", key: openrouterKey, model, handoff: true });
-  // Each Groq model has its own free per-minute token allowance, so trying them in turn multiplies capacity.
-  const groqModels = hasImages ? ["qwen/qwen3.8-27b"]
-    : small ? ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
-    : ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]; // both gpt-oss can search; Qwen can't, so it goes last
-  // Web search is always available on the gpt-oss models (Groq's built-in browser_search); the model decides when to use it.
-  if (groqApiKey) for (const model of groqModels) {
+// The model picker's tiers: Spark (low), Tempo (medium), Auren (high).
+const TIERS = { low: "openai/gpt-oss-20b", medium: "openai/gpt-oss-120b", high: "qwen/qwen3.8-27b" };
+
+// The chosen tier's model answers first; OpenRouter, then the other Groq models, take over when it's out of free use.
+function providers(hasImages, small = false, effort = "medium") {
+  const groqModels = small ? ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
+    : hasImages ? ["qwen/qwen3.8-27b"] // the only Groq model that reads images
+    : [...new Set([TIERS[effort] || TIERS.medium, "openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"])];
+  // gpt-oss searches with Groq's built-in browser_search; Qwen can't, so it gets the hand-off tool like OpenRouter.
+  const list = !groqApiKey ? [] : groqModels.map(model => {
     const web = !small && model.startsWith("openai/gpt-oss");
-    list.push({
+    return {
       name: "Groq",
       url: "https://api.groq.com/openai/v1/chat/completions",
       key: groqApiKey,
       model,
       web,
+      handoff: !small && model.startsWith("qwen/"),
       extra: model.startsWith("qwen/") ? { reasoning_format: "hidden" } : web ? { tools: [{ type: "browser_search" }], tool_choice: "auto" } : {}
-    });
-  }
+    };
+  });
+  // Not for small jobs like memory, to save OpenRouter's daily requests.
+  if (openrouterKey && !small) for (const model of [...openrouterModels].reverse())
+    list.splice(1, 0, { name: "OpenRouter", url: "https://openrouter.ai/api/v1/chat/completions", key: openrouterKey, model, handoff: true });
   return list;
 }
 
@@ -417,8 +419,8 @@ app.post("/api/chat", requireUser, async (req, res) => {
     let provider = null;
     const outgoing = trimHistory(messages);
     let waitMs = 0;
-    let mustSearch = false;        // OpenRouter asked to search: only Groq's searching models may answer
-    let searchUnavailable = false; // ...and they were busy, so OpenRouter answers without searching
+    let mustSearch = false;        // OpenRouter or Qwen asked to search: only Groq's searching models may answer
+    let searchUnavailable = false; // ...and they were busy, so they answer without searching
 
     // If every model is rate-limited, wait the few seconds Groq asks for (max 8s) and try once more.
     for (let attempt = 0; attempt < 3 && !upstream; attempt++) {
@@ -427,7 +429,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
       else if (waitMs) await sleep(waitMs);
       else break;
     }
-    for (const p of providers(hasImages)) {
+    for (const p of providers(hasImages, false, effort)) {
       if (mustSearch && !p.web) continue;
       try {
         const canSearch = !hasImages && !searchUnavailable;
@@ -440,6 +442,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
           temperature: 0.7,
           max_tokens: maxTokens,
           stream: true,
+          ...p.extra,
           ...(canSearch ? { tools: [SEARCH_TOOL], tool_choice: "auto" } : {})
         } : {
           model: p.model,

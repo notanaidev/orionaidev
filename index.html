@@ -345,7 +345,6 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 .code-preview{display:block;width:100%;height:380px;border:0;border-top:1px solid var(--line);background:#fff;resize:vertical}
 .effort{position:relative;margin-right:2px}
 .effort-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 8px 0 10px;border:0;border-radius:var(--r-field);background:none;color:var(--text);font-size:13.5px;font-weight:500}
-.effort-btn .effort-level{color:var(--faint);font-weight:400}
 .effort-btn svg{color:var(--faint)}
 .effort-btn:hover,.effort-btn[aria-expanded=true]{background:var(--hover-strong)}
 .effort-menu{position:absolute;right:0;bottom:calc(100% + 8px);z-index:30;width:282px;padding:6px;border:1px solid var(--line-strong);border-radius:var(--r-panel);background:var(--surface);box-shadow:var(--float);animation:pop .14s var(--ease)}
@@ -595,7 +594,6 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:1;display:grid;plac
   .project-grid{grid-template-columns:1fr}
   .project-name{font-size:30px}
   .top-share{padding:0 10px}
-  .effort-btn>span:first-child{display:none}
 }
 @media (max-width:1024px){
   .welcome h1{font-size:34px}
@@ -885,15 +883,15 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:1;display:grid;plac
 
           <div class="composer-right">
             <div class="effort">
-              <button type="button" class="effort-btn" id="effort" aria-haspopup="menu" aria-expanded="false" aria-label="Response effort">
-                <span>Orion</span><span class="effort-level" id="effortLevel">Medium</span>
+              <button type="button" class="effort-btn" id="effort" aria-haspopup="menu" aria-expanded="false" aria-label="Model">
+                <span id="effortLevel">Tempo</span>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
               </button>
               <div class="effort-menu" id="effortMenu" role="menu" hidden>
-                <p>Higher effort means more thorough answers, but takes longer and uses your limits faster.</p>
-                <button type="button" role="menuitemradio" data-effort="low"><span>Low</span><svg class="tick" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
-                <button type="button" role="menuitemradio" data-effort="medium"><span>Medium <small>Recommended</small></span><svg class="tick" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
-                <button type="button" role="menuitemradio" data-effort="high"><span>High</span><svg class="tick" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+                <p>Choose which model answers.</p>
+                <button type="button" role="menuitemradio" data-effort="low"><span>Spark <small>Fastest</small></span><svg class="tick" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+                <button type="button" role="menuitemradio" data-effort="medium"><span>Tempo <small>Recommended</small></span><svg class="tick" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+                <button type="button" role="menuitemradio" data-effort="high"><span>Auren <small>Smartest</small></span><svg class="tick" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
               </div>
             </div>
             <button type="button" class="composer-btn" id="mic" aria-label="Dictate">
@@ -2640,7 +2638,7 @@ async function speak(text, button) {
   synth.speak(utterance);
 }
 
-const EFFORT_LABEL = { low: 'Low', medium: 'Medium', high: 'High' };
+const EFFORT_LABEL = { low: 'Spark', medium: 'Tempo', high: 'Auren' };
 function paintEffort() {
   const level = EFFORT_LABEL[prefs.effort] ? prefs.effort : 'medium';
   $('effortLevel').textContent = EFFORT_LABEL[level];
