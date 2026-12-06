@@ -566,10 +566,10 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 .choice-go:disabled{opacity:.35;cursor:default}
 .choice-loading{color:var(--faint);font-size:13.5px}
 /* answered or older cards are a record, not controls */
-.gen-img{margin:6px 0;max-width:min(100%,420px);border:1px solid var(--line);border-radius:var(--r-panel);overflow:hidden;background:var(--surface)}
-.gen-img img{display:block;width:100%;height:auto;aspect-ratio:1}
+.gen-img{margin:6px 0;width:min(100%,420px,calc(460px * var(--arn,1)));border:1px solid var(--line);border-radius:var(--r-panel);overflow:hidden;background:var(--surface)}
+.gen-img img{display:block;width:100%;height:auto;aspect-ratio:var(--ar,1)}
 .gen-img.loading img{opacity:0;position:absolute}
-div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:1;display:grid;place-items:center;color:var(--muted);font-size:13.5px;background:linear-gradient(100deg,var(--surface) 30%,var(--hover) 50%,var(--surface) 70%) 0 0/200% 100%;animation:imgwait 1.6s linear infinite}
+div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display:grid;place-items:center;color:var(--muted);font-size:13.5px;background:linear-gradient(100deg,var(--surface) 30%,var(--hover) 50%,var(--surface) 70%) 0 0/200% 100%;animation:imgwait 1.6s linear infinite}
 .gen-img.loading figcaption>*{display:none}
 .gen-img.loading figcaption::after{content:'Drawing…'}
 @keyframes imgwait{to{background-position:-200% 0}}
@@ -1108,7 +1108,7 @@ function sysPrompt() {
     LENGTHS[prefs.length],
     prefs.about ? 'The user also asked you to follow these instructions: ' + prefs.about : '',
     projectPrompt(),
-    imgOn ? 'You can make pictures. When the user asks you to draw, generate, create or show an image, reply with one short sentence, then <image>description</image>. Write the description in English as one coherent scene: the main subject first, then a few supporting elements, the setting, the art style and the lighting. Keep it to the elements that matter (crowds of tiny extra objects come out garbled), and give characters clear, well-proportioned faces. Leave out logos, brand names and written text. If the user shared a picture and wants one like it, first study that picture closely, then write a description of 120 to 220 words: the layout from foreground to background and left to right, each main character with their position, pose, clothing, colors and expression, the setting, the color palette and the exact art style (for example, detailed hand-painted storybook illustration). The image model cannot see their picture, only your words. One image per reply. Never say you cannot make images.'
+    imgOn ? 'You can make pictures. When the user asks you to draw, generate, create or show an image, reply with one short sentence, then <image ratio="W:H">description</image>. Pick the ratio that fits the request: any ratio works, for example 16:9 for a desktop wallpaper or landscape, 9:16 for a phone wallpaper or story, 4:5 for a portrait post, 21:9 for a banner. Use 1:1 when the user does not say or imply a shape. Write the description in English as one coherent scene: the main subject first, then a few supporting elements, the setting, the art style and the lighting. Keep it to the elements that matter (crowds of tiny extra objects come out garbled), and give characters clear, well-proportioned faces. Leave out logos, brand names and written text. If the user shared a picture and wants one like it, first study that picture closely, then write a description of 120 to 220 words: the layout from foreground to background and left to right, each main character with their position, pose, clothing, colors and expression, the setting, the color palette and the exact art style (for example, detailed hand-painted storybook illustration). The image model cannot see their picture, only your words. One image per reply. Never say you cannot make images.'
       : 'You cannot make pictures right now. If the user asks for one, tell them to turn on Image (the button below the message box) and ask again.'
   ].filter(Boolean).join(' ');
 }
@@ -1382,19 +1382,25 @@ const stripMemoryTags = s => String(s).replace(/<remember[\s\S]*?(<\/remember>|$
 // ---------- Images ----------
 // Orion writes <image>prompt</image>. The backend draws it with the Pollinations key (no watermark);
 // without a key there, the browser falls back to free Pollinations (watermarked, 1 image per 45s).
-const IMAGE_TAG = /<image>([\s\S]*?)(<\/image>|$)/gi;
+const IMAGE_TAG = /<image(?:\s+ratio=["']?(\d+(?:\.\d+)?)\s*[:x\/]\s*(\d+(?:\.\d+)?)["']?)?\s*>([\s\S]*?)(<\/image>|$)/gi;
+// Width and height for a ratio like 16:9: long side 1024, clamped to 4:1 either way, multiples of 16.
+function imageSize(w, h) {
+  const r = Math.min(4, Math.max(1 / 4, (+w || 1) / (+h || 1)));
+  return r >= 1 ? [1024, Math.round(1024 / r / 16) * 16] : [Math.round(1024 * r / 16) * 16, 1024];
+}
 const imageSeed = prompt => { let seed = 0; for (const ch of prompt) seed = (seed * 31 + ch.charCodeAt(0)) % 1e9; return seed; }; // same prompt, same picture
-const imageUrl = prompt => 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt.trim().slice(0, 1800)) +
-  '?width=1024&height=1024&model=flux&seed=' + imageSeed(prompt.trim());
-function imageCard(prompt, done, final) {
+const imageUrl = (prompt, [w, h] = [1024, 1024]) => 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt.trim().slice(0, 1800)) +
+  '?width=' + w + '&height=' + h + '&model=flux&seed=' + imageSeed(prompt.trim());
+function imageCard(prompt, done, final, [w, h] = [1024, 1024]) {
   prompt = prompt.trim();
-  if (!done || !final || !prompt) return '<div class="gen-img loading" role="status"><span>Drawing…</span></div>';
-  return '<figure class="gen-img loading" data-prompt="' + escAttr(prompt) + '"><img alt="' + escAttr(prompt) + '" width="1024" height="1024">' +
+  const shape = ' style="--ar:' + w + '/' + h + ';--arn:' + (w / h).toFixed(3) + '"';
+  if (!done || !final || !prompt) return '<div class="gen-img loading" role="status"' + shape + '><span>Drawing…</span></div>';
+  return '<figure class="gen-img loading"' + shape + ' data-prompt="' + escAttr(prompt) + '" data-size="' + w + 'x' + h + '"><img alt="' + escAttr(prompt) + '" width="' + w + '" height="' + h + '">' +
     '<figcaption><span class="gen-img-err">The image server is busy. Try again in a moment.</span>' +
     '<button type="button" class="gen-img-retry">Try again</button><a target="_blank" rel="noopener noreferrer" download="orion-image.jpg">Open full size</a></figcaption></figure>';
 }
 
-const imageCache = new Map(); // prompt -> Promise<blob URL>
+const imageCache = new Map(); // prompt|size -> Promise<blob URL>
 let imageViaBackend = true;    // turned off once the backend says it has no Pollinations key
 
 // Token for our backend: refreshes an expired session first; guests get their guest token.
@@ -1403,7 +1409,7 @@ async function backendToken() {
   return user?.guest ? await getGuestToken() : LS.get('lz_session')?.access_token;
 }
 
-async function fetchImage(prompt) {
+async function fetchImage(prompt, [w, h] = [1024, 1024]) {
   const asImage = async res => {
     const blob = res.ok ? await res.blob() : null;
     if (blob?.type.startsWith('image/')) return URL.createObjectURL(blob);
@@ -1413,13 +1419,13 @@ async function fetchImage(prompt) {
   };
   if (imageViaBackend) {
     const token = await backendToken();
-    const res = token ? await fetch(CFG.API.replace(/\/chat$/, '/image') + '?' + new URLSearchParams({ prompt: prompt.slice(0, 1800), seed: imageSeed(prompt) }),
+    const res = token ? await fetch(CFG.API.replace(/\/chat$/, '/image') + '?' + new URLSearchParams({ prompt: prompt.slice(0, 1800), seed: imageSeed(prompt), width: w, height: h }),
       { headers: { Authorization: 'Bearer ' + token } }).catch(() => null) : null;
     if (res?.status === 501) imageViaBackend = false;
     // Backend reached and signed in: its answer stands (busy stays busy, no watermarked fallback).
     if (res && res.status !== 501 && res.status !== 401) return asImage(res);
   }
-  return asImage(await fetch(imageUrl(prompt)));
+  return asImage(await fetch(imageUrl(prompt, [w, h])));
 }
 
 function loadImages(root) {
@@ -1427,8 +1433,10 @@ function loadImages(root) {
     if (fig._started) return;
     fig._started = true;
     const prompt = fig.dataset.prompt;
-    if (!imageCache.has(prompt)) imageCache.set(prompt, fetchImage(prompt).catch(err => { imageCache.delete(prompt); throw err; }));
-    imageCache.get(prompt).then(url => {
+    const size = (fig.dataset.size || '1024x1024').split('x').map(Number);
+    const key = prompt + '|' + size.join('x');
+    if (!imageCache.has(key)) imageCache.set(key, fetchImage(prompt, size).catch(err => { imageCache.delete(key); throw err; }));
+    imageCache.get(key).then(url => {
       fig.querySelector('img').src = url;
       fig.querySelector('a').href = url;
       fig.className = 'gen-img';
@@ -1438,7 +1446,7 @@ function loadImages(root) {
     });
   });
 }
-const imageTagsToLinks = text => String(text).replace(IMAGE_TAG, (_, p) => imageUrl(p));
+const imageTagsToLinks = text => String(text).replace(IMAGE_TAG, (_, w, h, p) => imageUrl(p, imageSize(w, h)));
 
 let mdSlots = [];
 let mdFinal = true;
@@ -1539,7 +1547,7 @@ function md(src, final = true) {
   const slot = (tex, display) => { math.push([tex, display]); return 'ORIONMATH' + (math.length - 1) + 'X'; };
   // Pull maths out first (never from code), so Markdown can't mangle backslashes or underscores.
   const text = stripMemoryTags(src).split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/g).map((part, i) => i % 2 ? part : part
-    .replace(IMAGE_TAG, (_, p, end) => { mdSlots.push(imageCard(p, !!end, final)); return '\n\nORIONSLOT' + (mdSlots.length - 1) + 'X\n\n'; })
+    .replace(IMAGE_TAG, (_, w, h, p, end) => { mdSlots.push(imageCard(p, !!end, final, imageSize(w, h))); return '\n\nORIONSLOT' + (mdSlots.length - 1) + 'X\n\n'; })
     .replace(/\$\$([\s\S]+?)\$\$/g, (_, t) => slot(t, true))
     .replace(/\\\[([\s\S]+?)\\\]/g, (_, t) => slot(t, true))
     .replace(/\\\(([\s\S]+?)\\\)/g, (_, t) => slot(t, false))
