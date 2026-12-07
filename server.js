@@ -119,6 +119,9 @@ export function trimHistory(messages, budget = 12000) {
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Notes that change per message go right before the latest message: Groq caches the unchanged start of a request
+// (instructions + history), and cached tokens don't count toward its limits. A note at the start breaks that.
+const beforeLast = (messages, note) => [...messages.slice(0, -1), note, ...messages.slice(-1)];
 
 // Groq models that hit a limit are skipped until Groq says they're free again, instead of being retried (and waited
 // for) on every message. Daily limits can last minutes to hours.
@@ -170,6 +173,15 @@ async function searchQueryFor(messages, text) {
   if (clean) return clean.slice(0, 300);
   const lastUser = [...earlier].reverse().find(m => m.role === "user");
   return `${lastUser ? textOf(lastUser).slice(0, 150) + " " : ""}${text}`.slice(0, 300);
+}
+
+// One line per reply in the Render log, to see where tokens go (cached ones don't count toward Groq's limits).
+function logUsage(model, line) {
+  try {
+    const d = JSON.parse(line.slice(5));
+    const u = d.x_groq?.usage || d.usage;
+    if (u?.prompt_tokens) console.log(`tokens ${model}: in ${u.prompt_tokens} (cached ${u.prompt_tokens_details?.cached_tokens || 0}), out ${u.completion_tokens}`);
+  } catch {}
 }
 
 // ---- Long chats: older messages are folded into a running summary, which the page keeps (orion_summary) ----
@@ -699,17 +711,17 @@ app.post("/api/chat", requireUser, async (req, res) => {
             : canSearch ? `Today is ${new Date().toUTCString().slice(0, 16)}. You have a web_search tool and your training data is out of date: call it whenever the answer could have changed since then (who holds a role or plays for a team, sports, news, prices, releases, anything "current" or "latest") or you aren't sure of a fact, and answer timeless questions directly. Never say you will search or check: call the tool right away or answer.` : null;
         const body = asTool ? {
           model: p.model,
-          messages: note ? [{ role: "system", content: note }, ...outgoing] : outgoing,
+          messages: note ? beforeLast(outgoing, { role: "system", content: note }) : outgoing,
           temperature: 0.7,
           max_tokens: maxTokens,
           stream: true,
           ...(p.model.startsWith("openai/gpt-oss") ? { reasoning_effort: coding ? "medium" : effort } : {}),
           ...p.extra,
           ...(p.web ? { tools: undefined, tool_choice: undefined } : {}), // not Groq's browser: Orion searches for it
-          ...(canSearch ? { tools: [SEARCH_TOOL], tool_choice: "auto" } : {})
+          ...(canSearch || (p.web && !hasImages && !research && !coding) ? { tools: [SEARCH_TOOL], tool_choice: "auto" } : {})
         } : {
           model: p.model,
-          messages: p.web && !research ? [webNote, ...outgoing] : outgoing,
+          messages: p.web && !research ? beforeLast(outgoing, webNote) : outgoing,
           temperature: 0.7,
           max_completion_tokens: maxTokens,
           stream: true,
@@ -731,6 +743,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
         if (r.ok && r.body && asTool) {
           const peek = await peekStream(r.body);
           if (peek.slow) { console.error(`${p.name} ${p.model} too slow, trying the next model`); continue; }
+          if (peek.search && !canSearch) { console.error(`${p.name} ${p.model} searched when it shouldn't, trying the next model`); continue; }
           if (peek.search) {
             searchQuery = peek.query || textOf(messages[messages.length - 1] || {}).slice(0, 200);
             if (!tavilyDown && await searchTavily(searchQuery)) {
@@ -799,6 +812,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     const forward = async line => {
       if (!line.startsWith("data:")) return;
       if (line.slice(5).trim() === "[DONE]") { done = true; return; } // held until the last labels are in
+      if (line.includes('"usage"')) logUsage(provider.model, line);
       const out = narrator.line(line);
       if (out && !res.destroyed && !res.write(out + "\n\n")) await new Promise(resolve => res.once("drain", resolve));
     };

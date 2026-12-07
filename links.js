@@ -127,10 +127,10 @@ async function tavilyFetch(query, key) {
     method: "POST",
     signal: AbortSignal.timeout(10000),
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ query, search_depth: "basic", max_results: 6, topic: "general", include_answer: false })
+    body: JSON.stringify({ query, search_depth: "basic", max_results: 5, topic: "general", include_answer: false })
   });
   if (!r.ok) throw Object.assign(new Error(`tavily answered ${r.status}`), { status: r.status });
   const data = await r.json();
   return (data.results || []).filter(x => /^https?:/.test(x.url || ""))
-    .map(x => ({ title: String(x.title || x.url).slice(0, 200), url: x.url, content: String(x.content || "").replace(/\s+/g, " ").slice(0, 900) }));
+    .map(x => ({ title: String(x.title || x.url).slice(0, 200), url: x.url, content: String(x.content || "").replace(/\s+/g, " ").slice(0, 700) }));
 }
