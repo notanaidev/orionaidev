@@ -65,7 +65,7 @@ async function peekStream(body) {
   const chunks = body[Symbol.asyncIterator]();
   const seen = [];
   const decoder = new TextDecoder();
-  let text = "";
+  let text = "", said = "";
   const replay = async function* () {
     yield* seen;
     for (;;) { const { value, done } = await chunks.next(); if (done) return; yield value; }
@@ -80,8 +80,12 @@ async function peekStream(body) {
       let delta;
       try { delta = JSON.parse(line.slice(5))?.choices?.[0]?.delta; } catch { continue; } // a line cut mid-chunk
       if (delta?.tool_calls?.length) { await chunks.return?.(); return { search: true }; }
-      if (delta?.content) return { body: replay() };
+      if (delta?.content) said += delta.content;
     }
+    // Models often say "Let me check…" before calling the search tool, so keep looking past a short preamble.
+    // shortcut: a search call after 300 characters of answer is missed; such replies are rare.
+    if (said.length > 300 || /"finish_reason":\s*"(stop|length)"/.test(text)) return { body: replay() };
+    text = text.slice(text.lastIndexOf("\n") + 1);
   }
 }
 
@@ -160,7 +164,8 @@ const CODE_NOTE = "This is a coding request. Write complete, working code with n
 const RESEARCH_PER_DAY = 3;
 const researchUse = new Map(); // user id -> { day, n }
 const PLAN_PROMPT = "You plan web research. Given the user's question, reply with ONLY a JSON array of 3 or 4 short, specific web search queries that together cover it from different angles (key facts, latest news, numbers, expert views). No other text.";
-const notesPrompt = q => `Search the web for: "${q}". Then write concise research notes (at most 180 words): the key facts, numbers and dates you found, each followed by its source as a markdown link [Site](URL). Notes only, no introduction.`;
+const SEARCH_GUIDE = "When you search, prefer official sources (the organization's or person's own site, governments, leagues and governing bodies), Wikipedia and major news outlets; put words like \"official\" or \"Wikipedia\" in queries when that helps, check key facts against a second good source, and skip low-quality aggregators, SEO blogs and betting sites.";
+const notesPrompt = q => `Search the web for: "${q}". ${SEARCH_GUIDE} Then write concise research notes (at most 180 words): the key facts, numbers and dates you found, each followed by its source as a markdown link [Site](URL). Notes only, no introduction.`;
 
 // One search on Groq's searching models, waiting out the per-minute limit when needed.
 async function researchStep(query, model) {
@@ -566,8 +571,10 @@ app.post("/api/chat", requireUser, async (req, res) => {
 
   const webNote = {
     role: "system",
-    content: `You can search the web. Today is ${new Date().toUTCString().slice(0, 16)}. Search only when the question needs current information ` +
-      "or facts you aren't sure of; answer everything else directly without searching. If you search, end with the sources you used as markdown links, e.g. [Site name](https://…)."
+    content: `You can search the web. Today is ${new Date().toUTCString().slice(0, 16)}. Your training data is out of date, so search whenever the answer could ` +
+      "have changed since then (who holds a role or plays for a team, sports, news, prices, releases, anything \"current\" or \"latest\") or you aren't sure of a fact; " +
+      "answer timeless questions directly. Never say you will search or check: either search right away or answer. " + SEARCH_GUIDE +
+      " If you search, end with the sources you used as markdown links, e.g. [Site name](https://…)."
   };
 
   const controller = new AbortController();
@@ -597,7 +604,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
         const canSearch = !hasImages && !searchUnavailable && !research && !coding; // code answers don't need a web search
         const note = !p.handoff ? null : searchUnavailable
             ? "Web search is unavailable right now. Answer from what you know and say that it may be out of date."
-            : canSearch ? `Today is ${new Date().toUTCString().slice(0, 16)}. You have a web_search tool: call it only when the question needs current information or facts you aren't sure of, and answer everything else directly.` : null;
+            : canSearch ? `Today is ${new Date().toUTCString().slice(0, 16)}. You have a web_search tool and your training data is out of date: call it whenever the answer could have changed since then (who holds a role or plays for a team, sports, news, prices, releases, anything "current" or "latest") or you aren't sure of a fact, and answer timeless questions directly. Never say you will search or check: call the tool right away or answer.` : null;
         const body = p.handoff ? {
           model: p.model,
           messages: note ? [{ role: "system", content: note }, ...outgoing] : outgoing,
