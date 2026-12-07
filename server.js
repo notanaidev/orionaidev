@@ -2,7 +2,7 @@ import express from "express";
 import cors from "cors";
 import { createClient } from "@supabase/supabase-js";
 import { userDb, buildMemoryContext, extractRememberTags, sseTextCollector } from "./memory.js";
-import { linkNote } from "./links.js";
+import { linkNote, wikiSearch } from "./links.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -65,26 +65,31 @@ async function peekStream(body) {
   const chunks = body[Symbol.asyncIterator]();
   const seen = [];
   const decoder = new TextDecoder();
-  let text = "", said = "";
+  let text = "", said = "", calling = false, args = "";
   const replay = async function* () {
     yield* seen;
     for (;;) { const { value, done } = await chunks.next(); if (done) return; yield value; }
   };
   for (;;) {
     const { value, done } = await chunks.next();
-    if (done) return { body: replay() };
+    if (done) {
+      if (!calling) return { body: replay() };
+      let query = "";
+      try { query = String(JSON.parse(args || "{}").query || ""); } catch {}
+      return { search: true, query };
+    }
     seen.push(value);
     text += decoder.decode(value, { stream: true });
     for (const line of text.split("\n")) {
       if (!line.startsWith("data:")) continue;
       let delta;
       try { delta = JSON.parse(line.slice(5))?.choices?.[0]?.delta; } catch { continue; } // a line cut mid-chunk
-      if (delta?.tool_calls?.length) { await chunks.return?.(); return { search: true }; }
+      if (delta?.tool_calls?.length) { calling = true; for (const call of delta.tool_calls) args += call.function?.arguments || ""; }
       if (delta?.content) said += delta.content;
     }
     // Models often say "Let me check…" before calling the search tool, so keep looking past a short preamble.
     // shortcut: a search call after 300 characters of answer is missed; such replies are rare.
-    if (said.length > 300 || /"finish_reason":\s*"(stop|length)"/.test(text)) return { body: replay() };
+    if (!calling && (said.length > 300 || /"finish_reason":\s*"(stop|length)"/.test(text))) return { body: replay() };
     text = text.slice(text.lastIndexOf("\n") + 1);
   }
 }
@@ -589,12 +594,25 @@ app.post("/api/chat", requireUser, async (req, res) => {
     const outgoing = trimHistory(messages);
     let waitMs = 0;
     let mustSearch = false;        // OpenRouter or Qwen asked to search: only Groq's searching models may answer
-    let searchUnavailable = false; // ...and they were busy, so they answer without searching
+    let searchUnavailable = false; // ...and they were busy, so they answer from Wikipedia instead (or from memory)
+    let searchQuery = "", wikiNote = null;
 
     // If every model is rate-limited, wait the few seconds Groq asks for (max 8s) and try once more.
     for (let attempt = 0; attempt < 3 && !upstream; attempt++) {
     if (attempt) {
-      if (mustSearch) { mustSearch = false; searchUnavailable = true; }
+      if (mustSearch) {
+        mustSearch = false;
+        searchUnavailable = true;
+        const query = (searchQuery || textOf(messages[messages.length - 1] || {})).slice(0, 200);
+        const pages = await wikiSearch(query).catch(e => { console.error("wikipedia failed:", e.message); return []; });
+        if (pages.some(p => p.text)) {
+          wikiNote = "Web search is busy, so these Wikipedia articles were looked up just now instead:\n\n" +
+            pages.filter(p => p.text).map(p => `[${p.title}](${p.url})\n${p.text}`).join("\n\n") +
+            "\n\nAnswer from them, cite them as markdown links, and say plainly if they don't settle the question or may be out of date.";
+          events.push({ choices: [{ index: 0, delta: { executed_tools: [{ name: "browser.search", arguments: JSON.stringify({ query }),
+            search_results: { results: pages.map(p => ({ title: p.title, url: p.url })) } }] } }] });
+        }
+      }
       else if (waitMs) await sleep(waitMs);
       else break;
     }
@@ -603,7 +621,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
       try {
         const canSearch = !hasImages && !searchUnavailable && !research && !coding; // code answers don't need a web search
         const note = !p.handoff ? null : searchUnavailable
-            ? "Web search is unavailable right now. Answer from what you know and say that it may be out of date."
+            ? wikiNote || "Web search is unavailable right now. Answer from what you know and say that it may be out of date."
             : canSearch ? `Today is ${new Date().toUTCString().slice(0, 16)}. You have a web_search tool and your training data is out of date: call it whenever the answer could have changed since then (who holds a role or plays for a team, sports, news, prices, releases, anything "current" or "latest") or you aren't sure of a fact, and answer timeless questions directly. Never say you will search or check: call the tool right away or answer.` : null;
         const body = p.handoff ? {
           model: p.model,
@@ -636,7 +654,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
 
         if (r.ok && r.body && p.handoff && canSearch) {
           const peek = await peekStream(r.body);
-          if (peek.search) { mustSearch = true; continue; } // hand over to Groq's searching models
+          if (peek.search) { mustSearch = true; searchQuery = peek.query; continue; } // hand over to Groq's searching models
           upstream = { body: peek.body };
           provider = p;
           break;

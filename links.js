@@ -84,3 +84,23 @@ export async function linkNote(text) {
     pages.map(p => p.error ? `[${p.link}] could not be opened: ${p.error}.` : `[${p.link}]\n${p.text || "(the page had no readable text)"}`).join("\n\n");
   return { content, hosts: pages.filter(p => !p.error).map(p => p.host) };
 }
+
+// Backup search when Groq's searching models are out of free use: the best-matching Wikipedia articles, trimmed to
+// their opening and the paragraphs that mention the question's words.
+const WIKI = "https://en.wikipedia.org/w/api.php?";
+const WIKI_HEADERS = { "User-Agent": "OrionAI/1.0 (https://notanaidev.github.io/orionaidev/)" };
+export async function wikiSearch(query) {
+  const found = await fetch(WIKI + new URLSearchParams({ action: "query", list: "search", srsearch: query, srlimit: "2", format: "json" }),
+    { headers: WIKI_HEADERS, signal: AbortSignal.timeout(6000) }).then(r => r.json());
+  const titles = (found?.query?.search || []).map(s => s.title);
+  const words = String(query).toLowerCase().match(/[a-z0-9]{3,}/g) || [];
+  return Promise.all(titles.map(async title => {
+    const page = await fetch(WIKI + new URLSearchParams({ action: "query", prop: "extracts", explaintext: "1", titles: title, redirects: "1", format: "json" }),
+      { headers: WIKI_HEADERS, signal: AbortSignal.timeout(6000) }).then(r => r.json());
+    const text = Object.values(page?.query?.pages || {})[0]?.extract || "";
+    const paras = text.split(/\n+/).filter(p => p.trim().length > 40 && !p.startsWith("=="));
+    const score = p => words.reduce((n, w) => n + (p.toLowerCase().includes(w) ? 1 : 0), 0);
+    const best = paras.slice(2).map((p, i) => ({ p, i, s: score(p) })).filter(x => x.s).sort((a, b) => b.s - a.s).slice(0, 6).sort((a, b) => a.i - b.i);
+    return { title, url: "https://en.wikipedia.org/wiki/" + encodeURIComponent(title.replace(/ /g, "_")), text: [...paras.slice(0, 2), ...best.map(x => x.p)].join("\n").slice(0, 4000) };
+  }));
+}
