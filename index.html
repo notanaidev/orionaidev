@@ -4015,6 +4015,17 @@ function wire() {
     if (event.key === 'Escape' && !$('rowMenu').hidden) closeRowMenu();
     else if (event.key === 'Escape' && !$('previewPanel').hidden && !event.target.closest?.('input, textarea')) closePreview();
   });
+  // Render's free server sleeps after 15 quiet minutes and takes about a minute to wake: start waking it
+  // as soon as Orion opens (or comes back into view), so it's ready by the time the first message is sent.
+  let lastWake = 0;
+  const wakeBackend = () => {
+    if (Date.now() - lastWake < 10 * 60 * 1000) return;
+    lastWake = Date.now();
+    fetch(CFG.API.replace(/\/chat$/, '/health'), { cache: 'no-store' }).catch(() => {});
+  };
+  wakeBackend();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wakeBackend(); });
+  listen('messageInput', 'focus', wakeBackend);
   click('previewClose', closePreview);
   click('previewReload', () => { $('previewFrame').srcdoc = ''; requestAnimationFrame(() => { $('previewFrame').srcdoc = STORAGE_SHIM + previewCode; }); });
   click('previewDownload', () => {
