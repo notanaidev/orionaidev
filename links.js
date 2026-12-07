@@ -107,7 +107,22 @@ export async function wikiSearch(query) {
 }
 
 // Tavily: a search engine made for AI apps (1,000 free searches a month). Results come back as text snippets.
+// Same query within an hour (people re-ask, regenerate, or several users ask the same thing): reuse the results.
+// shortcut: in-memory, so it empties when Render restarts or sleeps; fine at this size.
+const searchCache = new Map();
 export async function tavilySearch(query, key) {
+  const k = query.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const hit = searchCache.get(k);
+  if (hit && Date.now() - hit.at < 3600 * 1000) return hit.results;
+  const results = await tavilyFetch(query, key);
+  if (results.length) {
+    searchCache.set(k, { at: Date.now(), results });
+    if (searchCache.size > 500) searchCache.delete(searchCache.keys().next().value);
+  }
+  return results;
+}
+
+async function tavilyFetch(query, key) {
   const r = await fetch("https://api.tavily.com/search", {
     method: "POST",
     signal: AbortSignal.timeout(10000),
