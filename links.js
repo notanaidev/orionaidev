@@ -105,3 +105,17 @@ export async function wikiSearch(query) {
     return { title, url: "https://en.wikipedia.org/wiki/" + encodeURIComponent(title.replace(/ /g, "_")), text: [...paras.slice(0, 2), ...best.map(x => x.p)].join("\n").slice(0, 4000) };
   }));
 }
+
+// Tavily: a search engine made for AI apps (1,000 free searches a month). Results come back as text snippets.
+export async function tavilySearch(query, key) {
+  const r = await fetch("https://api.tavily.com/search", {
+    method: "POST",
+    signal: AbortSignal.timeout(10000),
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ query, search_depth: "basic", max_results: 6, topic: "general", include_answer: false })
+  });
+  if (!r.ok) throw Object.assign(new Error(`tavily answered ${r.status}`), { status: r.status });
+  const data = await r.json();
+  return (data.results || []).filter(x => /^https?:/.test(x.url || ""))
+    .map(x => ({ title: String(x.title || x.url).slice(0, 200), url: x.url, content: String(x.content || "").replace(/\s+/g, " ").slice(0, 900) }));
+}

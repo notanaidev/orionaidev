@@ -2,7 +2,7 @@ import express from "express";
 import cors from "cors";
 import { createClient } from "@supabase/supabase-js";
 import { userDb, buildMemoryContext, extractRememberTags, sseTextCollector } from "./memory.js";
-import { linkNote, wikiSearch } from "./links.js";
+import { linkNote, wikiSearch, tavilySearch } from "./links.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -15,6 +15,7 @@ const supabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY;
 const groqApiKey = process.env.GROQ_API_KEY;
 const pollinationsKey = process.env.POLLINATIONS_API_KEY;
 const openrouterKey = process.env.OPENROUTER_API_KEY;
+const tavilyKey = process.env.TAVILY_API_KEY; // optional: Orion's own web search for every model
 // openrouter/free picks a free model that supports what the request needs (tools, images).
 // shortcut: free models allow 50 requests a day per account (1,000 after a one-time $10 top-up); past that Groq answers.
 const openrouterModels = (process.env.OPENROUTER_MODELS || "openrouter/free").split(",").map(m => m.trim()).filter(Boolean);
@@ -304,6 +305,7 @@ app.get("/api/health", (req, res) => {
     supabaseConfigured: Boolean(supabase),
     groqConfigured: Boolean(groqApiKey),
     openrouterConfigured: Boolean(openrouterKey),
+    tavilyConfigured: Boolean(tavilyKey),
     imageKeyConfigured: Boolean(pollinationsKey),
     imageModel,
     speechConfigured: Boolean(speechifyKey)
@@ -620,14 +622,19 @@ app.post("/api/chat", requireUser, async (req, res) => {
     let provider = null;
     const outgoing = trimHistory(messages);
     let waitMs = 0;
-    let mustSearch = false;        // OpenRouter or Qwen asked to search: only Groq's searching models may answer
-    let searchUnavailable = false; // ...and they were busy, so they answer from Wikipedia instead (or from memory)
-    let searchQuery = "", wikiNote = null;
+    // Searching, best first: Tavily (any model asks, Orion searches, the model answers from the results), then Groq's
+    // own browser search on gpt-oss, then Wikipedia, then memory.
+    let mustSearch = false;        // a model asked to search and Tavily can't: only Groq's searching models may answer
+    let searchUnavailable = false; // no search tool this round: answer from searchNote (results fetched) or from memory
+    let searchQuery = "", wikiNote = null, searchNote = null;
+    let tavilyDown = !tavilyKey || cooling("tavily");
+    let haveResults = false;       // results just arrived: go round once more so a model answers from them
 
     // If every model is rate-limited, wait the few seconds Groq asks for (max 8s) and try once more.
-    for (let attempt = 0; attempt < 3 && !upstream; attempt++) {
+    for (let attempt = 0; attempt < 4 && !upstream; attempt++) {
     if (attempt) {
-      if (mustSearch) {
+      if (haveResults) haveResults = false;
+      else if (mustSearch) {
         mustSearch = false;
         searchUnavailable = true;
         const query = (searchQuery || textOf(messages[messages.length - 1] || {})).slice(0, 200);
@@ -645,19 +652,22 @@ app.post("/api/chat", requireUser, async (req, res) => {
     }
     for (const p of providers(hasImages, false, coding ? "high" : effort)) {
       if (mustSearch && !p.web) continue;
+      const asTool = p.handoff || (!tavilyDown && p.web); // gets Orion's web_search tool instead of Groq's browser
       if (p.name === "Groq" && cooling(p.model)) continue; // out of free use for now
       try {
         const canSearch = !hasImages && !searchUnavailable && !research && !coding; // code answers don't need a web search
-        const note = !p.handoff ? null : searchUnavailable
-            ? wikiNote || "Web search is unavailable right now. Answer from what you know and say that it may be out of date."
+        const note = !asTool ? null : searchUnavailable
+            ? searchNote || wikiNote || "Web search is unavailable right now. Answer from what you know and say that it may be out of date."
             : canSearch ? `Today is ${new Date().toUTCString().slice(0, 16)}. You have a web_search tool and your training data is out of date: call it whenever the answer could have changed since then (who holds a role or plays for a team, sports, news, prices, releases, anything "current" or "latest") or you aren't sure of a fact, and answer timeless questions directly. Never say you will search or check: call the tool right away or answer.` : null;
-        const body = p.handoff ? {
+        const body = asTool ? {
           model: p.model,
           messages: note ? [{ role: "system", content: note }, ...outgoing] : outgoing,
           temperature: 0.7,
           max_tokens: maxTokens,
           stream: true,
+          ...(p.model.startsWith("openai/gpt-oss") ? { reasoning_effort: coding ? "medium" : effort } : {}),
           ...p.extra,
+          ...(p.web ? { tools: undefined, tool_choice: undefined } : {}), // not Groq's browser: Orion searches for it
           ...(canSearch ? { tools: [SEARCH_TOOL], tool_choice: "auto" } : {})
         } : {
           model: p.model,
@@ -680,10 +690,33 @@ app.post("/api/chat", requireUser, async (req, res) => {
           body: JSON.stringify(body)
         });
 
-        if (r.ok && r.body && p.handoff) {
+        if (r.ok && r.body && asTool) {
           const peek = await peekStream(r.body);
           if (peek.slow) { console.error(`${p.name} ${p.model} too slow, trying the next model`); continue; }
-          if (peek.search) { mustSearch = true; searchQuery = peek.query; continue; } // hand over to Groq's searching models
+          if (peek.search) {
+            searchQuery = peek.query || textOf(messages[messages.length - 1] || {}).slice(0, 200);
+            if (!tavilyDown) {
+              const found = await tavilySearch(searchQuery, tavilyKey).catch(e => {
+                console.error("tavily failed:", e.message);
+                if (e.status === 432 || e.status === 433) coolUntil.set("tavily", Date.now() + 3600 * 1000); // out of credits
+                return null;
+              });
+              if (found?.length) {
+                searchNote = `Web search results for "${searchQuery}", fetched just now (today is ${new Date().toUTCString().slice(0, 16)}):\n\n` +
+                  found.map(f => `[${f.title}](${f.url})\n${f.content}`).join("\n\n") +
+                  "\n\nAnswer from these results. Trust official sites, Wikipedia and major outlets over aggregators and blogs; if results disagree or look old, say so. " +
+                  "Cite the pages you used as markdown links. Don't say you searched or that you were given results; just answer.";
+                events.push({ choices: [{ index: 0, delta: { executed_tools: [{ name: "browser.search", arguments: JSON.stringify({ query: searchQuery }),
+                  search_results: { results: found.map(f => ({ title: f.title, url: f.url })) } }] } }] });
+                searchUnavailable = true;
+                haveResults = true;
+                break; // round again: the first model answers from the results
+              }
+              tavilyDown = true;
+            }
+            mustSearch = true; // hand over to Groq's searching models
+            continue;
+          }
           upstream = { body: peek.body };
           provider = p;
           break;
