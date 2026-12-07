@@ -46,7 +46,8 @@ function providers(hasImages, small = false, effort = "low") {
   });
   // Not for small jobs like memory, to save OpenRouter's daily requests.
   if (openrouterKey && !small) for (const model of [...openrouterModels].reverse())
-    list.splice(1, 0, { name: "OpenRouter", url: "https://openrouter.ai/api/v1/chat/completions", key: openrouterKey, model, handoff: true });
+    list.splice(1, 0, { name: "OpenRouter", url: "https://openrouter.ai/api/v1/chat/completions", key: openrouterKey, model, handoff: true,
+      extra: { reasoning: { effort: "low", exclude: true } } }); // some free models think for minutes otherwise
   return list;
 }
 
@@ -61,8 +62,11 @@ const SEARCH_TOOL = {
 };
 
 // Reads a streamed reply until it shows what it is: text (returned for forwarding, nothing lost) or a web_search call.
+// Free models on OpenRouter are sometimes very slow to start; past this, the next model is tried instead.
+const FIRST_WORDS_MS = 15000;
 async function peekStream(body) {
   const chunks = body[Symbol.asyncIterator]();
+  const deadline = Date.now() + FIRST_WORDS_MS;
   const seen = [];
   const decoder = new TextDecoder();
   let text = "", said = "", calling = false, args = "";
@@ -71,7 +75,12 @@ async function peekStream(body) {
     for (;;) { const { value, done } = await chunks.next(); if (done) return; yield value; }
   };
   for (;;) {
-    const { value, done } = await chunks.next();
+    let timer;
+    const late = new Promise(r => { timer = setTimeout(r, Math.max(0, deadline - Date.now()), "late"); });
+    const next = said || calling ? await chunks.next() : await Promise.race([chunks.next(), late]);
+    clearTimeout(timer);
+    if (next === "late") { chunks.return?.().catch(() => {}); return { slow: true }; }
+    const { value, done } = next;
     if (done) {
       if (!calling) return { body: replay() };
       let query = "";
@@ -107,6 +116,17 @@ export function trimHistory(messages, budget = 12000) {
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// Groq models that hit a limit are skipped until Groq says they're free again, instead of being retried (and waited
+// for) on every message. Daily limits can last minutes to hours.
+const coolUntil = new Map(); // model -> time it can be used again
+const cooling = model => (coolUntil.get(model) || 0) > Date.now();
+function noteLimit(model, r, message = "") {
+  const secs = Number(r.headers.get("retry-after")) ||
+    (([, m, sec] = String(message).match(/try again in (?:(\d+)m)?([\d.]+)s/) || []) => m || sec ? Number(m || 0) * 60 + Number(sec || 0) : 0)();
+  if (secs) coolUntil.set(model, Date.now() + secs * 1000);
+  return secs;
+}
 
 const supabase =
   supabaseUrl && supabaseKey
@@ -202,6 +222,7 @@ let labelModel = null; // the first model that worked, reused after that
 async function stepLabel(reasoning, previous) {
   if (!groqApiKey) return null;
   for (const model of labelModel ? [labelModel] : LABEL_MODELS) {
+    if (cooling(model)) continue;
     try {
       const gptOss = model.startsWith("openai/");
       const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -218,6 +239,7 @@ async function stepLabel(reasoning, previous) {
           ]
         })
       });
+      if (r.status === 429) noteLimit(model, r);
       if (!r.ok) { console.error(`label ${model} error ${r.status}`); continue; }
       const text = (await r.json())?.choices?.[0]?.message?.content || "";
       labelModel = model;
@@ -623,6 +645,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     }
     for (const p of providers(hasImages, false, coding ? "high" : effort)) {
       if (mustSearch && !p.web) continue;
+      if (p.name === "Groq" && cooling(p.model)) continue; // out of free use for now
       try {
         const canSearch = !hasImages && !searchUnavailable && !research && !coding; // code answers don't need a web search
         const note = !p.handoff ? null : searchUnavailable
@@ -657,8 +680,9 @@ app.post("/api/chat", requireUser, async (req, res) => {
           body: JSON.stringify(body)
         });
 
-        if (r.ok && r.body && p.handoff && canSearch) {
+        if (r.ok && r.body && p.handoff) {
           const peek = await peekStream(r.body);
+          if (peek.slow) { console.error(`${p.name} ${p.model} too slow, trying the next model`); continue; }
           if (peek.search) { mustSearch = true; searchQuery = peek.query; continue; } // hand over to Groq's searching models
           upstream = { body: peek.body };
           provider = p;
@@ -670,11 +694,11 @@ app.post("/api/chat", requireUser, async (req, res) => {
           break;
         }
 
-        if (r.status === 429 && p.name === "Groq") {
-          const secs = Number(r.headers.get("retry-after")) || 5;
-          waitMs = Math.min(waitMs || Infinity, secs * 1000, 8000);
-        }
         const details = await r.json().catch(() => ({}));
+        if (r.status === 429 && p.name === "Groq") {
+          const secs = noteLimit(p.model, r, details?.error?.message) || 5;
+          if (secs <= 8) waitMs = Math.min(waitMs || Infinity, secs * 1000); // worth waiting only for per-minute limits
+        }
         console.error(`${p.name} ${p.model} error ${r.status}:`, details?.error?.message || details);
       } catch (error) {
         if (error.name === "AbortError") throw error;

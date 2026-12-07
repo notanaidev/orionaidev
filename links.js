@@ -95,12 +95,13 @@ export async function wikiSearch(query) {
   const titles = (found?.query?.search || []).map(s => s.title);
   const words = String(query).toLowerCase().match(/[a-z0-9]{3,}/g) || [];
   return Promise.all(titles.map(async title => {
-    const page = await fetch(WIKI + new URLSearchParams({ action: "query", prop: "extracts", explaintext: "1", titles: title, redirects: "1", format: "json" }),
-      { headers: WIKI_HEADERS, signal: AbortSignal.timeout(6000) }).then(r => r.json());
-    const text = Object.values(page?.query?.pages || {})[0]?.extract || "";
-    const paras = text.split(/\n+/).filter(p => p.trim().length > 40 && !p.startsWith("=="));
+    // The page's HTML, not its plain-text extract, so tables and the infobox (squads, captains, office holders) are included.
+    const page = await fetch(WIKI + new URLSearchParams({ action: "parse", page: title, prop: "text", redirects: "1", formatversion: "2", format: "json" }),
+      { headers: WIKI_HEADERS, signal: AbortSignal.timeout(8000) }).then(r => r.json());
+    const text = htmlToText((page?.parse?.text || "").replace(/<sup[^>]*class="[^"]*reference[^>]*>[\s\S]*?<\/sup>/g, ""));
+    const paras = text.split(/\n+/).map(p => p.replace(/\s+/g, " ").trim()).filter(p => p.length > 20 && !/^\[?edit\]?$/i.test(p));
     const score = p => words.reduce((n, w) => n + (p.toLowerCase().includes(w) ? 1 : 0), 0);
-    const best = paras.slice(2).map((p, i) => ({ p, i, s: score(p) })).filter(x => x.s).sort((a, b) => b.s - a.s).slice(0, 6).sort((a, b) => a.i - b.i);
+    const best = paras.slice(2).map((p, i) => ({ p, i, s: score(p) })).filter(x => x.s).sort((a, b) => b.s - a.s).slice(0, 10).sort((a, b) => a.i - b.i);
     return { title, url: "https://en.wikipedia.org/wiki/" + encodeURIComponent(title.replace(/ /g, "_")), text: [...paras.slice(0, 2), ...best.map(x => x.p)].join("\n").slice(0, 4000) };
   }));
 }
