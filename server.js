@@ -16,6 +16,8 @@ const groqApiKey = process.env.GROQ_API_KEY;
 const pollinationsKey = process.env.POLLINATIONS_API_KEY;
 const openrouterKey = process.env.OPENROUTER_API_KEY;
 const tavilyKey = process.env.TAVILY_API_KEY; // optional: Orion's own web search for every model
+// Messages about things that change over time: searched before the model answers.
+const CURRENT_RE = /\b(who('?s| is| are| was| won)|current(ly)?|latest|newest|recent(ly)?|right now|today|tonight|yesterday|this (week|month|year|season)|news|scores?|results?|won|winners?|captain|manager|coach|ceo|president|prime minister|owner|price|costs?|stocks?|weather|release(d| date)?|standings?|league table|transfers?|signed|rank(ing|ed)?|squad|lineup|fixtures?|schedule|20[2-3]\d)\b/i;
 // openrouter/free picks a free model that supports what the request needs (tools, images).
 // shortcut: free models allow 50 requests a day per account (1,000 after a one-time $10 top-up); past that Groq answers.
 const openrouterModels = (process.env.OPENROUTER_MODELS || "openrouter/free").split(",").map(m => m.trim()).filter(Boolean);
@@ -629,6 +631,25 @@ app.post("/api/chat", requireUser, async (req, res) => {
     let searchQuery = "", wikiNote = null, searchNote = null;
     let tavilyDown = !tavilyKey || cooling("tavily");
     let haveResults = false;       // results just arrived: go round once more so a model answers from them
+    const searchTavily = async query => {
+      const found = await tavilySearch(query, tavilyKey).catch(e => {
+        console.error("tavily failed:", e.message);
+        if (e.status === 432 || e.status === 433) coolUntil.set("tavily", Date.now() + 3600 * 1000); // out of credits
+        return null;
+      });
+      if (!found?.length) { if (found) console.error("tavily found nothing for:", query); tavilyDown = true; return false; }
+      searchNote = `Web search results for "${query}", fetched just now (today is ${new Date().toUTCString().slice(0, 16)}):\n\n` +
+        found.map(f => `[${f.title}](${f.url})\n${f.content}`).join("\n\n") +
+        "\n\nAnswer from these results, not from memory or past chats. Trust official sites, Wikipedia and major outlets over aggregators and blogs; if results disagree or look old, say so. " +
+        "Cite the pages you used as markdown links. Don't say you searched or that you were given results; just answer.";
+      events.push({ choices: [{ index: 0, delta: { executed_tools: [{ name: "browser.search", arguments: JSON.stringify({ query }),
+        search_results: { results: found.map(f => ({ title: f.title, url: f.url })) } }] } }] });
+      searchUnavailable = true;
+      return true;
+    };
+    // Questions about things that change get searched straight away: models often think they already know.
+    const lastText = textOf(messages[messages.length - 1] || {});
+    if (!tavilyDown && !hasImages && !research && !coding && CURRENT_RE.test(lastText)) await searchTavily(lastText.slice(0, 300));
 
     // If every model is rate-limited, wait the few seconds Groq asks for (max 8s) and try once more.
     for (let attempt = 0; attempt < 4 && !upstream; attempt++) {
@@ -695,25 +716,9 @@ app.post("/api/chat", requireUser, async (req, res) => {
           if (peek.slow) { console.error(`${p.name} ${p.model} too slow, trying the next model`); continue; }
           if (peek.search) {
             searchQuery = peek.query || textOf(messages[messages.length - 1] || {}).slice(0, 200);
-            if (!tavilyDown) {
-              const found = await tavilySearch(searchQuery, tavilyKey).catch(e => {
-                console.error("tavily failed:", e.message);
-                if (e.status === 432 || e.status === 433) coolUntil.set("tavily", Date.now() + 3600 * 1000); // out of credits
-                return null;
-              });
-              if (found?.length) {
-                searchNote = `Web search results for "${searchQuery}", fetched just now (today is ${new Date().toUTCString().slice(0, 16)}):\n\n` +
-                  found.map(f => `[${f.title}](${f.url})\n${f.content}`).join("\n\n") +
-                  "\n\nAnswer from these results. Trust official sites, Wikipedia and major outlets over aggregators and blogs; if results disagree or look old, say so. " +
-                  "Cite the pages you used as markdown links. Don't say you searched or that you were given results; just answer.";
-                events.push({ choices: [{ index: 0, delta: { executed_tools: [{ name: "browser.search", arguments: JSON.stringify({ query: searchQuery }),
-                  search_results: { results: found.map(f => ({ title: f.title, url: f.url })) } }] } }] });
-                searchUnavailable = true;
-                haveResults = true;
-                break; // round again: the first model answers from the results
-              }
-              if (found) console.error("tavily found nothing for:", searchQuery);
-              tavilyDown = true;
+            if (!tavilyDown && await searchTavily(searchQuery)) {
+              haveResults = true;
+              break; // round again: the first model answers from the results
             }
             mustSearch = true; // hand over to Groq's searching models
             continue;
