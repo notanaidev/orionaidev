@@ -896,13 +896,12 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
           <div class="composer-right">
             <div class="effort">
               <button type="button" class="effort-btn" id="effort" aria-haspopup="menu" aria-expanded="false" aria-label="Model">
-                <span id="effortLevel">Tempo</span>
+                <span id="effortLevel">Spark</span>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
               </button>
               <div class="effort-menu" id="effortMenu" role="menu" hidden>
                 <p>Choose which model answers.</p>
-                <button type="button" role="menuitemradio" data-effort="low"><span>Spark <small>Fastest</small></span><svg class="tick" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
-                <button type="button" role="menuitemradio" data-effort="medium"><span>Tempo <small>Recommended</small></span><svg class="tick" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+                <button type="button" role="menuitemradio" data-effort="low"><span>Spark <small>Fast</small></span><svg class="tick" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
                 <button type="button" role="menuitemradio" data-effort="high"><span>Auren <small>Smartest</small></span><svg class="tick" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
               </div>
             </div>
@@ -1109,8 +1108,7 @@ const PERSONALITIES = {
 
 // Each model in the picker answers in its own style; the user's own personality and length settings come after and win.
 const MODEL_STYLES = {
-  low: 'You are running as Spark, Orion\'s fastest model. Lead with the answer and keep it brief: a few sentences or a short list, unless the question truly needs more.',
-  medium: 'You are running as Tempo, Orion\'s everyday model. Give complete, well-organised answers without padding.',
+  low: 'You are running as Spark, Orion\'s fast everyday model. Lead with the answer and keep it brief: a few sentences or a short list, unless the question truly needs more (code, step-by-step work, longer writing).',
   high: 'You are running as Auren, Orion\'s smartest model. Think carefully before answering, check your reasoning and any numbers, and give a thorough, well-structured answer. Point out assumptions, edge cases and anything the user may have missed.'
 };
 
@@ -1140,7 +1138,7 @@ function sysPrompt() {
   return [
     CFG.SYSTEM,
     `Today is ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}.`,
-    MODEL_STYLES[prefs.effort] || MODEL_STYLES.medium,
+    MODEL_STYLES[prefs.effort] || MODEL_STYLES.low,
     name ? `The user's name is ${name}. Address them by that name naturally, but not in every message.` : '',
     PERSONALITIES[prefs.personality],
     LENGTHS[prefs.length],
@@ -2695,9 +2693,9 @@ async function speak(text, button) {
   synth.speak(utterance);
 }
 
-const EFFORT_LABEL = { low: 'Spark', medium: 'Tempo', high: 'Auren' };
+const EFFORT_LABEL = { low: 'Spark', high: 'Auren' }; // an old saved 'medium' (Tempo) now means Spark
 function paintEffort() {
-  const level = EFFORT_LABEL[prefs.effort] ? prefs.effort : 'medium';
+  const level = EFFORT_LABEL[prefs.effort] ? prefs.effort : 'low';
   $('effortLevel').textContent = EFFORT_LABEL[level];
   $('effortMenu').querySelectorAll('[data-effort]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.effort === level)));
 }
@@ -3133,7 +3131,7 @@ async function send(regenIndex = null) {
           chat_id: cur.private ? null : cur.id,
           msg_index: cur.messages.length - 1,
           memory: !user.guest && !cur.private, // memory is always on and silent for signed-in chats
-          effort: prefs.effort || 'medium',
+          effort: prefs.effort === 'high' ? 'high' : 'low',
           summary: earlier.text || undefined,
           read_links: true,
           research: research || undefined

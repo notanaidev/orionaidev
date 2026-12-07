@@ -23,14 +23,14 @@ const imageModel = process.env.IMAGE_MODEL || "zimage";
 const speechifyKey = process.env.SPEECHIFY_API_KEY;
 const speechifyVoice = process.env.SPEECHIFY_VOICE || "geffen_32"; // any id from Speechify's /v1/voices
 
-// The model picker's tiers: Spark (low), Tempo (medium), Auren (high).
-const TIERS = { low: "openai/gpt-oss-20b", medium: "openai/gpt-oss-120b", high: "qwen/qwen3.8-27b" };
+// The model picker's tiers: Spark (low) and Auren (high).
+const TIERS = { low: "openai/gpt-oss-120b", high: "qwen/qwen3.8-27b" };
 
 // The chosen tier's model answers first; OpenRouter, then the other Groq models, take over when it's out of free use.
-function providers(hasImages, small = false, effort = "medium") {
+function providers(hasImages, small = false, effort = "low") {
   const groqModels = small ? ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
     : hasImages ? ["qwen/qwen3.8-27b"] // the only Groq model that reads images
-    : [...new Set([TIERS[effort] || TIERS.medium, "openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"])];
+    : [...new Set([TIERS[effort] || TIERS.low, "openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"])];
   // gpt-oss searches with Groq's built-in browser_search; Qwen can't, so it gets the hand-off tool like OpenRouter.
   const list = !groqApiKey ? [] : groqModels.map(model => {
     const web = !small && model.startsWith("openai/gpt-oss");
@@ -476,11 +476,11 @@ app.post("/api/chat", requireUser, async (req, res) => {
 
   // Effort picker: how long the gpt-oss models reason, and a reply budget to match.
   // Each budget plus ~3k tokens of history stays under the free plan's 8k tokens a minute.
-  const effort = ["low", "medium", "high"].includes(req.body?.effort) ? req.body.effort : "medium";
+  const effort = req.body?.effort === "high" ? "high" : "low"; // "medium" was Tempo, now Spark
   const requestedTokens = Number(req.body?.max_tokens);
   let maxTokens = Number.isFinite(requestedTokens) && requestedTokens > 0
     ? Math.min(Math.floor(requestedTokens), 4000)
-    : { low: 1200, medium: 2000, high: 4000 }[effort];
+    : { low: 2000, high: 4000 }[effort];
 
   // Streams can start early (Deep Research shows its progress before the report is written).
   const startStream = () => {
