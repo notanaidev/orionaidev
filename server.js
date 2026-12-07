@@ -149,6 +149,12 @@ async function foldHistory(rest, summary) {
   return { text: text.trim().slice(0, 3000), count };
 }
 
+// ---- Coding: Qwen 3.8 (Auren) is by far the strongest coder available, so code requests go to it first ----
+const CODE_RE = /```|\b(code|coding|program|script|function|html|css|javascript|typescript|python|java|c\+\+|c#|rust|golang|sql|regex|debug|exception|stack ?trace|compile|refactor|algorithm|leetcode|luau?|react|node\.?js)\b|\b(make|build|create|write|program|design)\b[^.?!]{0,40}\b(game|app|website|web ?page|landing page|bot|calculator|extension|tool)\b/i;
+const CODE_NOTE = "This is a coding request. Write complete, working code with no placeholders, TODOs or \"rest stays the same\" gaps, and check it for bugs before answering. " +
+  "For a web page, game or app, deliver ONE self-contained HTML file (CSS and JavaScript inside it) that looks polished and modern: good layout, colors and typography, smooth animation, " +
+  "and for games a start screen, score, game over with restart, and both keyboard and touch controls. Explain briefly after the code (a few bullet points, no tables).";
+
 // ---- Deep Research: plan a few searches, run them one by one (paced for the free plan), then write a report ----
 // shortcut: daily counts live in memory and reset when Render restarts, like the picture limit.
 const RESEARCH_PER_DAY = 3;
@@ -495,6 +501,14 @@ app.post("/api/chat", requireUser, async (req, res) => {
 
   const research = req.body?.research === true;
   if (research) maxTokens = 4000;
+
+  // Coding: send it to the strongest coder and leave room for a whole file, within Groq's 8k tokens a minute.
+  const coding = !research && !hasImages && CODE_RE.test(textOf(messages[messages.length - 1] || {}));
+  if (coding) {
+    messages.splice(messages.length - 1, 0, { role: "system", content: CODE_NOTE });
+    const promptTokens = Math.ceil(JSON.stringify(messages).length / 3.5);
+    maxTokens = Math.max(maxTokens, Math.min(6000, 7600 - promptTokens));
+  }
   let releaseResearch = () => {};
   if (research) {
     if (req.user.is_anonymous) return res.status(403).json({ error: "Sign in to use Deep Research." });
@@ -572,7 +586,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
       else if (waitMs) await sleep(waitMs);
       else break;
     }
-    for (const p of providers(hasImages, false, effort)) {
+    for (const p of providers(hasImages, false, coding ? "high" : effort)) {
       if (mustSearch && !p.web) continue;
       try {
         const canSearch = !hasImages && !searchUnavailable && !research;
@@ -593,7 +607,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
           temperature: 0.7,
           max_completion_tokens: maxTokens,
           stream: true,
-          ...(p.model.startsWith("openai/gpt-oss") ? { reasoning_effort: effort } : {}),
+          ...(p.model.startsWith("openai/gpt-oss") ? { reasoning_effort: coding ? "medium" : effort } : {}),
           ...p.extra,
           ...(mustSearch ? { tool_choice: "required" } : {}),
           ...(research ? { tools: undefined, tool_choice: undefined } : {}) // the report is written from the notes
