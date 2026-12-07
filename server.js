@@ -155,6 +155,23 @@ async function complete(messages, maxTokens = 300) {
   throw new Error("no provider answered");
 }
 
+// A follow-up like "who was the first captain ever" only makes sense with the chat before it: rewrite it into a
+// standalone search query. Falls back to the previous question plus this one if no model answers in time.
+async function searchQueryFor(messages, text) {
+  const earlier = messages.slice(0, -1).filter(m => m.role === "user" || m.role === "assistant").slice(-4);
+  if (!earlier.length) return text.slice(0, 300);
+  const chat = earlier.map(m => `${m.role}: ${textOf(m).slice(0, 400)}`).join("\n");
+  const q = await Promise.race([
+    complete([{ role: "system", content: "Rewrite the user's latest message as one standalone web search query, filling in what it refers to from the conversation (names, teams, places). Reply with the query only." },
+      { role: "user", content: `${chat}\n\nLatest message: ${text}` }], 200),
+    new Promise(r => setTimeout(r, 4000, ""))
+  ]).catch(() => "");
+  const clean = String(q).trim().split("\n")[0].replace(/^["']|["']$/g, "");
+  if (clean) return clean.slice(0, 300);
+  const lastUser = [...earlier].reverse().find(m => m.role === "user");
+  return `${lastUser ? textOf(lastUser).slice(0, 150) + " " : ""}${text}`.slice(0, 300);
+}
+
 // ---- Long chats: older messages are folded into a running summary, which the page keeps (orion_summary) ----
 // Folding in chunks keeps the start of every request the same between folds, so Groq's prompt cache covers
 // the history (cached tokens don't count toward the rate limits).
@@ -649,7 +666,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     };
     // Questions about things that change get searched straight away: models often think they already know.
     const lastText = textOf(messages[messages.length - 1] || {});
-    if (!tavilyDown && !hasImages && !research && !coding && CURRENT_RE.test(lastText)) await searchTavily(lastText.slice(0, 300));
+    if (!tavilyDown && !hasImages && !research && !coding && CURRENT_RE.test(lastText)) await searchTavily(await searchQueryFor(messages, lastText));
 
     // If every model is rate-limited, wait the few seconds Groq asks for (max 8s) and try once more.
     for (let attempt = 0; attempt < 4 && !upstream; attempt++) {
