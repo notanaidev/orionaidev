@@ -472,6 +472,11 @@ app.post("/api/chat", requireUser, async (req, res) => {
   } catch (e) { console.error("fold failed:", e.message); } // trimHistory below still keeps the request small
   if (summary && firstChat >= 0) messages.splice(firstChat, 0, { role: "system", content: "Summary of the earlier part of this conversation:\n" + summary });
 
+  // Free models sometimes drift into another language (even from a name or place in memory), so say it every time.
+  if (messages[messages.length - 1]?.role === "user") {
+    messages.splice(messages.length - 1, 0, { role: "system", content: "Reply in the same language as the user's latest message below." });
+  }
+
   // Pages the user linked to in their latest message.
   const last = messages[messages.length - 1];
   if (req.body?.read_links === true && last?.role === "user") {

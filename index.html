@@ -1049,7 +1049,7 @@ const CFG = {
   SYSTEM: 'You are Orion AI, created by notanaidev. Be direct and get to the point. Use emojis rarely. ' +
     'Be honest, not agreeable: don\'t flatter the user or praise their choices by default, and don\'t just go along with what they say. ' +
     'If they are wrong, or you disagree, say so plainly and explain why. When asked for an opinion, give a real one with its downsides. ' +
-    'Use the user\'s name rarely.'
+    'Use the user\'s name rarely. Always reply in the language of the user\'s latest message.'
 };
 
 const LIMITS = {
@@ -3144,12 +3144,26 @@ async function send(regenIndex = null) {
   const thinking = { secs: 0, steps: [] };
   const started = performance.now();
   let live = true; // header shows the live status until the reply text starts
+  // After 5 seconds the status gets a running timer ("Searching F1 teams · 23s") so long waits don't look stuck.
+  let statusBase = '';
+  const paintStatus = () => {
+    const secs = Math.floor((performance.now() - started) / 1000);
+    for (const el of live ? [status, panel.querySelector('.st-label')] : [status]) {
+      el.textContent = statusBase;
+      if (secs < 5) continue;
+      const time = document.createElement('span');
+      time.setAttribute('aria-hidden', 'true'); // screen readers hear the status, not a tick every second
+      time.textContent = ' · ' + (secs < 60 ? secs + 's' : Math.floor(secs / 60) + 'm ' + String(secs % 60).padStart(2, '0') + 's');
+      el.append(time);
+    }
+  };
   const setStatus = text => {
     if (!text) return;
-    status.textContent = text;
-    if (live) panel.querySelector('.st-label').textContent = text;
+    statusBase = text;
+    paintStatus();
   };
-  const redraw = () => renderSteps(panel, thinking, live ? status.textContent : null);
+  const ticker = setInterval(() => { if (live) paintStatus(); else clearInterval(ticker); }, 1000);
+  const redraw = () => { renderSteps(panel, thinking, live ? statusBase : null); if (live) paintStatus(); };
   const files = lastUser?.files || [];
   setStatus(files.length ? 'Reading ' + (files.length === 1 ? files[0].name : files.length + ' files')
     : lastUser?.images?.length ? 'Looking at your ' + (lastUser.images.length === 1 ? 'image' : 'images')
@@ -3323,6 +3337,7 @@ async function send(regenIndex = null) {
     target._act.querySelector('.regen').dataset.index = cur.messages.length - 1;
   }
 
+  clearInterval(ticker);
   msgEl.classList.remove('gen');
   ctrl = null;
   setBusy(false);
