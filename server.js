@@ -180,7 +180,7 @@ function logUsage(model, line) {
   try {
     const d = JSON.parse(line.slice(5));
     const u = d.x_groq?.usage || d.usage;
-    if (u?.prompt_tokens) console.log(`tokens ${model}: in ${u.prompt_tokens} (cached ${u.prompt_tokens_details?.cached_tokens || 0}), out ${u.completion_tokens}`);
+    if (u?.prompt_tokens) console.log(`tokens ${model}: ${JSON.stringify({ usage: d.usage, x_groq: d.x_groq?.usage })}`);
   } catch {}
 }
 
