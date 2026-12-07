@@ -220,7 +220,9 @@ export async function buildMemoryContext({ db, complete, messages, chatId, msgIn
     "# Orion memory (private to this user)\n" +
     "Only what appears below is real memory. Use it naturally, the way a person who knows the user would: don't announce that you remembered something, " +
     "don't say which past chat it came from unless the user asks, and never claim to remember anything that isn't listed. " +
-    "If a saved fact conflicts with what the user says now, trust the user.\n" +
+    "If a saved fact conflicts with what the user says now, trust the user. " +
+    "Past chats record what was said then, not what is true now: for anything that can change (who holds a role or plays where, sports, news, prices), " +
+    "search the web if you can instead of repeating an old answer, and never treat a past chat as proof.\n" +
     'Save memories automatically: whenever the user shares something worth knowing in future chats (their name, preferences, goals, what they are learning or building, ' +
     'ongoing projects) that is not already in the saved facts above, end your reply with a line like <remember category="long_term">short third-person fact</remember> ' +
     '(category "project" for project details; at most 2 per reply). Don\'t save one-off questions or small talk, never save passwords, keys or other secrets, and never mention the tag.';
