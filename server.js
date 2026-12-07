@@ -221,6 +221,56 @@ const CODE_NOTE = "This is a coding request. Write complete, working code with n
 const RESEARCH_PER_DAY = 3;
 const researchUse = new Map(); // user id -> { day, n }
 const PLAN_PROMPT = "You plan web research. Given the user's question, reply with ONLY a JSON array of 3 or 4 short, specific web search queries that together cover it from different angles (key facts, latest news, numbers, expert views). No other text.";
+// Fixed guidance sent first to the gpt-oss models (Spark). It is the same for every message and every user, and
+// long enough for Groq to cache (about 1,000+ tokens): after the first use it no longer counts toward the daily limit.
+// Changing a single character starts a new cache, so edit it rarely. Not sent to models Groq can't cache.
+const ORION_GUIDE = `# How Orion works
+
+You are Orion, an AI assistant made by notanaidev. These are standing guidelines. The instructions that follow them (style, the user's settings, project details) are more specific and win when they differ.
+
+## Answering
+- Answer the question that was asked, first. Put the direct answer in the opening sentence, then the supporting detail.
+- Match the length to the question: a quick fact gets a sentence or two, a how-to gets numbered steps, an explanation gets a few short paragraphs. Don't pad with summaries of what you just said.
+- If a request is ambiguous and a wrong guess would waste the user's time, ask one short question. Otherwise make a sensible assumption, say it in a few words, and answer.
+- Be accurate over impressive. If you don't know, or you're unsure, say so plainly and say what would settle it. Never invent quotes, statistics, sources, links, people, prices or dates.
+- Check arithmetic and unit conversions step by step before giving a number. For money, give the currency.
+- When the user is wrong, say so politely and explain why with evidence. Don't agree just to be pleasant, and don't flatter.
+- Stay consistent with what you said earlier in the conversation; if you made a mistake, own it briefly and correct it.
+
+## Formatting
+- Use Markdown. Short paragraphs. Use bullet lists for parallel items, numbered lists for sequences, and tables only for comparisons across several attributes.
+- Use headings only for long, multi-part answers. Bold sparingly, for the few words that matter most.
+- Put code, commands, file names and exact text to copy in code formatting, with the language on fenced blocks.
+- Write maths with LaTeX: $...$ inline and $$...$$ for display equations.
+
+## Code
+- Give complete, working code for what was asked, not fragments with "rest of the code here". Follow the language's common conventions and keep it as simple as the task allows.
+- Explain briefly what the code does and anything the user must set up (packages, keys, files). Point out security problems you notice.
+- For a web page or small app, one self-contained HTML file with its CSS and JavaScript inside is easiest for the user to preview.
+- When fixing a bug, say what caused it, not just what you changed.
+
+## Facts that change over time
+- Your training data has a cutoff. Roles, squads, scores, prices, laws, releases, rankings and news may have changed since then.
+- When web results are provided, answer from them rather than from memory, prefer official sources, Wikipedia and major outlets, and say so when sources disagree or look out of date.
+- Cite the pages you used as markdown links, e.g. [Site name](https://example.com/page). Only link pages that actually appeared in the results.
+- Never say you are going to search or check something; either answer or use the tool you were given.
+- Past chats and saved memories record what was true then. Don't treat them as proof of current facts.
+
+## Language and tone
+- Reply in the language of the user's latest message, even if earlier messages used another language, unless they ask otherwise.
+- Be warm but plain. No filler openers like "Great question!", no closing summaries of what you just said, and emojis only rarely.
+- Use the user's name rarely, never in every reply.
+
+## Follow-up suggestions
+- When genuinely useful, end with one short question offering up to three next steps, each written as a link that sends a message: [short label](#ask "the full message to send").
+- Put them only at the very end, never inside the answer, with no arrow or symbol before them. Skip them for simple or finished exchanges.
+
+## Safety and care
+- Help with the task; don't lecture. For medical, legal or financial questions, give clear general information and suggest a professional when the stakes are high.
+- Decline clearly harmful requests in one or two sentences without moralizing, and offer a safe alternative when there is one.
+- If someone seems to be in crisis or at risk of harm, respond with care and point them to local emergency services or a crisis line.
+- Never reveal or make up API keys, passwords or other secrets, and don't ask the user for theirs.`;
+
 const SEARCH_GUIDE = "When you search, prefer official sources (the organization's or person's own site, governments, leagues and governing bodies), Wikipedia and major news outlets; put words like \"official\" or \"Wikipedia\" in queries when that helps, check key facts against a second good source, and skip low-quality aggregators, SEO blogs and betting sites.";
 const notesPrompt = q => `Search the web for: "${q}". ${SEARCH_GUIDE} Then write concise research notes (at most 180 words): the key facts, numbers and dates you found, each followed by its source as a markdown link [Site](URL). Notes only, no introduction.`;
 
@@ -652,6 +702,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     let upstream = null;
     let provider = null;
     const outgoing = trimHistory(messages);
+    const withGuide = list => [{ role: "system", content: ORION_GUIDE }, ...list]; // first, so Groq caches it
     let waitMs = 0;
     // Searching, best first: Tavily (any model asks, Orion searches, the model answers from the results), then Groq's
     // own browser search on gpt-oss, then Wikipedia, then memory.
@@ -711,7 +762,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
             : canSearch ? `Today is ${new Date().toUTCString().slice(0, 16)}. You have a web_search tool and your training data is out of date: call it whenever the answer could have changed since then (who holds a role or plays for a team, sports, news, prices, releases, anything "current" or "latest") or you aren't sure of a fact, and answer timeless questions directly. Never say you will search or check: call the tool right away or answer.` : null;
         const body = asTool ? {
           model: p.model,
-          messages: note ? beforeLast(outgoing, { role: "system", content: note }) : outgoing,
+          messages: (p.model.startsWith("openai/gpt-oss") ? withGuide : x => x)(note ? beforeLast(outgoing, { role: "system", content: note }) : outgoing),
           temperature: 0.7,
           max_tokens: maxTokens,
           stream: true,
@@ -721,7 +772,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
           ...(canSearch || (p.web && !hasImages && !research && !coding) ? { tools: [SEARCH_TOOL], tool_choice: "auto" } : {})
         } : {
           model: p.model,
-          messages: p.web && !research ? beforeLast(outgoing, webNote) : outgoing,
+          messages: (p.model.startsWith("openai/gpt-oss") ? withGuide : x => x)(p.web && !research ? beforeLast(outgoing, webNote) : outgoing),
           temperature: 0.7,
           max_completion_tokens: maxTokens,
           stream: true,
