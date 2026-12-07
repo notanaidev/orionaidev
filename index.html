@@ -227,7 +227,7 @@ body.private .top-title{color:var(--betel)}
 
 /* ---------- conversation ---------- */
 .chat{flex:1;min-height:0;overflow-y:auto;padding:8px 24px 16px}
-.msgs{width:min(720px,100%);margin:0 auto}
+.msgs{width:min(var(--chat-w),100%);margin:0 auto}
 .main.empty{justify-content:center}
 .main.empty .chat{flex:0 0 auto;overflow:visible;padding:0}
 .main.empty .cw{padding-top:0}
@@ -246,7 +246,7 @@ body.private .top-title{color:var(--betel)}
 .message.user .mc{padding:9px 15px;border-radius:var(--r-panel) var(--r-panel) 4px var(--r-panel);background:var(--raised);border:1px solid var(--line);white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.55}
 .message.user .act{margin:2px -6px 0 0}
 /* Orion writes in serif */
-.message.ai .mc{flex:1;min-width:0;font-family:var(--serif);font-size:17.5px;line-height:1.7;color:var(--text)}
+.message.ai .mc{flex:1;min-width:0;font-family:var(--reply-font);font-size:var(--reply-size);line-height:1.7;color:var(--text)}
 .mc p{margin:0 0 .85em}.mc p:last-child{margin:0}
 .mc h3{font-family:var(--serif);font-size:1.2em;font-weight:500;letter-spacing:-.005em;margin:1.2em 0 .4em}
 .mc h3:first-child{margin-top:0}
@@ -314,18 +314,18 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 .priv-note{display:flex;align-items:center;justify-content:center;gap:8px;width:fit-content;max-width:100%;margin:0 auto 24px;padding:6px 14px;border-radius:999px;background:var(--betel-soft);color:var(--betel);font-size:13px;font-weight:500}
 
 /* ---------- composer ---------- */
-#thumbs{max-width:720px;margin:0 auto 10px;display:flex;gap:8px;flex-wrap:wrap}
+#thumbs{max-width:var(--chat-w);margin:0 auto 10px;display:flex;gap:8px;flex-wrap:wrap}
 .th{position:relative;width:60px;height:60px}
 .th img{width:100%;height:100%;object-fit:cover;border-radius:var(--r-field);border:1px solid var(--line)}
 .th button{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;border:0;background:var(--text);color:var(--bg);font-size:10px;padding:0;display:grid;place-items:center}
 .imgs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
 .imgs img{max-width:220px;max-height:220px;border-radius:var(--r-field);object-fit:cover}
-.edit-banner{max-width:720px;margin:0 auto 8px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 8px 7px 14px;border-radius:var(--r-field);background:var(--surface);border:1px solid var(--line);color:var(--text);font-size:13.5px}
+.edit-banner{max-width:var(--chat-w);margin:0 auto 8px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 8px 7px 14px;border-radius:var(--r-field);background:var(--surface);border:1px solid var(--line);color:var(--text);font-size:13.5px}
 .edit-banner button{background:none;border:0;color:var(--text);text-decoration:underline;text-underline-offset:3px;font-size:13.5px;font-weight:600;padding:4px 8px;border-radius:var(--r-ctl)}
 .edit-banner button:hover{background:var(--rigel-soft)}
 
 .cw{padding:4px 24px 14px;flex-shrink:0}
-.composer{width:min(720px,100%);margin:0 auto;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-composer);padding:14px 10px 8px 18px;display:flex;flex-direction:column;transition:border-color .15s,box-shadow .15s}
+.composer{width:min(var(--chat-w),100%);margin:0 auto;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-composer);padding:14px 10px 8px 18px;display:flex;flex-direction:column;transition:border-color .15s,box-shadow .15s}
 .composer:focus-within{border-color:var(--focus);box-shadow:none}
 .private .composer{border-color:var(--betel)}
 .private .composer:focus-within{box-shadow:0 0 0 4px var(--betel-soft)}
@@ -368,7 +368,7 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 .send-btn.ready{background:var(--rigel);color:var(--rigel-ink)}
 .send-btn.ready:hover{background:var(--rigel-hover)}
 .cw .note.over{color:#f87171}
-.cw .note{max-width:720px;margin:9px auto 0;text-align:center;font-size:12px;color:var(--faint)}
+.cw .note{max-width:var(--chat-w);margin:9px auto 0;text-align:center;font-size:12px;color:var(--faint)}
 .drop-overlay{position:absolute;inset:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;border:2px dashed var(--focus);border-radius:var(--r-panel);background:color-mix(in srgb,var(--bg) 90%,transparent);color:var(--text);font-family:var(--serif);font-size:20px;pointer-events:none;z-index:8}
 .drop-overlay::before{content:'';width:44px;height:44px;background:var(--logo) center/contain no-repeat}
 
@@ -382,8 +382,7 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 .set-sec{display:flex;flex-direction:column;gap:10px;padding:20px 24px;border-bottom:1px solid var(--line)}
 .set-sec h3{margin:0 0 2px;font-size:13px;font-weight:600;color:var(--text)}
 .card label,.set-lab{color:var(--muted);font-size:13px;font-weight:500;margin-top:4px}
-.set-hint{margin:-4px 0 0;font-size:12.5px;color:var(--faint)}
-.set-foot{display:flex;justify-content:flex-end;gap:8px;padding:14px 24px;position:sticky;bottom:0;background:var(--surface);border-top:1px solid var(--line);margin-top:-1px}
+
 .pw-row{display:flex;gap:8px}
 .pw-row input{flex:1}
 #pwErr{font-size:13px;min-height:18px;color:var(--err)}
@@ -635,6 +634,105 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
 }
 @media (hover:none){.hd{opacity:1}.act{opacity:1}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- settings preferences ---------- */
+:root{--chat-w:720px;--reply-font:var(--serif);--reply-size:17.5px}
+:root[data-width=wide]{--chat-w:920px}
+:root[data-size=small]{--reply-size:16px}
+:root[data-size=large]{--reply-size:19.5px}
+:root[data-font=sans]{--reply-font:var(--sans);--reply-size:16px}
+:root[data-font=sans][data-size=small]{--reply-size:14.5px}
+:root[data-font=sans][data-size=large]{--reply-size:18px}
+:root[data-motion=reduce] *,:root[data-motion=reduce] *::before,:root[data-motion=reduce] *::after{animation-duration:0s!important;transition-duration:0s!important}
+
+/* ---------- settings ---------- */
+.set-card{max-width:900px;height:min(640px,calc(100dvh - 40px));overflow:hidden}
+.set-card .hdr{position:static}
+.set-card h2{font-family:var(--sans);font-size:17px;font-weight:600;letter-spacing:0}
+.set-body{flex:1;min-height:0;display:flex}
+.set-nav{width:220px;flex:0 0 220px;padding:12px 10px;border-right:1px solid var(--line);overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.set-nav hr{border:0;border-top:1px solid var(--line);margin:8px 6px}
+.set-nav button{display:flex;align-items:center;gap:11px;width:100%;padding:8px 10px;border:0;border-radius:8px;background:none;color:var(--muted);font-size:14px;font-weight:500;text-align:left}
+.set-nav button svg{width:17px;height:17px;flex:0 0 17px}
+.set-nav button:hover{background:var(--hover);color:var(--text)}
+.set-nav button.on{background:var(--hover-strong);color:var(--text)}
+.set-find{position:relative;display:block;margin:0 0 8px}
+.set-find svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:var(--faint);pointer-events:none}
+.set-find input{width:100%;padding:8px 10px 8px 32px;border:1px solid var(--line);border-radius:var(--r-field);background:var(--sunken);color:var(--text);font-size:13.5px;outline:none}
+.set-find input:focus{border-color:var(--focus)}
+.set-main{flex:1;min-width:0;overflow-y:auto;padding:6px 26px 26px}
+.set-pane h3{margin:22px 0 4px;font-size:15px;font-weight:600;color:var(--text)}
+.set-pane h3:first-child{margin-top:14px}
+.set-row{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 0;border-bottom:1px solid var(--line)}
+.set-row:last-child{border-bottom:0}
+.set-stack{flex-direction:column;align-items:stretch;gap:10px}
+.set-text{display:flex;flex-direction:column;gap:3px;min-width:0}
+.set-name{font-size:14px;font-weight:500;color:var(--text);margin:0}
+.card label.set-name{color:var(--text);font-size:14px;margin:0}
+.set-hint{font-size:12.5px;line-height:1.45;color:var(--faint)}
+.set-ctl{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.set-ctl input{width:210px;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--sunken);color:var(--text);font-size:13.5px;outline:none}
+.set-ctl input:focus,.set-stack textarea:focus{border-color:var(--focus)}
+.set-ctl .seg{min-width:0}
+.set-ctl .seg button{padding:6px 12px;flex:0 0 auto}
+.set-stack textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:var(--r-field);background:var(--sunken);color:var(--text);font:inherit;font-size:13.5px;outline:none}
+.pill{display:inline-flex;align-items:center;padding:7px 13px;border:1px solid var(--line-strong);border-radius:8px;background:var(--raised);color:var(--text);font-size:13px;font-weight:500;white-space:nowrap;text-decoration:none}
+.pill:hover{background:var(--hover-strong)}
+.pill.danger{color:var(--err)}
+.pill:disabled{opacity:.5}
+.tog{position:relative;width:38px;height:22px;flex:0 0 38px;border:0;border-radius:11px;background:var(--line-strong);padding:0;transition:background .15s}
+.tog::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--text);transition:transform .15s var(--ease)}
+.tog[aria-checked=true]{background:var(--ok)}
+.tog[aria-checked=true]::after{transform:translateX(16px);background:#1F1E1D}
+.tog:disabled{opacity:.45}
+.av-lg{width:44px;height:44px;flex-basis:44px;font-size:17px}
+#pwErr{font-size:13px;min-height:0;color:var(--err)}
+#pwErr:not(:empty){padding:4px 0 8px}
+.mem-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:280px;overflow-y:auto}
+.mem-list li{display:flex;align-items:flex-start;gap:10px;padding:9px 10px 9px 12px;border:1px solid var(--line);border-radius:var(--r-field);font-size:13.5px;line-height:1.45;color:var(--text)}
+.mem-list li span{flex:1;min-width:0;overflow-wrap:anywhere}
+.mem-list li button{flex:0 0 auto;border:0;background:none;color:var(--faint);font-size:12.5px;padding:2px 4px;border-radius:6px}
+.mem-list li button:hover{color:var(--err);background:var(--hover)}
+#memClear{align-self:flex-start}
+.set-empty{color:var(--faint);font-size:13.5px;padding:20px 0}
+@media (max-width:700px){
+  .set-card{height:calc(100dvh - 24px)}
+  .set-body{flex-direction:column}
+  .set-nav{width:auto;flex:0 0 auto;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:8px}
+  .set-nav hr,.set-find{display:none}
+  .set-nav button{width:auto;white-space:nowrap}
+  .set-main{padding:0 16px 20px}
+  .set-row{flex-wrap:wrap}
+  .set-ctl input{width:100%}
+  .set-ctl{flex:1 1 100%;justify-content:flex-start}
+}
+
+/* ---------- sidebar refresh ---------- */
+.sidebar{padding:10px 10px 8px;gap:1px}
+.sidebar-header{height:44px;margin-bottom:8px;padding:0 2px 0 8px}
+.sidebar-action{padding:7px 10px;font-size:14px;border-radius:9px}
+#newChat{margin:0 0 6px;padding:9px 12px;border:1px solid var(--line-strong);background:var(--surface);color:var(--text);border-radius:10px;box-shadow:0 1px 0 rgba(255,255,255,.03) inset}
+#newChat:hover{background:var(--raised)}
+.sidebar-search{margin:10px 0 2px}
+.sidebar-search input{background:var(--hover);border-color:transparent;border-radius:9px;padding:7px 10px 7px 32px}
+.sidebar-search input:hover{border-color:var(--line)}
+.hist{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 10px,#000 calc(100% - 22px),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 10px,#000 calc(100% - 22px),transparent 100%);padding-top:4px;padding-bottom:16px}
+.hist-label{margin:18px 0 3px;padding:0 4px 0 10px;font-size:11.5px;font-weight:600;color:var(--faint)}
+.ho{padding:6px 30px 6px 10px;border-radius:8px;font-size:13.5px;line-height:1.45}
+.ho.sel{background:var(--hover-strong);color:var(--text);font-weight:500}
+.sidebar-footer{position:relative;border-top:0;padding:6px 0 0;margin-top:2px}
+.sidebar-user{width:100%;display:flex;align-items:center;gap:10px;padding:8px;border:1px solid transparent;border-radius:11px;background:none;color:var(--text);text-align:left}
+.sidebar-user:hover,.sidebar-user[aria-expanded=true]{background:var(--hover);border-color:var(--line)}
+.sidebar-user > svg{width:15px;height:15px;flex:0 0 15px;color:var(--faint)}
+.acct-text{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+#who{max-width:none;font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#whoSub{font-size:12px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sidebar .av{width:30px;height:30px;flex:0 0 30px;background:var(--raised);border:1px solid var(--line-strong)}
+.acct-menu{position:absolute;left:0;right:0;bottom:calc(100% + 4px);padding:5px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);box-shadow:var(--float);animation:pop .12s var(--ease);z-index:5}
+.acct-menu hr{border:0;border-top:1px solid var(--line);margin:4px}
+.acct-menu .sidebar-item{color:var(--text);font-weight:400}
+.acct-mail{padding:7px 10px 6px;font-size:12px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct-mail:empty{display:none}
 </style>
 </head>
 <body data-view="chat">
@@ -669,56 +767,84 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
 
 <!-- Settings -->
 <div id="set" class="modal" hidden>
-  <div class="card" role="dialog" aria-modal="true">
+  <div class="card set-card" role="dialog" aria-modal="true" aria-labelledby="setTitle">
     <div class="hdr">
-      <h2>Settings</h2>
+      <h2 id="setTitle">Settings</h2>
       <button class="x" id="sx" aria-label="Close settings">✕</button>
     </div>
+    <div class="set-body">
+      <nav class="set-nav" id="setNav" aria-label="Settings sections">
+        <label class="set-find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="setFind" type="search" placeholder="Search" aria-label="Search settings" autocomplete="off"></label>
+        <button type="button" data-pane="account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Account</span></button>
+        <hr>
+        <button type="button" data-pane="appearance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg><span>Appearance</span></button>
+        <button type="button" data-pane="orion"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/></svg><span>Your Orion</span></button>
+        <button type="button" data-pane="features"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Features</span></button>
+        <button type="button" data-pane="memory"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 3 3h0V3z"/><path d="M15 3a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-3 3h0V3z"/></svg><span>Memory</span></button>
+        <hr>
+        <button type="button" data-pane="data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/></svg><span>Data &amp; privacy</span></button>
+      </nav>
+      <div class="set-main" id="setMain">
+        <section class="set-pane" data-pane="account">
+          <h3>Profile</h3>
+          <div class="set-row"><div class="set-text"><span class="set-name" id="setWho">Guest</span><span class="set-hint" id="setEmail">Not signed in</span></div><div class="set-ctl"><div class="av av-lg" id="setAv">G</div></div></div>
+          <div class="set-row"><div class="set-text"><span class="set-name">What should Orion call you?</span></div><div class="set-ctl"><input id="dn" maxlength="30" autocomplete="off" placeholder="Your first name"></div></div>
+          <div id="guestRow"><div class="set-row"><div class="set-text"><span class="set-name">Sign in</span><span class="set-hint">Save chats across devices and turn on memory.</span></div><div class="set-ctl"><button type="button" class="pill" id="setSignIn">Sign in</button></div></div></div>
+          <div id="passwordSection">
+            <h3>Password</h3>
+            <div class="set-row"><div class="set-text"><span class="set-name">Change password</span><span class="set-hint">At least 6 characters.</span></div><div class="set-ctl"><input id="newPw" type="password" placeholder="New password" minlength="6" autocomplete="new-password"><button class="pill" id="pwSave" type="button">Update</button></div></div>
+            <div id="pwErr" role="status"></div>
+            <h3>Sessions</h3>
+            <div class="set-row"><div class="set-text"><span class="set-name">Log out of all devices</span><span class="set-hint">Signs out everywhere, including here.</span></div><div class="set-ctl"><button type="button" class="pill" id="logoutAll">Log out everywhere</button></div></div>
+            <div class="set-row"><div class="set-text"><span class="set-name">Sign out</span><span class="set-hint">Only on this device.</span></div><div class="set-ctl"><button type="button" class="pill" id="setOut">Sign out</button></div></div>
+          </div>
+        </section>
 
-    <section class="set-sec">
-      <h3>Appearance</h3>
-      <div class="seg" id="seg" role="group" aria-label="Theme">
-        <button data-t="dark">Dark</button>
-        <button data-t="light">Light</button>
-        <button data-t="system">System</button>
-      </div>
-    </section>
+        <section class="set-pane" data-pane="appearance" hidden>
+          <h3>Appearance</h3>
+          <div class="set-row"><div class="set-text"><span class="set-name">Theme</span></div><div class="set-ctl"><div class="seg" id="seg" role="group" aria-label="Theme"><button type="button" data-t="light">Light</button><button type="button" data-t="dark">Dark</button><button type="button" data-t="system">System</button></div></div></div>
+          <div class="set-row"><div class="set-text"><span class="set-name">Reply font</span><span class="set-hint">The typeface Orion writes in.</span></div><div class="set-ctl"><div class="seg" id="fontSeg" role="group" aria-label="Reply font"><button type="button" data-v="serif">Serif</button><button type="button" data-v="sans">Sans</button></div></div></div>
+          <div class="set-row"><div class="set-text"><span class="set-name">Text size</span></div><div class="set-ctl"><div class="seg" id="sizeSeg" role="group" aria-label="Text size"><button type="button" data-v="small">Small</button><button type="button" data-v="default">Default</button><button type="button" data-v="large">Large</button></div></div></div>
+          <div class="set-row"><div class="set-text"><span class="set-name">Chat width</span><span class="set-hint">Wide uses more of large screens.</span></div><div class="set-ctl"><div class="seg" id="widthSeg" role="group" aria-label="Chat width"><button type="button" data-v="default">Default</button><button type="button" data-v="wide">Wide</button></div></div></div>
+          <div class="set-row"><div class="set-text"><span class="set-name">Reduce motion</span><span class="set-hint">Show replies instantly, without the fade-in and animations.</span></div><div class="set-ctl"><button type="button" class="tog" id="tMotion" role="switch" aria-checked="false" aria-label="Reduce motion"></button></div></div>
+        </section>
 
-    <section class="set-sec">
-      <h3>How Orion responds</h3>
-      <label for="dn">What Orion calls you</label>
-      <input id="dn" maxlength="30" autocomplete="off" placeholder="Your first name">
-      <span class="set-lab">Personality</span>
-      <div class="chips" id="pers" role="group" aria-label="Personality">
-        <button data-p="default">Default</button>
-        <button data-p="friendly">Friendly</button>
-        <button data-p="professional">Professional</button>
-        <button data-p="witty">Witty</button>
-        <button data-p="direct">Direct</button>
-        <button data-p="nerdy">Nerdy</button>
-      </div>
-      <span class="set-lab">Response length</span>
-      <div class="seg" id="lens" role="group" aria-label="Response length">
-        <button data-l="short">Short</button>
-        <button data-l="balanced">Balanced</button>
-        <button data-l="detailed">Detailed</button>
-      </div>
-      <label for="about">Custom instructions</label>
-      <textarea id="about" maxlength="500" rows="3" placeholder="e.g. I'm learning Spanish. Explain things with examples."></textarea>
-    </section>
+        <section class="set-pane" data-pane="orion" hidden>
+          <h3>Your Orion</h3>
+          <div class="set-row"><div class="set-text"><span class="set-name">Default model</span><span class="set-hint">Spark is fast. Auren thinks harder.</span></div><div class="set-ctl"><div class="seg" id="modelSeg" role="group" aria-label="Default model"><button type="button" data-v="low">Spark</button><button type="button" data-v="high">Auren</button></div></div></div>
+          <div class="set-row"><div class="set-text"><span class="set-name">Response length</span></div><div class="set-ctl"><div class="seg" id="lens" role="group" aria-label="Response length"><button type="button" data-l="short">Short</button><button type="button" data-l="balanced">Balanced</button><button type="button" data-l="detailed">Detailed</button></div></div></div>
+          <div class="set-row set-stack"><div class="set-text"><span class="set-name">Personality</span></div>
+            <div class="chips" id="pers" role="group" aria-label="Personality">
+              <button type="button" data-p="default">Default</button><button type="button" data-p="friendly">Friendly</button><button type="button" data-p="professional">Professional</button>
+              <button type="button" data-p="witty">Witty</button><button type="button" data-p="direct">Direct</button><button type="button" data-p="nerdy">Nerdy</button>
+            </div></div>
+          <div class="set-row set-stack"><div class="set-text"><label class="set-name" for="about">Custom instructions</label><span class="set-hint">Anything Orion should always keep in mind about you or how to answer.</span></div>
+            <textarea id="about" maxlength="1000" rows="4" placeholder="e.g. I'm learning Spanish. Explain things with examples."></textarea></div>
+        </section>
 
-    <section class="set-sec" id="passwordSection">
-      <h3>Account</h3>
-      <label for="newPw">Change password</label>
-      <div class="pw-row">
-        <input id="newPw" type="password" placeholder="New password, 6+ characters" minlength="6" autocomplete="new-password">
-        <button class="go quiet" id="pwSave" type="button">Update</button>
-      </div>
-      <div id="pwErr" role="status"></div>
-    </section>
+        <section class="set-pane" data-pane="features" hidden>
+          <h3>Features</h3>
+          <div class="set-row"><div class="set-text"><span class="set-name">Follow-up suggestions</span><span class="set-hint">Clickable next questions at the end of some replies.</span></div><div class="set-ctl"><button type="button" class="tog" id="tFollow" role="switch" aria-checked="false" aria-label="Follow-up suggestions"></button></div></div>
+          <div class="set-row"><div class="set-text"><span class="set-name">Open live preview automatically</span><span class="set-hint">Show web pages in the side panel while Orion writes them.</span></div><div class="set-ctl"><button type="button" class="tog" id="tPreview" role="switch" aria-checked="false" aria-label="Open live preview automatically"></button></div></div>
+          <div class="set-row"><div class="set-text"><span class="set-name">Send with Enter</span><span class="set-hint">When off, Enter adds a new line and Ctrl+Enter sends.</span></div><div class="set-ctl"><button type="button" class="tog" id="tEnter" role="switch" aria-checked="false" aria-label="Send with Enter"></button></div></div>
+        </section>
 
-    <div class="set-foot">
-      <button class="go" id="ssave">Save changes</button>
+        <section class="set-pane" data-pane="memory" hidden>
+          <h3>Memory</h3>
+          <div class="set-row"><div class="set-text"><span class="set-name">Remember across chats</span><span class="set-hint">Orion saves useful facts and can look back at past chats. Private chats are never remembered.</span></div><div class="set-ctl"><button type="button" class="tog" id="tMemory" role="switch" aria-checked="false" aria-label="Remember across chats"></button></div></div>
+          <div class="set-row set-stack"><div class="set-text"><span class="set-name">Saved memories</span><span class="set-hint" id="memNote"></span></div>
+            <ul class="mem-list" id="memList"></ul>
+            <button type="button" class="pill danger" id="memClear" hidden>Delete all memories</button></div>
+        </section>
+
+        <section class="set-pane" data-pane="data" hidden>
+          <h3>Data &amp; privacy</h3>
+          <div class="set-row"><div class="set-text"><span class="set-name">Export chats</span><span class="set-hint">Download all your chats as a JSON file.</span></div><div class="set-ctl"><button type="button" class="pill" id="exportChats">Export</button></div></div>
+          <div class="set-row"><div class="set-text"><span class="set-name">Delete all chats</span><span class="set-hint">Removes every chat for good. Projects and memories are kept.</span></div><div class="set-ctl"><button type="button" class="pill danger" id="delAll">Delete all</button></div></div>
+          <div class="set-row"><div class="set-text"><span class="set-name">Privacy policy</span><span class="set-hint">How Orion handles your data.</span></div><div class="set-ctl"><a class="pill" href="privacy.html" target="_blank" rel="noopener">Open</a></div></div>
+          <p class="set-empty" id="setNone" hidden>No settings match.</p>
+        </section>
+      </div>
     </div>
   </div>
 </div>
@@ -791,29 +917,23 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
     <div id="hist" class="hist"></div>
 
     <div class="sidebar-footer">
-      <button class="sidebar-item" id="gear">
-        <span class="icon-wrap">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <div class="acct-menu" id="acctMenu" role="menu" hidden>
+        <div class="acct-mail" id="acctMail"></div>
+        <button class="sidebar-item" id="gear" role="menuitem"><span class="icon-wrap"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"/>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-          </svg>
-        </span>
-        <span>Settings</span>
-      </button>
-
-      <button class="sidebar-item" id="out">
-        <span class="icon-wrap">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          </svg></span><span>Settings</span></button>
+        <button class="sidebar-item" id="themeQuick" role="menuitem"><span class="icon-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></span><span id="themeQuickL">Theme</span></button>
+        <hr>
+        <button class="sidebar-item" id="out" role="menuitem"><span class="icon-wrap"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
-          </svg>
-        </span>
-        <span id="outl">Sign out</span>
-      </button>
-
-      <div class="sidebar-user">
-        <div id="av" class="av">G</div>
-        <span id="who">Guest</span>
+          </svg></span><span id="outl">Sign out</span></button>
       </div>
+      <button class="sidebar-user" id="acct" type="button" aria-haspopup="menu" aria-expanded="false">
+        <div id="av" class="av">G</div>
+        <span class="acct-text"><span id="who">Guest</span><span id="whoSub">Free plan</span></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
+      </button>
     </div>
   </aside>
   <div class="scrim" id="scrim" aria-hidden="true"></div>
@@ -1104,7 +1224,15 @@ let prefs = Object.assign({
   personality: 'default',
   length: 'balanced',
   about: '',
-  theme: 'system'
+  theme: 'system',
+  font: 'serif',       // reply typeface
+  size: 'default',     // reply text size
+  width: 'default',    // chat column width
+  motion: 'normal',    // 'reduce' shows replies instantly
+  followups: true,     // clickable follow-up suggestions
+  autoPreview: true,   // open the live preview panel while a page is written
+  enterSend: true,     // Enter sends (otherwise Ctrl/Cmd+Enter)
+  memory: true         // memory across chats (signed-in users)
 }, LS.get('lz_prefs', {}));
 
 const nameOf = u =>
@@ -1156,6 +1284,7 @@ function sysPrompt() {
     PERSONALITIES[prefs.personality],
     LENGTHS[prefs.length],
     prefs.about ? 'The user also asked you to follow these instructions: ' + prefs.about : '',
+    prefs.followups === false ? 'Do not offer follow-up suggestions or #ask links.' : '',
     projectPrompt(),
     imgOn ? 'You can make pictures. When the user asks you to draw, generate, create or show an image, reply with one short sentence, then <image ratio="W:H">description</image>. Pick the ratio that fits the request: any ratio works, for example 16:9 for a desktop wallpaper or landscape, 9:16 for a phone wallpaper or story, 4:5 for a portrait post, 21:9 for a banner. Use 1:1 when the user does not say or imply a shape. Write the description in English as one coherent scene: the main subject first, then a few supporting elements, the setting, the art style and the lighting. Keep it to the elements that matter (crowds of tiny extra objects come out garbled), and give characters clear, well-proportioned faces. Leave out logos, brand names and written text. If the user shared a picture and wants one like it, first study that picture closely, then write a description of 120 to 220 words: the layout from foreground to background and left to right, each main character with their position, pose, clothing, colors and expression, the setting, the color palette and the exact art style (for example, detailed hand-painted storybook illustration). The image model cannot see their picture, only your words. One image per reply. Never say you cannot make images.'
       : 'You cannot make pictures right now. If the user asks for one, tell them to turn on Image (the button below the message box) and ask again.'
@@ -2898,7 +3027,7 @@ function togglePreview(button) {
 function livePreview() {
   let state = 'idle'; // idle → writing → shown, or dismissed if the user closes the panel
   return (text, done = false) => {
-    if (state === 'shown' || state === 'dismissed' || innerWidth <= 900) return;
+    if (state === 'shown' || state === 'dismissed' || innerWidth <= 900 || prefs.autoPreview === false) return;
     if (state === 'writing' && $('previewPanel').hidden) { state = 'dismissed'; return; }
     const m = text.match(/```html[^\n]*\n([\s\S]*?)(```|$)/i);
     if (!m || !/<!doctype html|<html[\s>]/i.test(m[1])) return;
@@ -3192,7 +3321,8 @@ async function send(regenIndex = null) {
     // Time-based, so fast screens don't reveal faster: at least ~120 characters a second, and a big backlog
     // shrinks by about half every tenth of a second.
     const backlog = accumulated.length - revealed;
-    let next = Math.min(accumulated.length, revealed + Math.max(Math.ceil(dt * 0.12), Math.ceil(backlog * (1 - Math.exp(-dt / 150)))));
+    let next = prefs.motion === 'reduce' ? accumulated.length
+      : Math.min(accumulated.length, revealed + Math.max(Math.ceil(dt * 0.12), Math.ceil(backlog * (1 - Math.exp(-dt / 150)))));
     const space = accumulated.slice(next).search(/\s/); // end on a whole word
     if (space > 0 && space < 24) next += space;
     revealed = next;
@@ -3203,7 +3333,7 @@ async function send(regenIndex = null) {
     if (len > shown) chunks.push({ at: shown, t: now });
     shown = len;
     while (chunks.length && (now - chunks[0].t > 450 || chunks[0].at >= len)) chunks.shift();
-    if (chunks.length) fadeNew(target, chunks, now);
+    if (chunks.length && prefs.motion !== 'reduce') fadeNew(target, chunks, now);
     if (atBottom) view.scrollTop = view.scrollHeight;
     pagePreview(accumulated);
     if (revealed < accumulated.length) frame = requestAnimationFrame(paint);
@@ -3237,7 +3367,7 @@ async function send(regenIndex = null) {
         extra: {
           chat_id: cur.private ? null : cur.id,
           msg_index: cur.messages.length - 1,
-          memory: !user.guest && !cur.private, // memory is always on and silent for signed-in chats
+          memory: !user.guest && !cur.private && prefs.memory !== false, // memory for signed-in chats, unless switched off
           effort: prefs.effort === 'high' ? 'high' : 'low',
           summary: earlier.text || undefined,
           read_links: true,
@@ -3954,29 +4084,130 @@ function applyTheme() {
     : prefs.theme;
 
   document.documentElement.dataset.theme = theme;
+  Object.assign(document.documentElement.dataset, { font: prefs.font, size: prefs.size, width: prefs.width, motion: prefs.motion });
   document.querySelector('meta[name=theme-color]').content =
     theme === 'light' ? '#F9F8F6' : '#262624';
 }
 
 function syncSettings() {
-  $('dn').value = prefs.name;
-  $('about').value = prefs.about;
+  if (document.activeElement !== $('dn')) $('dn').value = prefs.name;
+  if (document.activeElement !== $('about')) $('about').value = prefs.about;
+  const guest = !user || user.guest;
+  $('passwordSection').hidden = guest;
+  $('guestRow').hidden = !guest;
+  const name = nameOf(user) || 'Guest';
+  $('setWho').textContent = guest ? 'Guest' : name;
+  $('setEmail').textContent = guest ? 'Not signed in. Chats stay on this device.' : (user.email || '');
+  $('setAv').textContent = (name[0] || 'G').toUpperCase();
+  const on = (id, attr, value) => document.querySelectorAll('#' + id + ' button').forEach(b => b.classList.toggle('on', b.dataset[attr] === value));
+  on('seg', 't', prefs.theme);
+  on('fontSeg', 'v', prefs.font);
+  on('sizeSeg', 'v', prefs.size);
+  on('widthSeg', 'v', prefs.width);
+  on('modelSeg', 'v', prefs.effort === 'high' ? 'high' : 'low');
+  on('pers', 'p', prefs.personality);
+  on('lens', 'l', prefs.length);
+  const tog = (id, value) => $(id).setAttribute('aria-checked', String(!!value));
+  tog('tMotion', prefs.motion === 'reduce');
+  tog('tFollow', prefs.followups !== false);
+  tog('tPreview', prefs.autoPreview !== false);
+  tog('tEnter', prefs.enterSend !== false);
+  tog('tMemory', !guest && prefs.memory !== false);
+  $('tMemory').disabled = guest;
+}
 
-  const passwordSection = $('passwordSection');
-  if (passwordSection) {
-    passwordSection.hidden = !!(user && user.guest);
+function savePrefs() {
+  LS.set('lz_prefs', prefs);
+  applyTheme();
+  syncSettings();
+}
+
+// ---------- settings: sections, search, memory, data ----------
+function showPane(key) {
+  $('setFind').value = '';
+  filterSettings('');
+  document.querySelectorAll('#setNav [data-pane]').forEach(b => b.classList.toggle('on', b.dataset.pane === key));
+  document.querySelectorAll('#setMain .set-pane').forEach(p => { p.hidden = p.dataset.pane !== key; });
+  $('setMain').scrollTop = 0;
+  if (key === 'memory') loadMemories();
+}
+
+function filterSettings(query) {
+  const q = query.trim().toLowerCase();
+  let any = false;
+  document.querySelectorAll('#setMain .set-pane').forEach(pane => {
+    let hits = 0;
+    pane.querySelectorAll('.set-row').forEach(row => {
+      const hit = !q || row.textContent.toLowerCase().includes(q);
+      row.style.display = hit ? '' : 'none';
+      if (hit) hits++;
+    });
+    pane.querySelectorAll('h3').forEach(h => { h.style.display = q ? 'none' : ''; });
+    if (q) pane.hidden = !hits;
+    any ||= hits > 0;
+  });
+  if (q) {
+    $('setNone').hidden = any;
+    if (!any) document.querySelector('#setMain [data-pane=data]').hidden = false;
+    document.querySelectorAll('#setNav [data-pane]').forEach(b => b.classList.remove('on'));
+  } else $('setNone').hidden = true;
+}
+
+async function loadMemories() {
+  const list = $('memList'), note = $('memNote');
+  list.replaceChildren();
+  $('memClear').hidden = true;
+  if (user.guest) { note.textContent = 'Sign in to use memory.'; return; }
+  note.textContent = 'Loading…';
+  const res = await sb('/rest/v1/memories?select=id,content,category,updated_at&order=updated_at.desc&limit=200').catch(() => null);
+  const rows = res?.ok ? await res.json() : null;
+  if (!rows) { note.textContent = 'Could not load memories. Try again in a moment.'; return; }
+  note.textContent = rows.length ? 'Delete anything Orion shouldn\'t keep.' : 'Nothing saved yet. Orion saves facts as you chat, or when you ask it to remember something.';
+  $('memClear').hidden = !rows.length;
+  for (const m of rows) {
+    const li = document.createElement('li');
+    const text = document.createElement('span');
+    text.textContent = m.content;
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.textContent = 'Delete';
+    del.setAttribute('aria-label', 'Delete memory: ' + m.content);
+    del.onclick = async () => {
+      del.disabled = true;
+      const r = await sb('/rest/v1/memories?id=eq.' + encodeURIComponent(m.id), { method: 'DELETE' }).catch(() => null);
+      if (r?.ok) { li.remove(); if (!list.children.length) loadMemories(); }
+      else { del.disabled = false; del.textContent = 'Retry'; }
+    };
+    li.append(text, del);
+    list.appendChild(li);
   }
-  const pwErr = $('pwErr');
-  if (pwErr) pwErr.textContent = '';
-  const newPw = $('newPw');
-  if (newPw) newPw.value = '';
+}
 
-  document.querySelectorAll('#seg button').forEach(button =>
-    button.classList.toggle('on', button.dataset.t === prefs.theme));
-  document.querySelectorAll('#pers button').forEach(button =>
-    button.classList.toggle('on', button.dataset.p === prefs.personality));
-  document.querySelectorAll('#lens button').forEach(button =>
-    button.classList.toggle('on', button.dataset.l === prefs.length));
+function exportChats() {
+  const data = { exported_at: new Date().toISOString(), chats: chats.map(c => ({ id: c.id, title: c.title, updated_at: c.updated_at, messages: c.messages })) };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  a.download = 'orion-chats-' + new Date().toISOString().slice(0, 10) + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+async function deleteAllChats() {
+  if (!chats.length) { alert('There are no chats to delete.'); return; }
+  if (!confirm('Delete all ' + chats.length + ' chats? This can\'t be undone.')) return;
+  const button = $('delAll');
+  button.disabled = true;
+  try {
+    if (!user.guest) {
+      const res = await sb('/rest/v1/chats?user_id=eq.' + encodeURIComponent(user.id), { method: 'DELETE' });
+      if (!res.ok) throw new Error('Could not delete chats (' + res.status + ').');
+    }
+    chats.length = 0;
+    if (user.guest) LS.set('lz_chats_guest', chats);
+    if (cur && !cur.private) { cur = null; showView('chat'); renderThread(); }
+    renderList();
+  } catch (err) { alert(err.message); }
+  button.disabled = false;
 }
 
 function paintUser() {
@@ -3984,6 +4215,8 @@ function paintUser() {
   $('who').textContent = user.guest ? 'Guest' : name;
   $('av').textContent = (name[0] || 'G').toUpperCase();
   $('outl').textContent = user.guest ? 'Sign in' : 'Sign out';
+  $('whoSub').textContent = user.guest ? 'Not signed in' : (user.email || 'Signed in');
+  $('acctMail').textContent = user.guest ? '' : (user.email || '');
 }
 
 function openAuth() {
@@ -4053,7 +4286,8 @@ function wire() {
   listen('messageInput', 'input', growInput);
 
   listen('messageInput', 'keydown', event => {
-    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing &&
+        (prefs.enterSend !== false || event.ctrlKey || event.metaKey)) {
       event.preventDefault();
       send();
     }
@@ -4264,35 +4498,83 @@ function wire() {
   click('scrim', () => byId('sidebar')?.classList.remove('open'));
   wireDragDrop();
 
+  const closeAcct = () => { $('acctMenu').hidden = true; $('acct').setAttribute('aria-expanded', 'false'); };
+  click('acct', event => {
+    event.stopPropagation();
+    const open = $('acctMenu').hidden;
+    $('acctMenu').hidden = !open;
+    $('acct').setAttribute('aria-expanded', String(open));
+    if (open) $('acctMenu').querySelector('button')?.focus();
+  });
+  document.addEventListener('click', event => { if (!event.target.closest('#acctMenu')) closeAcct(); });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && !$('acctMenu').hidden) { closeAcct(); $('acct').focus(); } });
+  const THEMES = ['light', 'dark', 'system'];
+  const paintThemeQuick = () => { $('themeQuickL').textContent = 'Theme: ' + { light: 'Light', dark: 'Dark', system: 'System' }[prefs.theme]; };
+  paintThemeQuick();
+  click('themeQuick', event => {
+    event.stopPropagation();
+    prefs.theme = THEMES[(THEMES.indexOf(prefs.theme) + 1) % THEMES.length];
+    savePrefs();
+    paintThemeQuick();
+  });
+
   click('gear', () => {
+    closeAcct();
     syncSettings();
+    showPane('account');
     byId('set').hidden = false;
+    $('setFind').focus();
   });
 
-  click('sx', () => byId('set').hidden = true);
+  const closeSettings = () => { byId('set').hidden = true; };
+  click('sx', closeSettings);
+  click('set', event => { if (event.target === byId('set')) closeSettings(); });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && !byId('set').hidden) closeSettings(); });
+  click('setNav', event => { const b = event.target.closest('[data-pane]'); if (b) showPane(b.dataset.pane); });
+  listen('setFind', 'input', event => filterSettings(event.target.value));
 
-  click('seg', event => {
+  // Each control saves straight away.
+  const segPick = (id, attr, apply) => click(id, event => {
     const button = event.target.closest('button');
     if (!button) return;
-    prefs.theme = button.dataset.t;
-    LS.set('lz_prefs', prefs);
-    applyTheme();
-    syncSettings();
+    apply(button.dataset[attr]);
+    savePrefs();
   });
-
-  click('pers', event => {
-    const button = event.target.closest('button');
-    if (!button) return;
-    prefs.personality = button.dataset.p;
-    syncSettings();
+  segPick('seg', 't', v => { prefs.theme = v; paintThemeQuick(); });
+  segPick('fontSeg', 'v', v => { prefs.font = v; });
+  segPick('sizeSeg', 'v', v => { prefs.size = v; });
+  segPick('widthSeg', 'v', v => { prefs.width = v; });
+  segPick('modelSeg', 'v', v => { prefs.effort = v; paintEffort(); });
+  segPick('pers', 'p', v => { prefs.personality = v; });
+  segPick('lens', 'l', v => { prefs.length = v; });
+  const togPick = (id, apply) => click(id, () => { if (!$(id).disabled) { apply($(id).getAttribute('aria-checked') !== 'true'); savePrefs(); } });
+  togPick('tMotion', on => { prefs.motion = on ? 'reduce' : 'normal'; });
+  togPick('tFollow', on => { prefs.followups = on; });
+  togPick('tPreview', on => { prefs.autoPreview = on; });
+  togPick('tEnter', on => { prefs.enterSend = on; });
+  togPick('tMemory', on => { prefs.memory = on; });
+  listen('dn', 'input', () => { prefs.name = $('dn').value.trim(); LS.set('lz_prefs', prefs); paintUser(); });
+  listen('dn', 'change', () => { renderThread(); syncSettings(); });
+  listen('about', 'input', () => { prefs.about = $('about').value.trim(); LS.set('lz_prefs', prefs); });
+  click('setSignIn', () => { closeSettings(); openAuth(); });
+  click('setOut', async () => { await Auth.out(); location.reload(); });
+  click('logoutAll', async () => {
+    if (!confirm('Sign out of Orion on every device, including this one?')) return;
+    const session = LS.get('lz_session');
+    try {
+      await fetch(CFG.SB_URL + '/auth/v1/logout?scope=global', { method: 'POST', headers: { apikey: CFG.SB_ANON, Authorization: 'Bearer ' + (session?.access_token || '') } });
+    } catch {}
+    await Auth.out();
+    location.reload();
   });
-
-  click('lens', event => {
-    const button = event.target.closest('button');
-    if (!button) return;
-    prefs.length = button.dataset.l;
-    syncSettings();
+  click('memClear', async () => {
+    if (!confirm('Delete every saved memory? This can\'t be undone.')) return;
+    const res = await sb('/rest/v1/memories?user_id=eq.' + encodeURIComponent(user.id), { method: 'DELETE' }).catch(() => null);
+    if (!res?.ok) alert('Could not delete memories. Try again in a moment.');
+    loadMemories();
   });
+  click('exportChats', exportChats);
+  click('delAll', deleteAllChats);
 
   click('pwSave', async () => {
     const pwInput = $('newPw');
@@ -4364,16 +4646,6 @@ function wire() {
 
   window.addEventListener('load', () => enhance($('messages')));
 
-  click('ssave', () => {
-    const name = byId('dn');
-    const about = byId('about');
-    prefs.name = name ? name.value.trim() : '';
-    prefs.about = about ? about.value.trim() : '';
-    LS.set('lz_prefs', prefs);
-    paintUser();
-    renderThread();
-    byId('set').hidden = true;
-  });
 
   if (typeof matchMedia === 'function') {
     matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', applyTheme);
