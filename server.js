@@ -434,6 +434,11 @@ app.post("/api/chat", requireUser, async (req, res) => {
     )
     .slice(-32);
 
+  // Messages are capped at 100,000 typed characters; attached file text rides along on top, hence the slack.
+  if (messages.some(m => m.role === "user" && textOf(m).length > 150000)) {
+    return res.status(413).json({ error: "That message is too long. Messages can be at most 100,000 characters." });
+  }
+
   if (!messages.length) {
     return res.status(400).json({ error: "No valid messages were provided." });
   }
@@ -672,6 +677,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     }
     startStream();
     for (const event of events) sendEvent(event);
+    sendEvent({ orion_model: `${provider.name} ${provider.model}` }); // the page labels the reply with it
 
     const collected = sseTextCollector();
     // Whole events only, so step labels can be slipped in between them safely.

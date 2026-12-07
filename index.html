@@ -302,7 +302,8 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 @keyframes fadein{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){.lg,.message.gen .st-label{animation:none;background:none;color:var(--muted)}.fade{animation:none}.chev{transition:none}}
 
-.act{display:flex;gap:2px;margin:6px 0 0 -8px;opacity:0;transition:opacity .15s}
+.act{display:flex;align-items:center;gap:2px;margin:6px 0 0 -8px;opacity:0;transition:opacity .15s}
+.act .mlabel{margin-left:8px;font-size:12px;color:var(--faint);white-space:nowrap}
 .message:hover .act,.message:last-child .act,.act:focus-within{opacity:1}
 .ab{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:30px;height:30px;background:none;border:0;color:var(--faint);font-family:var(--sans);padding:0 8px;border-radius:var(--r-ctl);font-size:12.5px;font-weight:500}
 .ab svg{width:15px;height:15px}
@@ -349,6 +350,8 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 .preview-title{flex:1;min-width:0;font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .preview-head .topbar-btn{display:grid}
 .preview-panel iframe{flex:1;width:100%;border:0;background:#fff}
+.preview-panel iframe[hidden],.preview-code[hidden]{display:none}
+.preview-code{flex:1;margin:0;padding:16px 18px;overflow:auto;font:12.5px/1.55 var(--mono, ui-monospace, monospace);color:var(--muted);white-space:pre-wrap;word-break:break-word}
 @media (max-width:900px){.preview-panel{position:fixed;inset:0;z-index:60;min-width:0}}
 .effort{position:relative;margin-right:2px}
 .effort-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 8px 0 10px;border:0;border-radius:var(--r-field);background:none;color:var(--text);font-size:13.5px;font-weight:500}
@@ -364,6 +367,7 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 .send-btn{width:34px;height:34px;border-radius:50%;border:0;background:var(--hover-strong);color:var(--faint);display:grid;place-items:center;padding:0}
 .send-btn.ready{background:var(--rigel);color:var(--rigel-ink)}
 .send-btn.ready:hover{background:var(--rigel-hover)}
+.cw .note.over{color:#f87171}
 .cw .note{max-width:720px;margin:9px auto 0;text-align:center;font-size:12px;color:var(--faint)}
 .drop-overlay{position:absolute;inset:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;border:2px dashed var(--focus);border-radius:var(--r-panel);background:color-mix(in srgb,var(--bg) 90%,transparent);color:var(--text);font-family:var(--serif);font-size:20px;pointer-events:none;z-index:8}
 .drop-overlay::before{content:'';width:44px;height:44px;background:var(--logo) center/contain no-repeat}
@@ -921,7 +925,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
         </div>
       </div>
 
-      <p class="note">Orion can make mistakes. Check important info.</p>
+      <p class="note" id="composerNote">Orion can make mistakes. Check important info.</p>
     </div>
 
     <section id="studyView" hidden>
@@ -1031,6 +1035,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
     </div>
     <!-- No allow-same-origin: the page runs in an isolated origin and can't read Orion's storage or sign-in. -->
     <iframe id="previewFrame" title="HTML preview" sandbox="allow-scripts allow-forms allow-modals"></iframe>
+    <pre class="preview-code" id="previewCode" hidden></pre>
   </aside>
 </div>
 
@@ -1777,6 +1782,7 @@ async function stream(messages, onDelta, signal, opts = {}) {
       const event = JSON.parse(payload);
       if (event?.orion_step) opts.onStep?.(String(event.orion_step), Number(event.at) || 0); // a short label of what Orion is thinking about
       if (typeof event?.orion_summary === 'string') opts.onSummary?.(event.orion_summary, Number(event.count) || 0);
+      if (typeof event?.orion_model === 'string') opts.onModel?.(event.orion_model);
       const d = event?.choices?.[0]?.delta || {};
       if (typeof d.content === 'string' && d.content) onDelta(d.content);
       // Web search: each browser step (search, open page) arrives as it starts and again when done.
@@ -2430,7 +2436,19 @@ const shortQuery = q => String(q || '')
   .replace(/\b(19|20)\d{2}\b|\b(january|february|march|april|june|july|august|september|october|november|december)\b/gi, ' ')
   .replace(/\s+/g, ' ').trim().split(' ').slice(0, 6).join(' ') || String(q || '');
 
-function bubble(role, text, images, index = null, files = null, sources = null, thinking = null) {
+// Which model wrote a reply, in Orion's own names ("Auren", "Spark · searched").
+const MODEL_NAMES = [[/qwen/i, 'Auren'], [/gpt-oss-120b/i, 'Spark'], [/gpt-oss-20b/i, 'Spark Mini'], [/^OpenRouter/i, 'Backup model']];
+const modelName = provider => MODEL_NAMES.find(([re]) => re.test(provider || ''))?.[1] || '';
+function showModel(act, label) {
+  act.querySelector('.mlabel')?.remove();
+  if (!label) return;
+  const tag = document.createElement('span');
+  tag.className = 'mlabel';
+  tag.textContent = label;
+  act.appendChild(tag);
+}
+
+function bubble(role, text, images, index = null, files = null, sources = null, thinking = null, model = '') {
   const message = document.createElement('div');
   message.className = 'message ' + (role === 'user' ? 'user' : 'ai');
 
@@ -2485,6 +2503,7 @@ function bubble(role, text, images, index = null, files = null, sources = null, 
   target.innerHTML = text ? md(text) : '';
   if (thinking?.steps?.length) renderSteps(message.querySelector('.steps'), thinking);
   if (sources) showSources(target, sources);
+  showModel(target._act, model);
   enhance(target);
 
   $('messages').appendChild(message);
@@ -2534,7 +2553,7 @@ function renderThread() {
   }
 
   cur.messages.forEach((m, i) => {
-    const el = bubble(m.role === 'user' ? 'user' : 'ai', m.content, m.images, i, m.files, m.sources, m.thinking);
+    const el = bubble(m.role === 'user' ? 'user' : 'ai', m.content, m.images, i, m.files, m.sources, m.thinking, m.model);
     if (m.role !== 'user' && el && el._act) {
       const regen = el._act.querySelector('.regen');
       if (regen) regen.dataset.index = i;
@@ -2558,13 +2577,22 @@ function paintImage() {
     : cur?.private ? 'Ask Orion privately' : 'Ask Orion anything';
 }
 
+const MAX_MESSAGE = 100000; // characters per message (the backend checks too)
 function paintSend() {
   const button = $('sendButton');
   const input = $('messageInput');
   if (!button) return;
 
   const busy = button.dataset.busy === '1';
-  const hasText = !!(input && input.value.trim()) || pend.length > 0 || pendFiles.length > 0;
+  const over = (input?.value.length || 0) > MAX_MESSAGE;
+  const note = $('composerNote');
+  if (note) {
+    note.classList.toggle('over', over);
+    note.textContent = over
+      ? `Your message is ${input.value.length.toLocaleString()} characters. The limit is ${MAX_MESSAGE.toLocaleString()}.`
+      : 'Orion can make mistakes. Check important info.';
+  }
+  const hasText = !over && (!!(input && input.value.trim()) || pend.length > 0 || pendFiles.length > 0);
 
   if (busy) {
     button.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>';
@@ -2851,9 +2879,47 @@ function togglePreview(button) {
   previewCode = code;
   previewChat = cur?.id ?? null;
   $('previewTitle').textContent = code.match(/<title[^>]*>([^<]*)/i)?.[1].trim() || 'Preview';
+  $('previewCode').hidden = true;
+  $('previewFrame').hidden = false;
   $('previewFrame').srcdoc = STORAGE_SHIM + code;
   $('previewPanel').hidden = false;
 }
+// While Orion writes a whole HTML page, the panel opens and shows the code as it streams in, then runs the page
+// once its code block is finished (like an artifact). Not on phones, where the panel would cover the chat.
+function livePreview() {
+  let state = 'idle'; // idle → writing → shown, or dismissed if the user closes the panel
+  return (text, done = false) => {
+    if (state === 'shown' || state === 'dismissed' || innerWidth <= 900) return;
+    if (state === 'writing' && $('previewPanel').hidden) { state = 'dismissed'; return; }
+    const m = text.match(/```html[^\n]*\n([\s\S]*?)(```|$)/i);
+    if (!m || !/<!doctype html|<html[\s>]/i.test(m[1])) return;
+    const code = m[1].replace(/\n$/, '');
+    if (m[2] || done) {
+      state = 'shown';
+      $('previewCode').hidden = true;
+      previewCode = '';
+      previewChat = cur?.id ?? null;
+      $('previewTitle').textContent = code.match(/<title[^>]*>([^<]*)/i)?.[1].trim() || 'Preview';
+      $('previewFrame').hidden = false;
+      $('previewFrame').srcdoc = STORAGE_SHIM + code;
+      previewCode = code;
+      return;
+    }
+    if (state === 'idle') {
+      state = 'writing';
+      previewChat = cur?.id ?? null;
+      $('previewFrame').hidden = true;
+      $('previewCode').hidden = false;
+      $('previewPanel').hidden = false;
+    }
+    $('previewTitle').textContent = 'Writing ' + (code.match(/<title[^>]*>([^<]*)/i)?.[1].trim() || 'the page') + '…';
+    const view = $('previewCode');
+    const stick = view.scrollHeight - view.scrollTop - view.clientHeight < 60;
+    view.textContent = code;
+    if (stick) view.scrollTop = view.scrollHeight;
+  };
+}
+
 function closePreview() {
   $('previewPanel').hidden = true;
   $('previewFrame').srcdoc = '';
@@ -3008,6 +3074,7 @@ async function send(regenIndex = null) {
   const text = input.value.trim();
 
   if (!isRegen && !text && !pend.length && !pendFiles.length) return;
+  if (!isRegen && text.length > MAX_MESSAGE) return paintSend(); // the note under the box explains
 
   if (user.guest && guestFreeUsed) {
     if (!isRegen) guestDraft = true;
@@ -3085,15 +3152,29 @@ async function send(regenIndex = null) {
     : lastUser?.images?.length ? 'Looking at your ' + (lastUser.images.length === 1 ? 'image' : 'images')
     : 'Thinking');
   let accumulated = '';
+  let answeredBy = '';
   const sources = [];
   let frame = 0;
   let shown = 0;
   const chunks = [];
   const view = $('chatView');
+  // Smooth reveal: text arrives in bursts, so it is shown at a steady pace (a word or two per frame, faster when
+  // far behind) and each new piece fades in. `revealed` counts characters of `accumulated` on screen.
+  let revealed = 0, revealDone = null, lastPaint = performance.now();
+  const pagePreview = livePreview();
   const paint = () => {
     frame = 0;
+    const tick = performance.now(), dt = Math.min(100, tick - lastPaint);
+    lastPaint = tick;
+    // Time-based, so fast screens don't reveal faster: at least ~120 characters a second, and a big backlog
+    // shrinks by about half every tenth of a second.
+    const backlog = accumulated.length - revealed;
+    let next = Math.min(accumulated.length, revealed + Math.max(Math.ceil(dt * 0.12), Math.ceil(backlog * (1 - Math.exp(-dt / 150)))));
+    const space = accumulated.slice(next).search(/\s/); // end on a whole word
+    if (space > 0 && space < 24) next += space;
+    revealed = next;
     const atBottom = view.scrollHeight - view.scrollTop - view.clientHeight < 140;
-    target.innerHTML = md(accumulated, false);
+    target.innerHTML = md(accumulated.slice(0, revealed), false);
     const now = performance.now();
     const len = target.textContent.length;
     if (len > shown) chunks.push({ at: shown, t: now });
@@ -3101,6 +3182,9 @@ async function send(regenIndex = null) {
     while (chunks.length && (now - chunks[0].t > 450 || chunks[0].at >= len)) chunks.shift();
     if (chunks.length) fadeNew(target, chunks, now);
     if (atBottom) view.scrollTop = view.scrollHeight;
+    pagePreview(accumulated);
+    if (revealed < accumulated.length) frame = requestAnimationFrame(paint);
+    else revealDone?.();
   };
 
   ctrl = new AbortController();
@@ -3136,6 +3220,7 @@ async function send(regenIndex = null) {
           read_links: true,
           research: research || undefined
         },
+        onModel: provider => { answeredBy = modelName(provider); },
         onSummary: (text, count) => {
           const m = count > 0 && cur.messages[firstSent + count - 1];
           if (m) m.summary = text; // saved with the chat when the reply finishes
@@ -3204,7 +3289,10 @@ async function send(regenIndex = null) {
     }
   }
 
+  // Let the smooth reveal finish (at most a second) before the final render.
+  if (frame && revealed < accumulated.length) await Promise.race([new Promise(r => { revealDone = r; }), new Promise(r => setTimeout(r, 1000))]);
   cancelAnimationFrame(frame);
+  pagePreview(accumulated, true);
   accumulated = stripMemoryTags(accumulated);
 
   if (!accumulated) {
@@ -3225,7 +3313,10 @@ async function send(regenIndex = null) {
     thinking.steps.forEach(s => delete s.running);
     thinking.steps = visibleSteps(thinking.steps); // save only what the panel can show
     redraw();
-    cur.messages.push({ role: 'assistant', content: accumulated, ...(sources.length ? { sources } : {}), ...(thinking.steps.length ? { thinking } : {}) });
+    const searched = thinking.steps.some(st => st.t === 'search');
+    const model = answeredBy && answeredBy + (research ? ' · researched' : searched ? ' · searched' : '');
+    showModel(target._act, model);
+    cur.messages.push({ role: 'assistant', content: accumulated, ...(sources.length ? { sources } : {}), ...(thinking.steps.length ? { thinking } : {}), ...(model ? { model } : {}) });
     target._act.querySelector('.regen').dataset.index = cur.messages.length - 1;
   }
 
