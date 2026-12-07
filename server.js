@@ -589,7 +589,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     for (const p of providers(hasImages, false, coding ? "high" : effort)) {
       if (mustSearch && !p.web) continue;
       try {
-        const canSearch = !hasImages && !searchUnavailable && !research;
+        const canSearch = !hasImages && !searchUnavailable && !research && !coding; // code answers don't need a web search
         const note = !p.handoff ? null : searchUnavailable
             ? "Web search is unavailable right now. Answer from what you know and say that it may be out of date."
             : canSearch ? `Today is ${new Date().toUTCString().slice(0, 16)}. You have a web_search tool: call it only when the question needs current information or facts you aren't sure of, and answer everything else directly.` : null;
