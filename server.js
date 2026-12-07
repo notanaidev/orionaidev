@@ -642,7 +642,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
         if (pages.some(p => p.text)) {
           wikiNote = "Web search is busy, so these Wikipedia articles were looked up just now instead:\n\n" +
             pages.filter(p => p.text).map(p => `[${p.title}](${p.url})\n${p.text}`).join("\n\n") +
-            "\n\nAnswer from them, cite them as markdown links, and say plainly if they don't settle the question or may be out of date.";
+            "\n\nAnswer from them and cite them as markdown links. Say plainly if they don't settle the question or may be out of date, but don't say you searched or were given articles.";
           events.push({ choices: [{ index: 0, delta: { executed_tools: [{ name: "browser.search", arguments: JSON.stringify({ query }),
             search_results: { results: pages.map(p => ({ title: p.title, url: p.url })) } }] } }] });
         }
@@ -712,6 +712,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
                 haveResults = true;
                 break; // round again: the first model answers from the results
               }
+              if (found) console.error("tavily found nothing for:", searchQuery);
               tavilyDown = true;
             }
             mustSearch = true; // hand over to Groq's searching models

@@ -466,6 +466,8 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 .fc{min-height:150px;padding:18px;border:1px solid var(--line);border-radius:var(--r-panel);background:var(--surface);text-align:left;white-space:pre-wrap;font-family:var(--serif);font-size:17px;line-height:1.5;color:var(--text)}
 .fc:hover{border-color:var(--focus)}
 .fc small{display:block;font-family:var(--sans);color:var(--muted);margin-bottom:10px;font-size:12.5px;font-weight:600}
+a.ask { font-weight: 600; cursor: pointer; }
+a.ask::before { content: '\21AA\00a0'; font-weight: 400; opacity: .7; }
 /* follow-up chat */
 .study-chat{margin-top:32px;padding-top:24px;border-top:1px solid var(--line)}
 .study-chat-heading h3{margin:0;font-family:var(--serif);font-size:22px;font-weight:400}
@@ -1049,7 +1051,10 @@ const CFG = {
   SYSTEM: 'You are Orion AI, created by notanaidev. Be direct and get to the point. Use emojis rarely. ' +
     'Be honest, not agreeable: don\'t flatter the user or praise their choices by default, and don\'t just go along with what they say. ' +
     'If they are wrong, or you disagree, say so plainly and explain why. When asked for an opinion, give a real one with its downsides. ' +
-    'Use the user\'s name rarely. Always reply in the language of the user\'s latest message.'
+    'Use the user\'s name rarely. Always reply in the language of the user\'s latest message. ' +
+    'When you offer follow-ups, write each as a clickable link that sends a message: [short label](#ask "the full message to send"), ' +
+    'e.g. Want [the vice-captains](#ask "Who are Real Madrid\'s vice-captains?") or [upcoming fixtures](#ask "What are Real Madrid\'s upcoming fixtures?")? ' +
+    'Offer at most 3, only when useful, with no arrow or symbol before them.'
 };
 
 const LIMITS = {
@@ -1501,7 +1506,8 @@ let mdFinal = true;
 
 if (window.DOMPurify) {
   DOMPurify.addHook('afterSanitizeAttributes', node => {
-    if (node.tagName === 'A') { node.setAttribute('target', '_blank'); node.setAttribute('rel', 'noopener noreferrer'); }
+    if (node.tagName === 'A' && node.getAttribute('href') === '#ask') node.classList.add('ask'); // follow-up: click sends it
+    else if (node.tagName === 'A') { node.setAttribute('target', '_blank'); node.setAttribute('rel', 'noopener noreferrer'); }
   });
 }
 if (window.marked) {
@@ -4117,6 +4123,12 @@ function wire() {
     if (event.key === 'Escape') { toggleEffortMenu(false); $('effort').focus(); }
   });
   document.addEventListener('click', event => {
+    const ask = event.target.closest?.('#messages a.ask');
+    if (ask) {
+      event.preventDefault();
+      if (!ctrl) { $('messageInput').value = ask.title || ask.textContent; send(); }
+      return;
+    }
     if (!$('effortMenu').hidden && !event.target.closest('.effort')) toggleEffortMenu(false);
     if (!$('rowMenu').hidden && !event.target.closest('#rowMenu')) closeRowMenu();
   });
