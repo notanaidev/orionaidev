@@ -180,7 +180,7 @@ function logUsage(model, line) {
   try {
     const d = JSON.parse(line.slice(5));
     const u = d.x_groq?.usage || d.usage;
-    if (u?.prompt_tokens) console.log(`tokens ${model}: ${JSON.stringify({ usage: d.usage, x_groq: d.x_groq?.usage })}`);
+    if (u?.prompt_tokens) console.log(`tokens ${model}: in ${u.prompt_tokens} (cached ${u.prompt_tokens_details?.cached_tokens || 0}), out ${u.completion_tokens}`);
   } catch {}
 }
 
@@ -702,7 +702,8 @@ app.post("/api/chat", requireUser, async (req, res) => {
     let upstream = null;
     let provider = null;
     const outgoing = trimHistory(messages);
-    const withGuide = list => [{ role: "system", content: ORION_GUIDE }, ...list]; // first, so Groq caches it
+    // First, so Groq caches it. Small jobs (chat titles ask for <= 300 tokens) skip it: they'd pay for it uncached.
+    const withGuide = list => maxTokens <= 300 ? list : [{ role: "system", content: ORION_GUIDE }, ...list];
     let waitMs = 0;
     // Searching, best first: Tavily (any model asks, Orion searches, the model answers from the results), then Groq's
     // own browser search on gpt-oss, then Wikipedia, then memory.
