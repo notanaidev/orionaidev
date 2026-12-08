@@ -365,6 +365,9 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 .composer-bottom{display:flex;align-items:center;justify-content:space-between;margin-top:8px;gap:6px}
 .composer-left,.composer-right{display:flex;align-items:center;gap:4px}
 .composer-btn{width:34px;height:34px;border-radius:50%;border:0;background:none;color:var(--muted);display:grid;place-items:center;padding:0}
+.tool-label{display:none}
+#researchBtn[aria-pressed=true]{width:auto;display:inline-flex;align-items:center;gap:6px;padding:0 12px 0 9px;border-radius:999px;font-size:13.5px;font-weight:500}
+#researchBtn[aria-pressed=true] .tool-label{display:inline}
 .composer-btn:hover{background:var(--hover-strong);color:var(--text)}
 .composer-btn.on{background:var(--betel);color:#1A0E05}
 #imgBtn[aria-pressed=true],#researchBtn[aria-pressed=true]{background:var(--hover-strong);color:var(--text)}
@@ -999,6 +1002,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
             </button>
             <button type="button" class="composer-btn" id="researchBtn" aria-pressed="false" aria-label="Deep Research" title="Turn on Deep Research">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+              <span class="tool-label">Research</span>
             </button>
           </div>
 
@@ -2095,7 +2099,13 @@ function renderList() {
       open.lastChild.textContent = p.name;
       open.title = p.name;
       open.onclick = () => showProject(p.id);
-      row.appendChild(open);
+      const more = document.createElement('button');
+      more.className = 'hd';
+      more.setAttribute('aria-label', 'Options for ' + p.name);
+      more.setAttribute('aria-haspopup', 'menu');
+      more.innerHTML = icon('<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>');
+      more.onclick = event => { event.stopPropagation(); openProjectMenu(p, more, open); };
+      row.append(open, more);
       list.appendChild(row);
     });
   }
@@ -2143,6 +2153,7 @@ async function createProject() {
 
 function showProject(id) {
   if (ctrl) return;
+  if (openProjectId && openProjectId !== id) dropIfEmpty(openProjectId);
   openProjectId = id;
   showView('project');
   renderProject();
@@ -2221,16 +2232,27 @@ async function addProjectFiles(fileList) {
   renderProject();
 }
 
-async function deleteProject() {
-  const project = projects.find(p => p.id === openProjectId);
+async function deleteProject(project = projects.find(p => p.id === openProjectId)) {
   if (!project || !confirm('Delete "' + project.name + '"? Its chats are kept and move back to your main list.')) return;
   try { await Store.delProject(project.id); } catch (err) { alert(err.message); return; }
   projects = projects.filter(p => p.id !== project.id);
   chats.forEach(c => { if (c.project_id === project.id) c.project_id = null; });
   if (activeProjectId === project.id) activeProjectId = null;
-  cur = null;
-  showView('chat');
-  renderThread();
+  if (document.body.dataset.view === 'project' && openProjectId === project.id) {
+    cur = null;
+    showView('chat');
+    renderThread();
+  }
+  renderList();
+}
+
+// A new project starts as "Untitled project"; one you leave without naming or filling is removed,
+// so the sidebar doesn't fill up with empty duplicates.
+function dropIfEmpty(id) {
+  const p = projects.find(x => x.id === id);
+  if (!p || p.name !== 'Untitled project' || p.instructions.trim() || p.files.length || chats.some(c => c.project_id === id)) return;
+  projects = projects.filter(x => x !== p);
+  Store.delProject(id).catch(() => {});
   renderList();
 }
 
@@ -2305,19 +2327,39 @@ function closeRowMenu() {
   if (menu) menu.hidden = true;
 }
 
+function menuItem(label, path, fn, cls = '') {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.setAttribute('role', 'menuitem');
+  b.className = cls;
+  b.innerHTML = icon(path) + '<span></span>';
+  b.lastChild.textContent = label;
+  b.onclick = () => { closeRowMenu(); fn(); };
+  $('rowMenu').appendChild(b);
+}
+
+function showMenu(anchor) {
+  const menu = $('rowMenu');
+  menu.hidden = false;
+  const r = anchor.getBoundingClientRect();
+  const h = menu.offsetHeight;
+  menu.style.left = Math.min(r.left, innerWidth - menu.offsetWidth - 8) + 'px';
+  menu.style.top = Math.max(8, Math.min(r.bottom + 4, innerHeight - h - 8)) + 'px';
+  menu.querySelector('button')?.focus();
+}
+
+function openProjectMenu(project, anchor, titleButton) {
+  $('rowMenu').replaceChildren();
+  menuItem('Rename', '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>', () => renameProject(project, titleButton));
+  $('rowMenu').appendChild(document.createElement('hr'));
+  menuItem('Delete', '<path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>', () => deleteProject(project), 'danger');
+  showMenu(anchor);
+}
+
 function openRowMenu(chat, anchor, titleButton) {
   const menu = $('rowMenu');
   menu.replaceChildren();
-  const item = (label, path, fn, cls = '') => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.setAttribute('role', 'menuitem');
-    b.className = cls;
-    b.innerHTML = icon(path) + '<span></span>';
-    b.lastChild.textContent = label;
-    b.onclick = () => { closeRowMenu(); fn(); };
-    menu.appendChild(b);
-  };
+  const item = menuItem;
   item(chat.pinned ? 'Unpin' : 'Pin', '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>', () => togglePin(chat));
   item('Rename', '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>', () => renameChat(chat, titleButton));
   if (!user.guest) {
@@ -2337,13 +2379,7 @@ function openRowMenu(chat, anchor, titleButton) {
   const hr = document.createElement('hr');
   menu.appendChild(hr);
   item('Delete', '<path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>', () => deleteChat(chat), 'danger');
-
-  menu.hidden = false;
-  const r = anchor.getBoundingClientRect();
-  const h = menu.offsetHeight;
-  menu.style.left = Math.min(r.left, innerWidth - menu.offsetWidth - 8) + 'px';
-  menu.style.top = Math.max(8, Math.min(r.bottom + 4, innerHeight - h - 8)) + 'px';
-  menu.querySelector('button')?.focus();
+  showMenu(anchor);
 }
 
 async function togglePin(chat) {
@@ -2359,21 +2395,36 @@ async function moveChat(chat, projectId) {
 }
 
 function renameChat(chat, titleButton) {
+  inlineRename(titleButton, chat.title || '', 'Chat name', async title => {
+    if (title !== chat.title) await Store.patch(chat, { title });
+  });
+}
+
+function renameProject(project, titleButton) {
+  inlineRename(titleButton, project.name, 'Project name', async name => {
+    if (name === project.name) return;
+    project.name = name;
+    await Store.saveProject(project);
+    if (document.body.dataset.view === 'project' && openProjectId === project.id) renderProject();
+  });
+}
+
+function inlineRename(titleButton, value, label, save) {
   const input = document.createElement('input');
   input.className = 'ho-edit';
-  input.value = chat.title || '';
+  input.value = value;
   input.maxLength = 120;
-  input.setAttribute('aria-label', 'Chat name');
+  input.setAttribute('aria-label', label);
   titleButton.replaceWith(input);
   input.focus();
   input.select();
   let done = false;
-  const finish = async save => {
+  const finish = async ok => {
     if (done) return;
     done = true;
-    const title = input.value.trim();
-    if (save && title && title !== chat.title) {
-      try { await Store.patch(chat, { title }); } catch (err) { alert(err.message); }
+    const text = input.value.trim();
+    if (ok && text) {
+      try { await save(text); } catch (err) { alert(err.message); }
     }
     renderList();
   };
@@ -4023,6 +4074,7 @@ function wireDragDrop() {
 
 function showView(view) {
   view = ['study', 'project'].includes(view) ? view : 'chat';
+  if (document.body.dataset.view === 'project' && view !== 'project') dropIfEmpty(openProjectId);
   const isStudy = view === 'study';
   document.body.dataset.view = view;
 
