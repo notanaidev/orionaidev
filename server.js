@@ -44,12 +44,13 @@ function providers(hasImages, small = false, effort = "low") {
       model,
       web,
       handoff: !small && model.startsWith("qwen/"),
+      cap: model.startsWith("qwen/") ? 1000 : undefined, // Groq refuses Qwen requests asking for more than its 1,000 output tokens a minute
       extra: model.startsWith("qwen/") ? { reasoning_format: "hidden" } : web ? { tools: [{ type: "browser_search" }], tool_choice: "auto" } : {}
     };
   });
   // Not for small jobs like memory, to save OpenRouter's daily requests.
   if (openrouterKey && !small) for (const model of [...openrouterModels].reverse())
-    list.splice(1, 0, { name: "OpenRouter", url: "https://openrouter.ai/api/v1/chat/completions", key: openrouterKey, model, handoff: true,
+    list.splice(effort === "high" ? 0 : 1, 0, { name: "OpenRouter", url: "https://openrouter.ai/api/v1/chat/completions", key: openrouterKey, model, handoff: true,
       extra: { reasoning: { effort: "low", exclude: true } } }); // some free models think for minutes otherwise
   return list;
 }
@@ -147,7 +148,7 @@ async function complete(messages, maxTokens = 300) {
         method: "POST",
         signal: AbortSignal.timeout(12000),
         headers: { Authorization: `Bearer ${p.key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: p.model, messages, temperature: 0, max_completion_tokens: maxTokens, stream: false, ...(p.model.startsWith("openai/gpt-oss") ? { reasoning_effort: "low" } : {}), ...p.extra })
+        body: JSON.stringify({ model: p.model, messages, temperature: 0, max_completion_tokens: p.cap ? Math.min(maxTokens, p.cap) : maxTokens, stream: false, ...(p.model.startsWith("openai/gpt-oss") ? { reasoning_effort: "low" } : {}), ...p.extra })
       });
       if (!r.ok) { console.error(`${p.name} planner error ${r.status}`); continue; }
       const d = await r.json();
@@ -216,14 +217,23 @@ const CODE_NOTE = "This is a coding request. Write complete, working code with n
   "For a web page, game or app, deliver ONE self-contained HTML file (CSS and JavaScript inside it) that looks polished and modern: good layout, colors and typography, smooth animation, " +
   "and for games a start screen, score, game over with restart, and both keyboard and touch controls. Explain briefly after the code (a few bullet points, no tables).";
 
+// Daily caps (pictures, read-aloud characters, Deep Research) are counted in Supabase (usage_daily), so restarts and
+// extra Render instances don't reset them. Only successful uses are added. If the count can't be read, the request goes ahead.
+async function quotaUsed(req, kind) {
+  const { data, error } = await userDb(supabaseUrl, supabaseKey, req.token).rpc("quota_used", { p_kind: kind });
+  if (error) console.error("quota_used:", error.message);
+  return error ? 0 : Number(data) || 0;
+}
+const addQuota = (req, kind, amount) => userDb(supabaseUrl, supabaseKey, req.token).rpc("add_quota", { p_kind: kind, p_amount: amount })
+  .then(({ error }) => error && console.error("add_quota:", error.message));
+
 // ---- Deep Research: plan a few searches, run them one by one (paced for the free plan), then write a report ----
-// shortcut: daily counts live in memory and reset when Render restarts, like the picture limit.
 const RESEARCH_PER_DAY = 3;
-const researchUse = new Map(); // user id -> { day, n }
+const researching = new Set(); // user ids with a report in progress, so two at once can't both pass the count
 const PLAN_PROMPT = "You plan web research. Given the user's question, reply with ONLY a JSON array of 3 or 4 short, specific web search queries that together cover it from different angles (key facts, latest news, numbers, expert views). No other text.";
-// Fixed guidance sent first to the gpt-oss models (Spark). It is the same for every message and every user, and
+// Fixed guidance sent first to every model. It is the same for every message and every user, and
 // long enough for Groq to cache (about 1,000+ tokens): after the first use it no longer counts toward the daily limit.
-// Changing a single character starts a new cache, so edit it rarely. Not sent to models Groq can't cache.
+// Changing a single character starts a new cache, so edit it rarely. Other models get it too, uncached.
 const ORION_GUIDE = `# How Orion works
 
 You are Orion, an AI assistant made by notanaidev. These are standing guidelines. The instructions that follow them (style, the user's settings, project details) are more specific and win when they differ.
@@ -323,7 +333,7 @@ async function stepLabel(reasoning, previous) {
           ]
         })
       });
-      if (r.status === 429) noteLimit(model, r);
+      if (r.status === 429) noteLimit(model, r, (await r.clone().json().catch(() => ({})))?.error?.message);
       if (!r.ok) { console.error(`label ${model} error ${r.status}`); continue; }
       const text = (await r.json())?.choices?.[0]?.message?.content || "";
       labelModel = model;
@@ -427,8 +437,6 @@ async function requireUser(req, res, next) {
 
 // Pictures for <image> tags, drawn with the Pollinations secret key (no watermark, no per-IP limit).
 // Without POLLINATIONS_API_KEY the page uses free Pollinations directly instead (501 tells it to).
-// shortcut: daily caps live in memory and reset when Render restarts; move to Supabase if someone abuses it.
-const imageUse = new Map();
 const lastImage = new Map(); // user id -> when their last picture started
 const IMAGE_GAP_MS = 60000;  // one picture per person per minute
 // The MAI image models refuse any side under 768px, so small sizes (even from an old cached page) are scaled up, keeping the shape.
@@ -442,9 +450,7 @@ app.get("/api/image", requireUser, async (req, res) => {
   if (!pollinationsKey) return res.status(501).json({ error: "Image key not set." });
   const prompt = String(req.query.prompt || "").trim().slice(0, 1800);
   if (!prompt) return res.status(400).json({ error: "Missing prompt." });
-  const day = new Date().toISOString().slice(0, 10);
-  const used = imageUse.get(req.user.id)?.day === day ? imageUse.get(req.user.id) : { day, n: 0 };
-  if (used.n >= (req.user.is_anonymous ? 5 : 40)) return res.status(429).json({ error: "You've reached today's picture limit. Try again tomorrow." });
+  if (await quotaUsed(req, "image") >= (req.user.is_anonymous ? 5 : 40)) return res.status(429).json({ error: "You've reached today's picture limit. Try again tomorrow." });
   const previous = lastImage.get(req.user.id) || 0;
   const waitSecs = Math.ceil((previous + IMAGE_GAP_MS - Date.now()) / 1000);
   if (waitSecs > 0) {
@@ -466,7 +472,7 @@ app.get("/api/image", requireUser, async (req, res) => {
       if ([401, 402, 403].includes(r.status)) return res.status(501).json({ error: "Image key can't pay." });
       return res.status(503).json({ error: "The image server is busy." });
     }
-    imageUse.set(req.user.id, { day, n: used.n + 1 });
+    addQuota(req, "image", 1);
     res.set({ "Content-Type": type, "Cache-Control": "private, max-age=86400" });
     res.send(Buffer.from(await r.arrayBuffer()));
   } catch (e) {
@@ -477,15 +483,11 @@ app.get("/api/image", requireUser, async (req, res) => {
 });
 
 // Read aloud with Speechify. Without SPEECHIFY_API_KEY the page uses the browser's own voice (501 tells it to).
-// shortcut: daily character caps live in memory and reset when Render restarts.
-const speechUse = new Map();
 app.post("/api/speech", requireUser, async (req, res) => {
   if (!speechifyKey) return res.status(501).json({ error: "Speech key not set." });
   const text = String(req.body?.text || "").trim().slice(0, 5000);
   if (!text) return res.status(400).json({ error: "Nothing to read." });
-  const day = new Date().toISOString().slice(0, 10);
-  const used = speechUse.get(req.user.id)?.day === day ? speechUse.get(req.user.id) : { day, chars: 0 };
-  if (used.chars + text.length > (req.user.is_anonymous ? 5000 : 50000)) {
+  if (await quotaUsed(req, "speech") + text.length > (req.user.is_anonymous ? 5000 : 50000)) {
     return res.status(429).json({ error: "You've reached today's read-aloud limit." });
   }
   try {
@@ -499,7 +501,7 @@ app.post("/api/speech", requireUser, async (req, res) => {
       console.error("speech error", r.status, (await r.text()).slice(0, 200));
       return res.status(503).json({ error: "Read aloud isn't available right now." });
     }
-    speechUse.set(req.user.id, { day, chars: used.chars + text.length });
+    addQuota(req, "speech", text.length);
     res.set({ "Content-Type": "audio/mpeg", "Cache-Control": "no-store" });
     for await (const chunk of r.body) {
       if (res.destroyed) break;
@@ -652,15 +654,13 @@ app.post("/api/chat", requireUser, async (req, res) => {
     const promptTokens = Math.ceil(JSON.stringify(messages).length / 3.5);
     maxTokens = Math.max(maxTokens, Math.min(6000, 7600 - promptTokens));
   }
-  let releaseResearch = () => {};
   if (research) {
     if (req.user.is_anonymous) return res.status(403).json({ error: "Sign in to use Deep Research." });
     if (!groqApiKey) return res.status(503).json({ error: "Deep Research isn't available right now." });
-    const day = new Date().toISOString().slice(0, 10);
-    const used = researchUse.get(req.user.id)?.day === day ? researchUse.get(req.user.id) : { day, n: 0 };
-    if (used.n >= RESEARCH_PER_DAY) return res.status(429).json({ error: `You've used today's ${RESEARCH_PER_DAY} Deep Research reports. Try again tomorrow.` });
-    researchUse.set(req.user.id, { day, n: used.n + 1 }); // claimed up front; given back if nothing is found
-    releaseResearch = () => researchUse.set(req.user.id, used);
+    if (researching.has(req.user.id)) return res.status(429).json({ error: "A Deep Research report is already being written. Wait for it to finish." });
+    researching.add(req.user.id);
+    res.on("close", () => researching.delete(req.user.id));
+    if (await quotaUsed(req, "research") >= RESEARCH_PER_DAY) return res.status(429).json({ error: `You've used today's ${RESEARCH_PER_DAY} Deep Research reports. Try again tomorrow.` });
 
     startStream();
     for (const event of events.splice(0)) sendEvent(event);
@@ -675,7 +675,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     const sources = []; // real pages the searches found, so the report can link to them
     let steps = 0;
     for (const [i, query] of queries.entries()) {
-      if (res.destroyed) return releaseResearch();
+      if (res.destroyed) return;
       try {
         // Alternating models keeps each one under its per-minute token limit.
         const out = await researchStep(query, i % 2 ? "openai/gpt-oss-20b" : "openai/gpt-oss-120b");
@@ -688,7 +688,6 @@ app.post("/api/chat", requireUser, async (req, res) => {
       sendEvent({ orion_step: `Read up on ${query}`.slice(0, 48), at: steps });
     }
     if (!notes.length) {
-      releaseResearch();
       sendEvent({ choices: [{ index: 0, delta: { content: "Deep Research couldn't reach its search tools right now, so this didn't count toward today's reports. Try again in a minute." } }] });
       res.write("data: [DONE]\n\n");
       return res.end();
@@ -781,9 +780,9 @@ app.post("/api/chat", requireUser, async (req, res) => {
             : canSearch ? `Today is ${new Date().toUTCString().slice(0, 16)}. You have a web_search tool and your training data is out of date: call it whenever the answer could have changed since then (who holds a role or plays for a team, sports, news, prices, releases, anything "current" or "latest") or you aren't sure of a fact, and answer timeless questions directly. Never say you will search or check: call the tool right away or answer.` : null;
         const body = asTool ? {
           model: p.model,
-          messages: (p.model.startsWith("openai/gpt-oss") ? withGuide : x => x)(note ? beforeLast(outgoing, { role: "system", content: note }) : outgoing),
+          messages: withGuide(note ? beforeLast(outgoing, { role: "system", content: note }) : outgoing),
           temperature: 0.7,
-          max_tokens: maxTokens,
+          max_tokens: p.cap ? Math.min(maxTokens, p.cap) : maxTokens,
           stream: true,
           ...(p.model.startsWith("openai/gpt-oss") ? { reasoning_effort: coding ? "medium" : effort } : {}),
           ...p.extra,
@@ -791,7 +790,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
           ...(canSearch || (p.web && !hasImages && !research && !coding) ? { tools: [SEARCH_TOOL], tool_choice: "auto" } : {})
         } : {
           model: p.model,
-          messages: (p.model.startsWith("openai/gpt-oss") ? withGuide : x => x)(p.web && !research ? beforeLast(outgoing, webNote) : outgoing),
+          messages: withGuide(p.web && !research ? beforeLast(outgoing, webNote) : outgoing),
           temperature: 0.7,
           max_completion_tokens: maxTokens,
           stream: true,
@@ -847,7 +846,6 @@ app.post("/api/chat", requireUser, async (req, res) => {
     }
 
     if (!upstream && res.headersSent) { // Deep Research already started streaming
-      releaseResearch();
       sendEvent({ choices: [{ index: 0, delta: { content: "The report couldn't be written because every model is busy. This didn't count toward today's reports. Try again in a minute." } }] });
       res.write("data: [DONE]\n\n");
       return res.end();
@@ -857,6 +855,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
         error: "The AI service could not complete the request. Try again in a moment."
       });
     }
+    if (research) addQuota(req, "research", 1);
 
     // Forward the provider's SSE stream (both use the same format).
     if (!res.headersSent) res.setHeader("X-Orion-Provider", `${provider.name} ${provider.model}`);

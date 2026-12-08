@@ -10,15 +10,15 @@ const MAX_CHARS = 5000; // per page, about 1,200 tokens
 export const findLinks = text => [...new Set((String(text).match(URL_RE) || []).map(u => u.replace(/[.,;:!?]+$/, "")))].slice(0, MAX_LINKS);
 
 // Never fetch the server's own network (localhost, private ranges, cloud metadata).
-function privateIp(ip) {
+export function privateIp(ip) {
   if (net.isIPv4(ip)) {
     const [a, b] = ip.split(".").map(Number);
     return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
       (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
   }
+  // Anything starting "::" (loopback, unspecified, IPv4-mapped like [::ffff:7f00:1]) or NAT64 can point back at IPv4; public sites never need it.
   const v = ip.toLowerCase();
-  if (v.startsWith("::ffff:")) return privateIp(v.slice(7));
-  return v === "::" || v === "::1" || v.startsWith("fc") || v.startsWith("fd") || v.startsWith("fe80");
+  return v.startsWith("::") || v.startsWith("64:ff9b:") || /^f[cd]/.test(v) || /^fe[89ab]/.test(v) || v.startsWith("ff");
 }
 
 // shortcut: the address is checked before fetch resolves it again, so DNS rebinding could slip past; pin the IP if this ever matters.
