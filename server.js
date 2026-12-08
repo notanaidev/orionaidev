@@ -512,16 +512,20 @@ app.post("/api/speech", requireUser, async (req, res) => {
   }
 });
 
-// Short or slangy messages ("wsp", "huh?") have no clear language and free models guess wildly,
-// so give them the conversation's language, then the browser's, as the fallback.
-function languageNote(tag) {
+// Short or slangy messages ("wsp", "huh?") have no clear language, and models guess wildly (Polish, Spanish...).
+// For those the server decides: the device language, unless the chat so far is clearly in another one.
+function languageNote(tag, text = "") {
   let lang = "English";
   if (typeof tag === "string" && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(tag)) {
     try { lang = new Intl.DisplayNames(["en"], { type: "language" }).of(tag) || lang; } catch {}
   }
-  return "Reply in the same language as the user's latest message below. If it is too short or slangy to tell " +
-    "(like \"wsp\", \"huh?\" or \"ok\"), don't guess from the letters: keep the language of this conversation, " +
-    "or reply in " + lang + " if there is no earlier message to go by.";
+  const t = String(text).trim();
+  const short = t.length <= 20 && t.split(/\s+/).length <= 3 && /^[\x00-\x7F]*$/.test(t); // plain letters, no accents to give a language away
+  if (short) {
+    return "The user's latest message below is too short to tell what language it is in. Do not guess from the letters. " +
+      "Reply in " + lang + " (the language of the user's device), unless the earlier messages in this conversation are clearly in another language; then use that one.";
+  }
+  return "Reply in the same language as the user's latest message below.";
 }
 
 app.post("/api/chat", requireUser, async (req, res) => {
@@ -592,7 +596,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
 
   // Free models sometimes drift into another language (even from a name or place in memory), so say it every time.
   if (messages[messages.length - 1]?.role === "user") {
-    messages.splice(messages.length - 1, 0, { role: "system", content: languageNote(req.body?.lang) });
+    messages.splice(messages.length - 1, 0, { role: "system", content: languageNote(req.body?.lang, textOf(messages[messages.length - 1])) });
   }
 
   // Pages the user linked to in their latest message.
