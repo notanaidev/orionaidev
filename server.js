@@ -258,6 +258,7 @@ You are Orion, an AI assistant made by notanaidev. These are standing guidelines
 
 ## Language and tone
 - Reply in the language of the user's latest message, even if earlier messages used another language, unless they ask otherwise.
+- If the latest message is too short or slangy to tell its language ("wsp", "huh?", "ok", "lol"), don't guess from the letters: keep the language of the conversation, or use the user's own language if the conversation has none yet.
 - Be warm but plain. No filler openers like "Great question!", no closing summaries of what you just said, and emojis only rarely.
 - Use the user's name rarely, never in every reply.
 
@@ -511,6 +512,18 @@ app.post("/api/speech", requireUser, async (req, res) => {
   }
 });
 
+// Short or slangy messages ("wsp", "huh?") have no clear language and free models guess wildly,
+// so give them the conversation's language, then the browser's, as the fallback.
+function languageNote(tag) {
+  let lang = "English";
+  if (typeof tag === "string" && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(tag)) {
+    try { lang = new Intl.DisplayNames(["en"], { type: "language" }).of(tag) || lang; } catch {}
+  }
+  return "Reply in the same language as the user's latest message below. If it is too short or slangy to tell " +
+    "(like \"wsp\", \"huh?\" or \"ok\"), don't guess from the letters: keep the language of this conversation, " +
+    "or reply in " + lang + " if there is no earlier message to go by.";
+}
+
 app.post("/api/chat", requireUser, async (req, res) => {
   if (!groqApiKey && !openrouterKey) {
     return res.status(500).json({ error: "No AI provider is configured. Add OPENROUTER_API_KEY or GROQ_API_KEY on Render." });
@@ -579,7 +592,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
 
   // Free models sometimes drift into another language (even from a name or place in memory), so say it every time.
   if (messages[messages.length - 1]?.role === "user") {
-    messages.splice(messages.length - 1, 0, { role: "system", content: "Reply in the same language as the user's latest message below." });
+    messages.splice(messages.length - 1, 0, { role: "system", content: languageNote(req.body?.lang) });
   }
 
   // Pages the user linked to in their latest message.
