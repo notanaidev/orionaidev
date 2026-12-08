@@ -646,6 +646,9 @@ app.post("/api/chat", requireUser, async (req, res) => {
   const sendEvent = event => { if (!res.destroyed) res.write("data: " + JSON.stringify(event) + "\n\n"); };
 
   const research = req.body?.research === true;
+  // Study tools that must reply with bare JSON: no guide (its follow-up links break the JSON) and no search tool
+  // (gpt-oss tends to send the JSON as a broken tool call instead of as the reply).
+  const plain = req.body?.json === true;
   if (research) maxTokens = 4000;
 
   // Coding: send it to the strongest coder and leave room for a whole file, within Groq's 8k tokens a minute.
@@ -721,7 +724,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     let provider = null;
     const outgoing = trimHistory(messages);
     // First, so Groq caches it. Small jobs (chat titles ask for <= 300 tokens) skip it: they'd pay for it uncached.
-    const withGuide = list => maxTokens <= 300 ? list : [{ role: "system", content: ORION_GUIDE }, ...list];
+    const withGuide = list => maxTokens <= 300 || plain ? list : [{ role: "system", content: ORION_GUIDE }, ...list];
     let waitMs = 0;
     // Searching, best first: Tavily (any model asks, Orion searches, the model answers from the results), then Groq's
     // own browser search on gpt-oss, then Wikipedia, then memory.
@@ -775,7 +778,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
       const asTool = p.handoff || (!tavilyDown && p.web); // gets Orion's web_search tool instead of Groq's browser
       if (p.name === "Groq" && cooling(p.model)) continue; // out of free use for now
       try {
-        const canSearch = !hasImages && !searchUnavailable && !research && !coding; // code answers don't need a web search
+        const canSearch = !hasImages && !searchUnavailable && !research && !coding && !plain; // code answers don't need a web search
         const note = !asTool ? null : searchUnavailable
             ? searchNote || wikiNote || "Web search is unavailable right now. Answer from what you know and say that it may be out of date."
             : canSearch ? `Today is ${new Date().toUTCString().slice(0, 16)}. You have a web_search tool and your training data is out of date: call it whenever the answer could have changed since then (who holds a role or plays for a team, sports, news, prices, releases, anything "current" or "latest") or you aren't sure of a fact, and answer timeless questions directly. Never say you will search or check: call the tool right away or answer.` : null;
@@ -788,16 +791,17 @@ app.post("/api/chat", requireUser, async (req, res) => {
           ...(p.model.startsWith("openai/gpt-oss") ? { reasoning_effort: coding ? "medium" : effort } : {}),
           ...p.extra,
           ...(p.web ? { tools: undefined, tool_choice: undefined } : {}), // not Groq's browser: Orion searches for it
-          ...(canSearch || (p.web && !hasImages && !research && !coding) ? { tools: [SEARCH_TOOL], tool_choice: "auto" } : {})
+          ...(canSearch || (p.web && !hasImages && !research && !coding && !plain) ? { tools: [SEARCH_TOOL], tool_choice: "auto" } : {})
         } : {
           model: p.model,
-          messages: withGuide(p.web && !research ? beforeLast(outgoing, webNote) : outgoing),
+          messages: withGuide(p.web && !research && !plain ? beforeLast(outgoing, webNote) : outgoing),
           temperature: 0.7,
           max_completion_tokens: maxTokens,
           stream: true,
           ...(p.model.startsWith("openai/gpt-oss") ? { reasoning_effort: coding ? "medium" : effort } : {}),
           ...p.extra,
           ...(mustSearch ? { tool_choice: "required" } : {}),
+          ...(plain ? { tools: undefined, tool_choice: undefined } : {}),
           ...(research ? { tools: undefined, tool_choice: undefined } : {}) // the report is written from the notes
         };
         const r = await fetch(p.url, {

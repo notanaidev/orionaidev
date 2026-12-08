@@ -3850,14 +3850,16 @@ async function studyGo() {
     await stream(
       [
         { role: 'system', content: config.prompt },
-        { role: 'user', content: userContent }
+        // labelled, so a one-word topic ("calculus") reads as a topic and not as a chat message to ask about
+        { role: 'user', content: typeof userContent === 'string' ? 'Topic or notes:\n' + userContent : userContent }
       ],
       delta => {
         if (controller.signal.aborted) return;
         accumulated += delta;
         if (!config.json) $('sRes').innerHTML = md(accumulated);
       },
-      controller.signal
+      controller.signal,
+      config.json ? { extra: { json: true } } : {}
     );
 
     if (controller.signal.aborted) return;
