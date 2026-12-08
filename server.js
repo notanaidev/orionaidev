@@ -482,6 +482,21 @@ app.get("/api/image", requireUser, async (req, res) => {
   }
 });
 
+// TEMP: lists Speechify's voices so we can pick one; remove after.
+app.get("/api/voices", requireUser, async (req, res) => {
+  const out = [];
+  let cursor = "";
+  for (let i = 0; i < 10; i++) {
+    const r = await fetch("https://api.speechify.ai/v1/voices?limit=100" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""), { headers: { Authorization: `Bearer ${speechifyKey}` } });
+    const d = await r.json().catch(() => ({}));
+    const list = Array.isArray(d) ? d : d.voices || d.data || [];
+    for (const v of list) out.push({ id: v.id, name: v.display_name || v.name, gender: v.gender, age: v.age ?? v.tags?.filter?.(t => /age|timbre|use-case/.test(t)), locale: v.locale, tags: v.tags, models: (v.models || []).map(m => m.name || m.id || m), pick: v.staff_pick_rank, preview: v.preview_audio });
+    cursor = d.next_cursor || "";
+    if (!d.has_more || !cursor) break;
+  }
+  res.json({ current: speechifyVoice, count: out.length, voices: out });
+});
+
 // Read aloud with Speechify. Without SPEECHIFY_API_KEY the page uses the browser's own voice (501 tells it to).
 app.post("/api/speech", requireUser, async (req, res) => {
   if (!speechifyKey) return res.status(501).json({ error: "Speech key not set." });
