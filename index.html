@@ -1536,7 +1536,9 @@ function legacyMd(src) {
 // marked parses, DOMPurify sanitizes, then math and choice cards (built here with escaped text) fill placeholders.
 const escAttr = s => esc(String(s)).replace(/"/g, '&quot;');
 // Also drops web-search citation markers like 【2†L6-L10】 (sources are listed as links instead).
-const stripMemoryTags = s => String(s).replace(/<remember[\s\S]*?(<\/remember>|$)/gi, '').replace(/【[^】\n]*(】|$)/g, '').replace(/\s+$/, '');
+// Free reasoning models sometimes leak their thinking into the reply, often with only the closing tag:
+// everything up to the last </think> is that draft. shortcut: a reply quoting a literal </think> loses its start, fine until it happens.
+const stripMemoryTags = s => String(s).replace(/^[\s\S]*<\/think>\s*/i, '').replace(/<think>[\s\S]*$/i, '').replace(/<remember[\s\S]*?(<\/remember>|$)/gi, '').replace(/【[^】\n]*(】|$)/g, '').replace(/\s+$/, '');
 // ---------- Images ----------
 // Orion writes <image>prompt</image>. The backend draws it with the Pollinations key (no watermark);
 // without a key there, the browser falls back to free Pollinations (watermarked, 1 image per 45s).
