@@ -495,7 +495,8 @@ app.post("/api/speech", requireUser, async (req, res) => {
       method: "POST",
       signal: AbortSignal.timeout(60000),
       headers: { Authorization: `Bearer ${speechifyKey}`, Accept: "audio/mpeg", "Content-Type": "application/json" },
-      body: JSON.stringify({ input: text, voice_id: speechifyVoice })
+      // simba-3.5 speaks 48 languages with any voice; without `language` it reads everything as the voice's own (English).
+      body: JSON.stringify({ input: text, voice_id: speechifyVoice, model: "simba-3.5", language: /^[a-z]{2}$/.test(req.body?.lang) ? req.body.lang : undefined })
     });
     if (!r.ok || !r.body) {
       console.error("speech error", r.status, (await r.text()).slice(0, 200));

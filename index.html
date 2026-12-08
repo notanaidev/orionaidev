@@ -2828,6 +2828,33 @@ const cleanForSpeech = text => text
   .replace(/\s+/g, ' ')
   .trim();
 
+// Guesses a reply's language so read-aloud uses a voice that speaks it: by script first, then by common words.
+const SPEECH_SCRIPTS = [[/[\u3040-\u30ff]/g, 'ja'], [/[\uac00-\ud7af]/g, 'ko'], [/[\u4e00-\u9fff]/g, 'zh'], [/[іїєґ]/gi, 'uk'],
+  [/[\u0400-\u04ff]/g, 'ru'], [/[ےںٹڈڑ]/g, 'ur'], [/[پچژگ]/g, 'fa'], [/[\u0600-\u06ff]/g, 'ar'], [/[\u0590-\u05ff]/g, 'he'],
+  [/[\u0370-\u03ff]/g, 'el'], [/[\u0e00-\u0e7f]/g, 'th'], [/[\u0900-\u097f]/g, 'hi'], [/[\u0980-\u09ff]/g, 'bn'], [/[\u10a0-\u10ff]/g, 'ka']];
+const SPEECH_WORDS = Object.entries({
+  en: 'the and is are of to in that it you for with this', es: 'el los las que y es en por para con una del pero como más',
+  fr: 'le les des et est une que pour dans pas vous avec sur qui', de: 'der die das und ist nicht ein eine ich zu mit sie auch auf',
+  it: 'il di che è la per non una sono con gli del anche', pt: 'o os que e do da em um uma para não com você são',
+  nl: 'de het een en van is dat niet ik je met op zijn', pl: 'i w nie się na to jest że do jak co tak',
+  tr: 've bir bu da için ile değil çok ne gibi', sv: 'och att det som en är på för med inte', id: 'dan yang di itu dengan untuk tidak ini dari ada'
+}).map(([lang, words]) => [lang, new Set(words.split(' '))]);
+function speechLang(text) {
+  const letters = (text.match(/\p{L}/gu) || []).length || 1;
+  for (const [re, lang] of SPEECH_SCRIPTS) {
+    // the first script that makes up a third of the letters wins (Ukrainian letters are rare, so a few are enough)
+    const n = (text.match(re) || []).length;
+    if (lang === 'uk' ? n >= 2 : n / letters > 0.3) return lang;
+  }
+  const words = text.toLowerCase().match(/\p{L}+/gu) || [];
+  let best = null, top = 1; // needs two common words to count
+  for (const [lang, set] of SPEECH_WORDS) {
+    const n = words.filter(w => set.has(w)).length;
+    if (n > top) [best, top] = [lang, n];
+  }
+  return best;
+}
+
 let speechAudio = null;
 let speechViaBackend = true; // turned off once the backend says it has no Speechify key
 // A short silent sound started inside the click, so phones allow the real audio to play once it arrives.
@@ -2849,6 +2876,7 @@ async function speak(text, button) {
   if (wasSpeaking) return;
 
   const clean = cleanForSpeech(text);
+  const lang = speechLang(clean);
   speakingButton = button;
   button.classList.add('on');
   setActionLabel(button, 'Stop');
@@ -2863,7 +2891,7 @@ async function speak(text, button) {
       const res = token ? await fetch(CFG.API.replace(/\/chat$/, '/speech'), {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: clean })
+        body: JSON.stringify({ text: clean, lang })
       }) : null;
       if (res?.status === 501) speechViaBackend = false;
       if (res?.ok) {
@@ -2881,6 +2909,7 @@ async function speak(text, button) {
 
   if (!synth) return stopSpeaking();
   const utterance = new SpeechSynthesisUtterance(clean);
+  if (lang) utterance.lang = lang; // otherwise the browser reads every language with its English voice
 
   utterance.onend = utterance.onerror = () => {
     if (speakingButton === button) stopSpeaking();
