@@ -1411,10 +1411,10 @@ const Auth = {
 };
 
 const Store = {
-  async load() {
+  async load(filter = '') {
     if (user.guest) return LS.get('lz_chats_guest', []);
 
-    const res = await sb('/rest/v1/chats?select=id,title,messages,updated_at,pinned,project_id&order=updated_at.desc');
+    const res = await sb('/rest/v1/chats?select=id,title,messages,updated_at,pinned,project_id&order=updated_at.desc' + filter);
     if (!res.ok) throw new Error('Could not load chats (' + res.status + ').');
 
     const data = await res.json();
@@ -1458,9 +1458,9 @@ const Store = {
     if (!res.ok) throw new Error('Could not update chat (' + res.status + ').');
   },
 
-  async loadProjects() {
+  async loadProjects(filter = '') {
     if (user.guest) return [];
-    const res = await sb('/rest/v1/projects?select=id,name,instructions,files,updated_at&order=updated_at.desc');
+    const res = await sb('/rest/v1/projects?select=id,name,instructions,files,updated_at&order=updated_at.desc' + filter);
     return res.ok ? res.json() : [];
   },
 
@@ -4322,6 +4322,7 @@ async function enter(account) {
   showView('chat');
 
   if (!$('notepad').hidden) loadNote();
+  liveSync();
 
   if (guestDraft) {
     guestDraft = false;
@@ -4820,6 +4821,91 @@ if (authChannel) {
     if (account) await enter(account);
   };
 }
+
+// ---- Live sync: chats and projects changed on another device show up here without a reload ----
+// Supabase Realtime only says which row changed; the row itself is read again through the normal API.
+// Rows are updated in place, so `cur` and anything else holding a chat keeps pointing at the same object.
+function mergeRows(list, remote, isBusy) {
+  const local = list.find(x => x.id === remote.id);
+  if (!local) { list.push(remote); return true; }
+  if (Date.parse(local.updated_at || 0) > Date.parse(remote.updated_at || 0)) return false; // our own newer save is still on its way
+  if (isBusy(local) || JSON.stringify(local) === JSON.stringify({ ...local, ...remote })) return false;
+  Object.assign(local, remote);
+  return true;
+}
+const chatBusy = c => c === cur && (!!ctrl || editingIndex !== null); // never swap the chat being written in
+const stamp = x => x.updated_at ? Date.parse(x.updated_at) : Infinity; // unsaved chats stay on top
+const byNewest = (a, b) => stamp(b) - stamp(a);
+
+async function syncRows(table, id, deleted) {
+  if (!user || user.guest) return;
+  const filter = id ? '&id=eq.' + encodeURIComponent(id) : '';
+  const shown = cur && !cur.private ? JSON.stringify(cur.messages) : null;
+  let changed = false;
+  try {
+    if (table !== 'projects') {
+      const rows = deleted ? [] : await Store.load(filter);
+      const keep = id ? (c => c.id !== id || c === cur || rows.length) : (c => c === cur || rows.some(r => r.id === c.id));
+      const before = chats.length;
+      chats = chats.filter(keep); // removed elsewhere (the open chat stays until you leave it)
+      for (const row of rows) changed = mergeRows(chats, row, chatBusy) || changed;
+      chats.sort(byNewest);
+      changed ||= chats.length !== before;
+    }
+    if (table !== 'chats') {
+      const rows = deleted ? [] : await Store.loadProjects(filter);
+      const before = projects.length;
+      projects = projects.filter(id ? (p => p.id !== id || rows.length) : (p => rows.some(r => r.id === p.id)));
+      for (const row of rows) changed = mergeRows(projects, row, () => false) || changed;
+      projects.sort(byNewest);
+      changed ||= projects.length !== before;
+    }
+  } catch { return; }
+  if (!changed) return;
+  const renaming = $('hist').contains(document.activeElement) && document.activeElement.tagName === 'INPUT';
+  if (!renaming) renderList();
+  if (document.body.dataset.view === 'project') renderProject();
+  if (shown !== null && !chatBusy(cur) && JSON.stringify(cur.messages) !== shown) renderThread();
+}
+
+let liveSocket = null, liveRetry = 3000;
+function liveSync() {
+  if (liveSocket || !user || user.guest) return;
+  const token = () => LS.get('lz_session')?.access_token;
+  const ws = liveSocket = new WebSocket(CFG.SB_URL.replace(/^http/, 'ws') + '/realtime/v1/websocket?vsn=1.0.0&apikey=' + CFG.SB_ANON);
+  const topic = 'realtime:orion-sync';
+  let ref = 0, sentToken = token(), beat = 0;
+  const push = (t, event, payload) => ws.readyState === 1 && ws.send(JSON.stringify({ topic: t, event, payload, ref: String(++ref), join_ref: '1' }));
+  ws.onopen = () => {
+    push(topic, 'phx_join', { access_token: sentToken, config: { broadcast: { self: false }, presence: { key: '' }, private: false,
+      postgres_changes: ['chats', 'projects'].map(table => ({ event: '*', schema: 'public', table })) } });
+    beat = setInterval(() => {
+      push('phoenix', 'heartbeat', {});
+      if (token() && token() !== sentToken) push(topic, 'access_token', { access_token: sentToken = token() }); // refreshed sign-in
+    }, 25000);
+    syncRows(); // catch up on anything missed while disconnected
+  };
+  ws.onmessage = e => {
+    const msg = JSON.parse(e.data);
+    const change = msg.event === 'postgres_changes' && msg.payload?.data;
+    if (change) syncRows(change.table, (change.record || change.old_record)?.id, change.type === 'DELETE');
+    const status = msg.event === 'system' || (msg.event === 'phx_reply' && msg.ref === '1') ? msg.payload?.status : null;
+    if (status === 'ok' && msg.event === 'system') liveRetry = 3000;
+    if (status === 'error') ws.close(); // e.g. an expired sign-in; reconnect below
+  };
+  ws.onclose = () => {
+    clearInterval(beat);
+    if (liveSocket !== ws) return;
+    liveSocket = null;
+    // sb() refreshes an expired sign-in before reconnecting; a sleeping tab reconnects when it is shown again
+    setTimeout(async () => { if (!document.hidden && user && !user.guest) { await sb('/auth/v1/user').catch(() => {}); liveSync(); } }, liveRetry);
+    liveRetry = Math.min(liveRetry * 2, 60000);
+  };
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !user || user.guest) return;
+  if (!liveSocket || liveSocket.readyState > 1) { liveSocket = null; liveSync(); } else syncRows();
+});
 
 (async function init() {
   // Running inside the Google popup (flag set by Auth.google within the last 10 min): save, notify, close.
