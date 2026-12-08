@@ -24,7 +24,7 @@ const openrouterModels = (process.env.OPENROUTER_MODELS || "openrouter/free").sp
 // Any image model your Pollinations balance can pay for; see enter.pollinations.ai/models.
 const imageModel = process.env.IMAGE_MODEL || "zimage";
 const speechifyKey = process.env.SPEECHIFY_API_KEY;
-const speechifyVoice = process.env.SPEECHIFY_VOICE || "dominic_32"; // young American man; any id from Speechify's /v1/voices
+const speechifyVoice = process.env.SPEECHIFY_VOICE || "chase"; // young American man, bright and upbeat; any id from Speechify's /v1/voices
 
 // The model picker's tiers: Spark (low) and Auren (high).
 const TIERS = { low: "openai/gpt-oss-120b", high: "qwen/qwen3.8-27b" };
