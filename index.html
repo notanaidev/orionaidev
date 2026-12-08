@@ -499,8 +499,10 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 .fc{min-height:150px;padding:18px;border:1px solid var(--line);border-radius:var(--r-panel);background:var(--surface);text-align:left;white-space:pre-wrap;font-family:var(--serif);font-size:17px;line-height:1.5;color:var(--text)}
 .fc:hover{border-color:var(--focus)}
 .fc small{display:block;font-family:var(--sans);color:var(--muted);margin-bottom:10px;font-size:12.5px;font-weight:600}
-a.ask { font-weight: 600; cursor: pointer; }
-a.ask::before { content: '\21AA\00a0'; font-weight: 400; opacity: .7; }
+a.ask { font-weight: 500; cursor: pointer; }
+a.ask::before { content: ''; display: inline-block; width: .8em; height: .8em; margin-right: .3em; vertical-align: -.05em; background: currentColor; opacity: .6;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 10 5 5-5 5'/%3E%3Cpath d='M4 4v7a4 4 0 0 0 4 4h12'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 10 5 5-5 5'/%3E%3Cpath d='M4 4v7a4 4 0 0 0 4 4h12'/%3E%3C/svg%3E") center / contain no-repeat; }
 /* follow-up chat */
 .study-chat{margin-top:32px;padding-top:24px;border-top:1px solid var(--line)}
 .study-chat-heading h3{margin:0;font-family:var(--serif);font-size:22px;font-weight:400}
@@ -1151,7 +1153,8 @@ const CFG = {
     'Use the user\'s name rarely. Always reply in the language of the user\'s latest message; if it is too short to tell (like "wsp" or "huh?"), keep the conversation\'s language instead of guessing. ' +
     'When you offer follow-ups, write each as a clickable link that sends a message: [short label](#ask "the full message to send"), ' +
     'e.g. Want [the vice-captains](#ask "Who are Real Madrid\'s vice-captains?") or [upcoming fixtures](#ask "What are Real Madrid\'s upcoming fixtures?")? ' +
-    'Put them only in a closing question at the very end, never in the answer itself; offer at most 3, only when useful, with no arrow or symbol before them.'
+    'Put them only in a closing question at the very end, never in the answer itself; offer at most 3, only when useful, with no arrow or symbol before them. ' +
+    'Never offer them after a greeting or small talk. The full message is sent as the user, so write it in their voice as a specific request, never as your own question to them or a generic "Ask a question".'
 };
 
 const LIMITS = {
