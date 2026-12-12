@@ -1215,6 +1215,16 @@ let prefs = Object.assign({
   memory: true         // memory across chats (signed-in users)
 }, LS.get('lz_prefs', {}));
 
+// The "what should Orion call you" name lives on the Supabase account (user_metadata.call_name) so every device and domain knows it.
+function adoptName(meta) {
+  const saved = (meta && meta.call_name || '').trim();
+  if (saved) { prefs.name = saved; LS.set('lz_prefs', prefs); }
+  else if (prefs.name) saveName(); // first sign-in since this was added: upload the name set on this device
+}
+function saveName() {
+  return sb('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ data: { call_name: prefs.name } }) }).catch(() => {});
+}
+
 const nameOf = u =>
   prefs.name || (u && !u.guest && u.email ? u.email.split('@')[0] : '');
 
@@ -1333,6 +1343,7 @@ const Auth = {
     }
 
     LS.set('lz_session', data);
+    adoptName(data.user.user_metadata);
     return { id: data.user.id, email: data.user.email };
   },
 
@@ -1375,6 +1386,7 @@ const Auth = {
       token_type: 'bearer',
       user: u
     });
+    adoptName(u.user_metadata);
     return { id: u.id, email: u.email };
   },
 
@@ -1385,6 +1397,7 @@ const Auth = {
       const res = await sb('/auth/v1/user');
       if (res.ok) {
         const data = await res.json();
+        adoptName(data.user_metadata);
         return { id: data.id, email: data.email };
       }
       if (res.status !== 401) throw new Error('auth check failed');
@@ -4617,7 +4630,7 @@ function wire() {
   togPick('tEnter', on => { prefs.enterSend = on; });
   togPick('tMemory', on => { prefs.memory = on; });
   listen('dn', 'input', () => { prefs.name = $('dn').value.trim(); LS.set('lz_prefs', prefs); paintUser(); });
-  listen('dn', 'change', () => { renderThread(); syncSettings(); });
+  listen('dn', 'change', () => { renderThread(); syncSettings(); if (user && !user.guest) saveName(); });
   listen('about', 'input', () => { prefs.about = $('about').value.trim(); LS.set('lz_prefs', prefs); });
   click('setSignIn', () => { closeSettings(); openAuth(); });
   click('setOut', async () => { await Auth.out(); location.reload(); });
