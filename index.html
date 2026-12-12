@@ -8,6 +8,7 @@
 <script src="https://cdn.jsdelivr.net/npm/marked@18.4.0/lib/marked.umd.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.12.0/highlight.min.js"></script>
+<script async src="https://accounts.google.com/gsi/client"></script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -429,6 +430,7 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 #auth .s{color:var(--muted);margin:-6px 0 8px;font-size:15px}
 .gbtn{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--surface);color:var(--text);border:1px solid var(--line-strong);border-radius:var(--r-field);padding:11px;font-weight:600;font-size:14.5px}
 .gbtn:hover{background:var(--hover)}
+#ggis:not([hidden]){display:flex;justify-content:center;min-height:44px}
 .or{display:flex;align-items:center;gap:12px;color:var(--faint);font-size:12.5px}
 .or::before,.or::after{content:'';flex:1;height:1px;background:var(--line)}
 .fl{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500;color:var(--muted)}
@@ -762,6 +764,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
       </svg>
       Continue with Google
     </button>
+    <div id="ggis" hidden></div>
     <div class="or">or</div>
     <label class="fl" for="un"><span>Username</span><input id="un" placeholder="How others see you" maxlength="30" autocomplete="username" hidden></label>
     <label class="fl" for="em"><span>Email</span><input id="em" type="email" placeholder="you@example.com" autocomplete="email" required></label>
@@ -1146,6 +1149,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
 const CFG = {
   SB_URL: 'https://mgcduveyegbhzwqvlfuw.supabase.co',
   SB_ANON: 'sb_publishable_HoK7PdbQNp_5Ghj8XBrQww_zIG6Y4bW',
+  GOOGLE_CLIENT_ID: '714325712719-tc5qkb83j6p9nh0qkha00bek1ovfa9js.apps.googleusercontent.com',
   API: 'https://orion-backend-5827.onrender.com/api/chat',
   SYSTEM: 'You are Orion AI, created by notanaidev. Be direct and get to the point. Use emojis rarely. ' +
     'Be honest, not agreeable: don\'t flatter the user or praise their choices by default, and don\'t just go along with what they say. ' +
@@ -1360,6 +1364,48 @@ const Auth = {
       localStorage.removeItem('lz_google_popup');
       location.href = url;
     }
+  },
+
+  // Google's own button signs in on this page, so Google's account picker names this site instead of the Supabase address.
+  // The ID token it returns is traded with Supabase for a normal session. Falls back to google() if Google's script can't load.
+  async googleButton() {
+    if (!window.google?.accounts?.id) return false;
+    const raw = crypto.randomUUID();
+    const hashed = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw)))]
+      .map(b => b.toString(16).padStart(2, '0')).join('');
+    google.accounts.id.initialize({
+      client_id: CFG.GOOGLE_CLIENT_ID,
+      nonce: hashed,
+      ux_mode: 'popup',
+      callback: async ({ credential }) => {
+        $('err').textContent = '';
+        try {
+          const res = await fetch(CFG.SB_URL + '/auth/v1/token?grant_type=id_token', {
+            method: 'POST',
+            headers: { apikey: CFG.SB_ANON, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ provider: 'google', id_token: credential, nonce: raw })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.access_token) throw new Error(data.msg || data.error_description || 'Google sign-in failed. Please try again.');
+          LS.set('lz_session', data);
+          adoptName(data.user.user_metadata);
+          await enter({ id: data.user.id, email: data.user.email });
+        } catch (err) {
+          $('err').textContent = err.message;
+        }
+        Auth.googleButton(); // fresh nonce for the next sign-in
+      }
+    });
+    const box = $('ggis');
+    box.replaceChildren();
+    google.accounts.id.renderButton(box, {
+      theme: document.documentElement.dataset.theme === 'light' ? 'outline' : 'filled_black',
+      size: 'large', text: 'continue_with', shape: 'rectangular', logo_alignment: 'center',
+      width: Math.min(400, $('gg').offsetWidth || box.offsetWidth || 320)
+    });
+    box.hidden = false;
+    $('gg').hidden = true;
+    return true;
   },
 
   // Supabase returns to the page with tokens (or an error) in the URL hash.
@@ -4730,6 +4776,8 @@ function wire() {
   click('sw', () => setSignup(!signup));
   click('gs', () => enter(GUEST));
   click('gg', () => Auth.google());
+  // Google's script loads async; swap in its button once it's there (the old button stays if it never loads)
+  window.addEventListener('load', () => Auth.googleButton());
 
   const authForm = byId('af');
   if (authForm) {
