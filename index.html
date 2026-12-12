@@ -430,7 +430,11 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 #auth .s{color:var(--muted);margin:-6px 0 8px;font-size:15px}
 .gbtn{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--surface);color:var(--text);border:1px solid var(--line-strong);border-radius:var(--r-field);padding:11px;font-weight:600;font-size:14.5px}
 .gbtn:hover{background:var(--hover)}
-#ggis:not([hidden]){display:flex;justify-content:center;min-height:44px}
+/* Google's real button sits invisibly over ours: our look, Google's picker (which names this site) */
+.gwrap{position:relative}
+#ggis{position:absolute;inset:0;opacity:.01;overflow:hidden;display:flex;align-items:center;justify-content:center}
+#ggis[hidden]{display:none}
+.gwrap:hover .gbtn{background:var(--hover)}
 .or{display:flex;align-items:center;gap:12px;color:var(--faint);font-size:12.5px}
 .or::before,.or::after{content:'';flex:1;height:1px;background:var(--line)}
 .fl{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500;color:var(--muted)}
@@ -755,6 +759,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
     <div class="auth-logo"></div>
     <div class="logo">Welcome to Orion</div>
     <p class="s" id="at">Sign in to continue</p>
+    <div class="gwrap">
     <button class="gbtn" type="button" id="gg">
       <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
         <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
@@ -765,6 +770,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
       Continue with Google
     </button>
     <div id="ggis" hidden></div>
+    </div>
     <div class="or">or</div>
     <label class="fl" for="un"><span>Username</span><input id="un" placeholder="How others see you" maxlength="30" autocomplete="username" hidden></label>
     <label class="fl" for="em"><span>Email</span><input id="em" type="email" placeholder="you@example.com" autocomplete="email" required></label>
@@ -1398,13 +1404,9 @@ const Auth = {
     });
     const box = $('ggis');
     box.replaceChildren();
-    google.accounts.id.renderButton(box, {
-      theme: document.documentElement.dataset.theme === 'light' ? 'outline' : 'filled_black',
-      size: 'large', text: 'continue_with', shape: 'rectangular', logo_alignment: 'center',
-      width: Math.min(400, $('gg').offsetWidth || box.offsetWidth || 320)
-    });
+    // widest Google allows; the box clips it to our button's size
+    google.accounts.id.renderButton(box, { size: 'large', width: 400 });
     box.hidden = false;
-    $('gg').hidden = true;
     return true;
   },
 
