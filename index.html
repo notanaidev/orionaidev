@@ -765,7 +765,29 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
   .set-ctl{flex:1 1 100%;justify-content:flex-start}
 }
 
-\n/* Location consent dialog */\n.location-card{width:min(100%,440px);padding:28px}\n.loc-head{display:flex;align-items:center;gap:13px;margin-bottom:14px}\n.loc-mark{width:42px;height:42px;display:grid;place-items:center;flex:0 0 42px;border-radius:13px;background:var(--hover);color:var(--text)}\n.loc-mark .ti{width:22px;height:22px}\n.location-card h2{margin:0;font:600 21px var(--sans);letter-spacing:-.02em}\n.location-card p{margin:12px 0;color:var(--muted);font:14px/1.55 var(--sans)}\n.loc-details{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--sunken);color:var(--muted);font:13px/1.5 var(--sans)}\n.location-card .loc-remember{margin-top:14px;color:var(--faint);font-size:12px}\n.loc-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}\n.loc-actions button{width:auto;margin:0}\n@media(max-width:480px){.location-card{padding:22px}.loc-actions{flex-direction:column-reverse}.loc-actions button{width:100%}}\n</style>
+\n/* Location consent dialog */\n.location-card{width:min(100%,440px);padding:28px}\n.loc-head{display:flex;align-items:center;gap:13px;margin-bottom:14px}\n.loc-mark{width:42px;height:42px;display:grid;place-items:center;flex:0 0 42px;border-radius:13px;background:var(--hover);color:var(--text)}\n.loc-mark .ti{width:22px;height:22px}\n.location-card h2{margin:0;font:600 21px var(--sans);letter-spacing:-.02em}\n.location-card p{margin:12px 0;color:var(--muted);font:14px/1.55 var(--sans)}\n.loc-details{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--sunken);color:var(--muted);font:13px/1.5 var(--sans)}\n.location-card .loc-remember{margin-top:14px;color:var(--faint);font-size:12px}\n.loc-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}\n.loc-actions button{width:auto;margin:0}\n@media(max-width:480px){.location-card{padding:22px}.loc-actions{flex-direction:column-reverse}.loc-actions button{width:100%}}\n
+/* Consistent, quiet icon rhythm */
+.ti{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:16px!important;
+  height:16px!important;
+  font-size:16px!important;
+  line-height:1!important;
+  font-weight:300!important;
+  flex-shrink:0;
+  vertical-align:middle;
+}
+.icon-wrap{width:18px;flex:0 0 18px;display:inline-flex;align-items:center;justify-content:center}
+.icon-wrap .ti{width:18px!important;height:18px!important;font-size:18px!important}
+.ab .ti,.row-menu button .ti,.ho.proj .ti,.ho.priv .ti{width:15px!important;height:15px!important;font-size:15px!important}
+.chev.ti,.effort-btn .ti{width:13px!important;height:13px!important;font-size:13px!important}
+.loc-mark .ti{width:22px!important;height:22px!important;font-size:22px!important}
+.send-btn .ti{width:17px!important;height:17px!important;font-size:17px!important}
+.sidebar-search .ti{width:15px!important;height:15px!important;font-size:15px!important}
+
+</style>
 </head>
 <body data-view="chat">
 
