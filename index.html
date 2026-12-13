@@ -3342,6 +3342,19 @@ function fadeNew(root, chunks, now) {
   }
 }
 
+function wantsNearbyLocation(text) {
+  return /\b(near me|nearby|around me|close to me|closest|nearest)\b/i.test(text || '');
+}
+
+function requestNearbyLocation() {
+  if (!navigator.geolocation) return Promise.resolve(null);
+  return new Promise(resolve => navigator.geolocation.getCurrentPosition(
+    position => resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude }),
+    () => resolve(null),
+    { enableHighAccuracy: false, maximumAge: 300000, timeout: 10000 }
+  ));
+}
+
 async function send(regenIndex = null) {
   if (ctrl) { ctrl.abort(); return; }
 
@@ -3487,6 +3500,14 @@ async function send(regenIndex = null) {
   const research = researchOn && !user.guest;
   if (researchOn) { researchOn = false; paintImage(); } // one report per click: each uses a lot of the free limits
   const firstSent = cur.messages.length - (sent.length - 1); // index in cur.messages of the first message sent
+  const wantsNearby = !isRegen && wantsNearbyLocation(text);
+  let nearbyLocation = null;
+  let locationUnavailable = false;
+  if (wantsNearby) {
+    const consent = window.confirm("To find places near you, Orion will send your approximate location to its API and web search provider for this request. Orion won't add it to your saved chat. Continue?");
+    if (consent) nearbyLocation = await requestNearbyLocation();
+    locationUnavailable = !nearbyLocation;
+  }
 
   try {
     await stream(
@@ -3511,7 +3532,9 @@ async function send(regenIndex = null) {
           summary: earlier.text || undefined,
           read_links: true,
           lang: navigator.language || undefined,
-          research: research || undefined
+          research: research || undefined,
+          location: nearbyLocation || undefined,
+          location_unavailable: locationUnavailable || undefined
         },
         onModel: provider => { answeredBy = modelName(provider); },
         onSummary: (text, count) => {
