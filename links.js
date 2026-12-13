@@ -122,7 +122,7 @@ export async function tavilySearch(query, key) {
   return results;
 }
 
-async function tavilyFetch(query, key) {
+export async function tavilyFetch(query, key) {
   const r = await fetch("https://api.tavily.com/search", {
     method: "POST",
     signal: AbortSignal.timeout(10000),
