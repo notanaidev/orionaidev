@@ -766,10 +766,14 @@ app.post("/api/chat", requireUser, async (req, res) => {
     }
     // Use a coarse, one-time location only for the nearby search. Never add it to chat history or memory.
     if (hasNearbyLocation) {
-      const placeRequest = lastText.replace(/\b(near me|nearby|around me|close to me|closest|nearest)\b/ig, "").trim() || "cafes";
-      const query = `${placeRequest} near ${nearbyCoordinates.latitude},${nearbyCoordinates.longitude}`;
+      const asksCurrentLocation = /\b(where am i(?: located)?|what city am i in|which city am i in|what town am i in|which town am i in|what is my location)\b/i.test(lastText);
+      const placeRequest = asksCurrentLocation ? "city or neighborhood" : lastText.replace(/\b(near me|nearby|around me|close to me|closest|nearest)\b/ig, "").trim() || "cafes";
+      const query = asksCurrentLocation
+        ? `what city or neighborhood is at coordinates ${nearbyCoordinates.latitude},${nearbyCoordinates.longitude}`
+        : `${placeRequest} near ${nearbyCoordinates.latitude},${nearbyCoordinates.longitude}`;
+      const displayQuery = asksCurrentLocation ? "approximate city or neighborhood at your current location" : "places near your current location";
       if (!hasImages && !research && !coding && !tavilyDown) {
-        const found = await searchTavily(query, "places near your current location", true);
+        const found = await searchTavily(query, displayQuery, true);
         if (found) nearbySearchUsed = true;
       }
       if (!nearbySearchUsed && messages[messages.length - 1]?.role === "user") {
