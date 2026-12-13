@@ -756,7 +756,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
   .set-ctl{flex:1 1 100%;justify-content:flex-start}
 }
 
-</style>
+\n/* Location consent dialog */\n.location-card{width:min(100%,440px);padding:28px}\n.loc-head{display:flex;align-items:center;gap:13px;margin-bottom:14px}\n.loc-mark{width:42px;height:42px;display:grid;place-items:center;flex:0 0 42px;border-radius:13px;background:var(--hover);color:var(--text)}\n.loc-mark svg{width:22px;height:22px}\n.location-card h2{margin:0;font:600 21px var(--sans);letter-spacing:-.02em}\n.location-card p{margin:12px 0;color:var(--muted);font:14px/1.55 var(--sans)}\n.loc-details{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--sunken);color:var(--muted);font:13px/1.5 var(--sans)}\n.location-card .loc-remember{margin-top:14px;color:var(--faint);font-size:12px}\n.loc-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}\n.loc-actions button{width:auto;margin:0}\n@media(max-width:480px){.location-card{padding:22px}.loc-actions{flex-direction:column-reverse}.loc-actions button{width:100%}}\n</style>
 </head>
 <body data-view="chat">
 
@@ -865,6 +865,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
 
         <section class="set-pane" data-pane="data" hidden>
           <h3>Data &amp; privacy</h3>
+          <div class="set-row"><div class="set-text"><span class="set-name">Location permission</span><span class="set-hint" id="locationConsentStatus">Orion won’t use location until you allow it.</span></div><div class="set-ctl"><button type="button" class="pill" id="locationConsentToggle">Ask again next time</button></div></div>
           <div class="set-row"><div class="set-text"><span class="set-name">Export chats</span><span class="set-hint">Download all your chats as a JSON file.</span></div><div class="set-ctl"><button type="button" class="pill" id="exportChats">Export</button></div></div>
           <div class="set-row"><div class="set-text"><span class="set-name">Delete all chats</span><span class="set-hint">Removes every chat for good. Projects and memories are kept.</span></div><div class="set-ctl"><button type="button" class="pill danger" id="delAll">Delete all</button></div></div>
           <div class="set-row"><div class="set-text"><span class="set-name">Privacy policy</span><span class="set-hint">How Orion handles your data.</span></div><div class="set-ctl"><a class="pill" href="privacy.html" target="_blank" rel="noopener">Open</a></div></div>
@@ -888,6 +889,23 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
         <button class="go" id="shareCopy" type="button">Copy link</button>
       </div>
       <button class="alt danger-text" id="shareStop" type="button">Stop sharing</button>
+    </div>
+  </div>
+</div>
+
+<!-- Location consent -->
+<div id="locationConsentModal" class="modal" hidden>
+  <div class="card location-card" role="dialog" aria-modal="true" aria-labelledby="locationConsentTitle" aria-describedby="locationConsentExplain">
+    <div class="loc-head">
+      <span class="loc-mark" aria-hidden="true"><svg viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A80,80,0,0,0,48,104c0,57.5,70.4,121.5,73.4,124.2a10,10,0,0,0,13.2,0C137.6,225.5,208,161.5,208,104A80,80,0,0,0,128,24Zm0,184.8C105.7,187.2,64,141.8,64,104a64,64,0,1,1,128,0C192,141.8,150.3,187.2,128,208.8ZM128,64a40,40,0,1,0,40,40A40,40,0,0,0,128,64Zm0,64a24,24,0,1,1,24-24A24,24,0,0,1,128,128Z"/></svg></span>
+      <h2 id="locationConsentTitle">Use your location?</h2>
+    </div>
+    <p id="locationConsentExplain">When you ask where you are or for places nearby, Orion can use your approximate location to answer.</p>
+    <div class="loc-details">Your coordinates are rounded to an approximate area and sent to Orion’s API and web search provider for this request. They aren’t added to your chat or memory.</div>
+    <p class="loc-remember">We’ll remember your choice on this device. Orion only checks your location when you send a location-related request. You can turn this off in Settings → Data &amp; privacy. Your browser may ask separately.</p>
+    <div class="loc-actions">
+      <button type="button" class="alt" id="locationNotNow">Not now</button>
+      <button type="button" class="go" id="locationRemember">Allow and remember</button>
     </div>
   </div>
 </div>
@@ -3346,6 +3364,42 @@ function wantsNearbyLocation(text) {
   return /\b(near me|nearby|around me|close to me|closest|nearest|where am i(?: located)?|what city am i in|which city am i in|what town am i in|which town am i in|what is my location)\b/i.test(text || '');
 }
 
+const LOCATION_CONSENT_KEY = 'lz_location_consent_v1';
+let locationConsentResolve = null;
+let locationConsentReturnFocus = null;
+
+function requestLocationConsent() {
+  const saved = LS.get(LOCATION_CONSENT_KEY, null);
+  if (saved === true) return Promise.resolve(true);
+  if (saved === false) return Promise.resolve(false);
+  return new Promise(resolve => {
+    locationConsentResolve = resolve;
+    locationConsentReturnFocus = document.activeElement;
+    $('locationConsentModal').hidden = false;
+    $('locationNotNow').focus();
+  });
+}
+
+function finishLocationConsent(allowed) {
+  if (!locationConsentResolve) return;
+  LS.set(LOCATION_CONSENT_KEY, !!allowed);
+  const resolve = locationConsentResolve;
+  locationConsentResolve = null;
+  $('locationConsentModal').hidden = true;
+  if (locationConsentReturnFocus?.isConnected) locationConsentReturnFocus.focus();
+  locationConsentReturnFocus = null;
+  syncLocationConsentSettings();
+  resolve(!!allowed);
+}
+
+function syncLocationConsentSettings() {
+  const allowed = LS.get(LOCATION_CONSENT_KEY, null) === true;
+  $('locationConsentStatus').textContent = allowed
+    ? 'Remembered as allowed on this device.'
+    : 'Orion won’t use location until you allow it.';
+  $('locationConsentToggle').textContent = allowed ? 'Turn off' : 'Ask again next time';
+}
+
 function requestNearbyLocation() {
   if (!navigator.geolocation) return Promise.resolve(null);
   return new Promise(resolve => navigator.geolocation.getCurrentPosition(
@@ -3504,7 +3558,7 @@ async function send(regenIndex = null) {
   let nearbyLocation = null;
   let locationUnavailable = false;
   if (wantsNearby) {
-    const consent = window.confirm("To find places near you, Orion will send your approximate location to its API and web search provider for this request. Orion won't add it to your saved chat. Continue?");
+    const consent = await requestLocationConsent();
     if (consent) nearbyLocation = await requestNearbyLocation();
     locationUnavailable = !nearbyLocation;
   }
@@ -4296,6 +4350,7 @@ function showPane(key) {
   document.querySelectorAll('#setMain .set-pane').forEach(p => { p.hidden = p.dataset.pane !== key; });
   $('setMain').scrollTop = 0;
   if (key === 'memory') loadMemories();
+  if (key === 'data') syncLocationConsentSettings();
 }
 
 function filterSettings(query) {
@@ -4696,6 +4751,23 @@ function wire() {
   const closeSettings = () => { byId('set').hidden = true; };
   click('sx', closeSettings);
   click('set', event => { if (event.target === byId('set')) closeSettings(); });
+  click('locationRemember', () => finishLocationConsent(true));
+  click('locationNotNow', () => finishLocationConsent(false));
+  click('locationConsentModal', event => { if (event.target === byId('locationConsentModal')) finishLocationConsent(false); });
+  click('locationConsentToggle', () => {
+    if (LS.get(LOCATION_CONSENT_KEY, null) === true) LS.set(LOCATION_CONSENT_KEY, false);
+    else { try { localStorage.removeItem(LOCATION_CONSENT_KEY); } catch {} }
+    syncLocationConsentSettings();
+  });
+  document.addEventListener('keydown', event => {
+    const modal = byId('locationConsentModal');
+    if (!modal.hidden && event.key === 'Escape') { event.preventDefault(); finishLocationConsent(false); }
+    if (!modal.hidden && event.key === 'Tab') {
+      const first = byId('locationNotNow'), last = byId('locationRemember');
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    }
+  });
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && !byId('set').hidden) closeSettings(); });
   click('setNav', event => { const b = event.target.closest('[data-pane]'); if (b) showPane(b.dataset.pane); });
   listen('setFind', 'input', event => filterSettings(event.target.value));
