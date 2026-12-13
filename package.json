@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test",
-    "build": "rm -rf public && mkdir public && cp index.html privacy.html style.css manifest.webmanifest icon.svg icon-*.png public/ && wrangler deploy --dry-run --outdir /tmp/orion-api && cp /tmp/orion-api/cf-worker.js public/_worker.js"
+    "build": "rm -rf public && mkdir public && cp index.html privacy.html style.css manifest.webmanifest icon.svg icon-*.png public/ && wrangler deploy --dry-run --outdir /tmp/orion-api && mkdir public/_worker.js && cp /tmp/orion-api/cf-worker.js public/_worker.js/index.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",
