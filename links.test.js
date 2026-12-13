@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { privateIp } from "./links.js";
+import { privateIp, tavilyFetch } from "./links.js";
 
 const host = u => new URL(u).hostname.replace(/^\[|\]$/g, "");
 
@@ -12,4 +12,33 @@ test("blocks the server's own network, in every spelling", () => {
 
 test("lets public addresses through", () => {
   for (const ip of ["8.8.8.8", "1.1.1.1", "2606:4700:4700::1111", "2001:4860:4860::8888"]) assert.equal(privateIp(ip), false, ip);
+});
+
+test("fetches fresh Tavily results for an uncached nearby search", async () => {
+  const originalFetch = globalThis.fetch;
+  let request;
+  globalThis.fetch = async (url, options) => {
+    request = { url: String(url), options };
+    return {
+      ok: true,
+      json: async () => ({ results: [
+        { title: "Cafe Example", url: "https://example.com/cafe", content: "Near   the park" },
+        { title: "Unsafe result", url: "file:///etc/passwd", content: "discarded" }
+      ] })
+    };
+  };
+  try {
+    const results = await tavilyFetch("cafes near 49.28,-123.12", "test-key");
+    assert.equal(request.url, "https://api.tavily.com/search");
+    assert.equal(request.options.method, "POST");
+    assert.equal(request.options.headers.Authorization, "Bearer test-key");
+    assert.equal(JSON.parse(request.options.body).query, "cafes near 49.28,-123.12");
+    assert.deepEqual(results, [{
+      title: "Cafe Example",
+      url: "https://example.com/cafe",
+      content: "Near the park"
+    }]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
