@@ -213,6 +213,8 @@ async function foldHistory(rest, summary) {
 
 // ---- Coding: Qwen 3.8 (Auren) is by far the strongest coder available, so code requests go to it first ----
 const CODE_RE = /```|\b(code|coding|program|script|function|html|css|javascript|typescript|python|java|c\+\+|c#|rust|golang|sql|regex|debug|exception|stack ?trace|compile|refactor|algorithm|leetcode|luau?|react|node\.?js)\b|\b(make|build|create|write|program|design)\b[^.?!]{0,40}\b(game|app|website|web ?page|landing page|bot|calculator|extension|tool)\b/i;
+// Asks for something long (an essay, story, report, "1500 words"): give the reply the big budget so it isn't cut off mid-sentence.
+const LONG_RE = /\b(essays?|articles?|stor(y|ies)|reports?|chapters?|in[- ]depth|detailed|thorough|comprehensive|long (?:story|essay|answer|explanation|article|post|letter|list)|\d{3,5}[- ]?words?)\b/i;
 const CODE_NOTE = "This is a coding request. Write complete, working code with no placeholders, TODOs or \"rest stays the same\" gaps, and check it for bugs before answering. " +
   "For a web page, game or app, deliver ONE self-contained HTML file (CSS and JavaScript inside it) that looks polished and modern: good layout, colors and typography, smooth animation, " +
   "and for games a start screen, score, game over with restart, and both keyboard and touch controls. Explain briefly after the code (a few bullet points, no tables).";
@@ -651,10 +653,11 @@ app.post("/api/chat", requireUser, async (req, res) => {
   const plain = req.body?.json === true;
   if (research) maxTokens = 4000;
 
-  // Coding: send it to the strongest coder and leave room for a whole file, within Groq's 8k tokens a minute.
-  const coding = !research && !hasImages && CODE_RE.test(textOf(messages[messages.length - 1] || {}));
-  if (coding) {
-    messages.splice(messages.length - 1, 0, { role: "system", content: CODE_NOTE });
+  // Coding and long-form asks (LONG_RE) get room for a whole file or essay, within Groq's 8k tokens a minute.
+  const lastText = textOf(messages[messages.length - 1] || {});
+  const coding = !research && !hasImages && CODE_RE.test(lastText);
+  if (coding) messages.splice(messages.length - 1, 0, { role: "system", content: CODE_NOTE });
+  if (coding || (!research && !plain && LONG_RE.test(lastText))) {
     const promptTokens = Math.ceil(JSON.stringify(messages).length / 3.5);
     maxTokens = Math.max(maxTokens, Math.min(6000, 7600 - promptTokens));
   }
@@ -750,7 +753,6 @@ app.post("/api/chat", requireUser, async (req, res) => {
       return true;
     };
     // Questions about things that change get searched straight away: models often think they already know.
-    const lastText = textOf(messages[messages.length - 1] || {});
     if (!tavilyDown && !hasImages && !research && !coding && CURRENT_RE.test(lastText)) await searchTavily(await searchQueryFor(messages, lastText));
 
     // If every model is rate-limited, wait the few seconds Groq asks for (max 8s) and try once more.

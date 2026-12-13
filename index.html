@@ -1163,8 +1163,9 @@ const CFG = {
   SB_URL: 'https://mgcduveyegbhzwqvlfuw.supabase.co',
   SB_ANON: 'sb_publishable_HoK7PdbQNp_5Ghj8XBrQww_zIG6Y4bW',
   GOOGLE_CLIENT_ID: '714325712719-tc5qkb83j6p9nh0qkha00bek1ovfa9js.apps.googleusercontent.com',
-  // Cloudflare Worker (never sleeps). Render (https://orion-backend-5827.onrender.com) runs the same code as a backup.
+  // Cloudflare Worker (never sleeps). Render runs the same code as a backup (see apiFetch).
   API: 'https://orion-api.penpying.workers.dev/api/chat',
+  API_BACKUP: 'https://orion-backend-5827.onrender.com/api',
   SYSTEM: 'You are Orion AI, created by notanaidev. Be direct and get to the point. Use emojis rarely. ' +
     'Be honest, not agreeable: don\'t flatter the user or praise their choices by default, and don\'t just go along with what they say. ' +
     'If they are wrong, or you disagree, say so plainly and explain why. When asked for an opinion, give a real one with its downsides. ' +
@@ -1241,6 +1242,17 @@ function adoptName(meta) {
 }
 function saveName() {
   return sb('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ data: { call_name: prefs.name } }) }).catch(() => {});
+}
+
+// Cloudflare first. If it can't be reached or crashes (anything but one of Orion's own JSON errors), the same request goes to Render.
+async function apiFetch(url, init) {
+  try {
+    const res = await fetch(url, init);
+    if (res.status < 500 || (res.headers.get('content-type') || '').includes('json')) return res;
+  } catch (err) {
+    if (err.name === 'AbortError') throw err; // the user pressed stop
+  }
+  return fetch(url.replace(CFG.API.replace(/\/chat$/, ''), CFG.API_BACKUP), init);
 }
 
 const nameOf = u =>
@@ -1647,12 +1659,12 @@ async function fetchImage(prompt, [w, h] = [1024, 1024]) {
     const blob = res.ok ? await res.blob() : null;
     if (blob?.type.startsWith('image/')) return URL.createObjectURL(blob);
     // Busy/limit replies are JSON, not pictures. Only our own limit messages are shown as-is.
-    const ours = res.status === 429 && res.url.startsWith(CFG.API.replace(/\/chat$/, '/image'));
+    const ours = res.status === 429 && res.url.includes('/api/image');
     throw new Error((ours && (await res.json().catch(() => ({}))).error) || 'The image server is busy. Try again in a moment.');
   };
   if (imageViaBackend) {
     const token = await backendToken();
-    const res = token ? await fetch(CFG.API.replace(/\/chat$/, '/image') + '?' + new URLSearchParams({ prompt: prompt.slice(0, 1800), seed: imageSeed(prompt), width: w, height: h }),
+    const res = token ? await apiFetch(CFG.API.replace(/\/chat$/, '/image') + '?' + new URLSearchParams({ prompt: prompt.slice(0, 1800), seed: imageSeed(prompt), width: w, height: h }),
       { headers: { Authorization: 'Bearer ' + token } }).catch(() => null) : null;
     if (res?.status === 501) imageViaBackend = false;
     // Backend reached and signed in: its answer stands (busy stays busy, no watermarked fallback).
@@ -1920,7 +1932,7 @@ async function stream(messages, onDelta, signal, opts = {}) {
     throw new Error('Please sign in to continue.');
   }
 
-  const request = () => fetch(CFG.API, {
+  const request = () => apiFetch(CFG.API, {
     method: 'POST',
     signal,
     headers: {
@@ -2957,7 +2969,7 @@ async function speak(text, button) {
     audio.play().catch(() => {});
     try {
       const token = await backendToken();
-      const res = token ? await fetch(CFG.API.replace(/\/chat$/, '/speech'), {
+      const res = token ? await apiFetch(CFG.API.replace(/\/chat$/, '/speech'), {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: clean, lang })
