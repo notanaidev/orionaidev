@@ -24,3 +24,9 @@ test("strips control characters and bounds metadata length", () => {
   assert.equal(location.region.length, 80);
   assert.equal(location.label.includes("\n"), false);
 });
+
+test("explains why an IP-based location could not be used", async () => {
+  const { locationFallbackMessage } = await import("./ip-location.js");
+  assert.match(locationFallbackMessage(false), /approved network location/);
+  assert.match(locationFallbackMessage(true), /couldn’t get a city or region estimate/);
+});

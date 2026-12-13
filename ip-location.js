@@ -16,3 +16,9 @@ export function getCloudflareApproximateLocation(cf) {
     label: [city, region, country].filter(Boolean).join(", ")
   };
 }
+
+export function locationFallbackMessage(consentGranted) {
+  return consentGranted
+    ? "I couldn’t get a city or region estimate from this network for this request. What city or neighborhood should I use?"
+    : "I don’t have an approved network location for this request. What city or neighborhood should I use?";
+}

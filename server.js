@@ -3,7 +3,7 @@ import cors from "cors";
 import { createClient } from "@supabase/supabase-js";
 import { userDb, buildMemoryContext, extractRememberTags, sseTextCollector } from "./memory.js";
 import { linkNote, wikiSearch, tavilySearch, tavilyFetch } from "./links.js";
-import { getCloudflareApproximateLocation } from "./ip-location.js";
+import { getCloudflareApproximateLocation, locationFallbackMessage } from "./ip-location.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -662,6 +662,13 @@ app.post("/api/chat", requireUser, async (req, res) => {
 
   // Coding and long-form asks (LONG_RE) get room for a whole file or essay, within Groq's 8k tokens a minute.
   const lastText = textOf(messages[messages.length - 1] || {});
+  const asksForLocation = /\b(near me|nearby|around me|close to me|closest|nearest|where am i(?: located)?|what city am i in|which city am i in|what town am i in|which town am i in|what is my location)\b/i.test(lastText);
+  if (asksForLocation && locationUnavailable && !hasIpLocation && !research && !plain) {
+    startStream();
+    sendEvent({ choices: [{ index: 0, delta: { content: locationFallbackMessage(locationIpAllowed) } }] });
+    res.write("data: [DONE]\n\n");
+    return res.end();
+  }
   const coding = !research && !hasImages && CODE_RE.test(lastText);
   if (coding) messages.splice(messages.length - 1, 0, { role: "system", content: CODE_NOTE });
   if (coding || (!research && !plain && LONG_RE.test(lastText))) {
