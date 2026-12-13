@@ -760,7 +760,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
       if (!found?.length) { if (found) console.error(ephemeral ? "nearby search found no results" : "tavily found nothing for:", ...(ephemeral ? [] : [query])); tavilyDown = true; return false; }
       searchNote = `Web search results for "${displayQuery}", fetched just now (today is ${new Date().toUTCString().slice(0, 16)}):\n\n` +
         found.map(f => `[${f.title}](${f.url})\n${f.content}`).join("\n\n") +
-        "\n\nAnswer from these results, not from memory or past chats. Trust official sites, Wikipedia and major outlets over aggregators and blogs; if results disagree or look old, say so. " +
+        "\n\nAnswer from these results, not from memory or past chats. For answers tied to a particular date (such as a daily puzzle), use a page that explicitly matches today's date. If sources disagree or a result does not establish the requested date, say you can't verify the answer instead of repeating an older result. Trust official sites and pages that state the requested date over generic answer aggregators. " +
         "Cite the pages you used as markdown links. Don't say you searched or that you were given results; just answer.";
       events.push({ choices: [{ index: 0, delta: { executed_tools: [{ name: "browser.search", arguments: JSON.stringify({ query: displayQuery }),
         search_results: { results: found.map(f => ({ title: f.title, url: f.url })) } }] } }] });
@@ -793,7 +793,8 @@ app.post("/api/chat", requireUser, async (req, res) => {
       }
     }
     // Questions about things that change get searched straight away: models often think they already know.
-    if (!hasIpLocation && !locationUnavailable && !tavilyDown && !hasImages && !research && !coding && CURRENT_RE.test(lastText)) await searchTavily(await searchQueryFor(messages, lastText));
+    // Bypass the one-hour cache for time-sensitive questions so "today" is searched against the live index.
+    if (!hasIpLocation && !locationUnavailable && !tavilyDown && !hasImages && !research && !coding && CURRENT_RE.test(lastText)) await searchTavily(await searchQueryFor(messages, lastText), undefined, true);
 
     // If every model is rate-limited, wait the few seconds Groq asks for (max 8s) and try once more.
     for (let attempt = 0; attempt < 4 && !upstream; attempt++) {
