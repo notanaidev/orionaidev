@@ -20,6 +20,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.57.0/dist/tabler-icons-300.min.css">
 
 <style>
 /* =====================================================================
@@ -80,6 +81,14 @@ button{cursor:pointer;transition:background .15s var(--ease),color .15s var(--ea
 ::-webkit-scrollbar{width:9px;height:9px}
 ::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:99px;border:2px solid transparent;background-clip:padding-box}
 svg{display:block}
+.ti{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;font-style:normal;line-height:1;vertical-align:middle}
+.ab .ti{width:15px;height:15px;font-size:15px}
+.chev.ti{font-size:12px;width:12px;height:12px}
+.effort-btn .ti{font-size:12px;width:12px;height:12px}
+.tick.ti{font-size:16px;width:16px;height:16px}
+.study-black-btn .ti{font-size:16px;width:16px;height:16px}
+.set-nav button .ti{font-size:17px}
+.loc-mark .ti{font-size:22px;width:22px;height:22px}
 .sr-only{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .lz-logo{background:var(--logo) center/contain no-repeat;flex-shrink:0}
 .app{display:flex;height:100dvh}
@@ -127,7 +136,7 @@ svg{display:block}
 .icon-btn{width:32px;height:32px;border:0;border-radius:var(--r-ctl);background:none;color:var(--faint);display:grid;place-items:center;padding:0;flex-shrink:0;order:3}
 .icon-btn:hover{background:var(--hover);color:var(--text)}
 .icon-wrap{width:18px;flex:0 0 18px;display:grid;place-items:center;color:var(--faint)}
-.icon-wrap svg{width:17px;height:17px}
+.icon-wrap .ti{width:17px;height:17px;font-size:17px}
 
 .sidebar-action{
   display:flex;align-items:center;gap:11px;width:100%;padding:7px 10px;border:0;border-radius:9px;
@@ -138,7 +147,7 @@ svg{display:block}
 /* primary action: a solid dot, not a boxed button */
 #newChat{color:var(--text);padding:6px 8px;gap:10px}
 #newChat .icon-wrap{width:26px;height:26px;flex-basis:26px;border-radius:50%;background:var(--rigel);color:var(--rigel-ink);transition:transform .15s var(--ease)}
-#newChat .icon-wrap svg{width:15px;height:15px}
+#newChat .icon-wrap .ti{width:15px;height:15px;font-size:15px}
 #newChat:hover .icon-wrap{color:var(--rigel-ink);transform:rotate(90deg)}
 /* modes: two tiles side by side */
 .sidebar-modes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 2px;flex-shrink:0}
@@ -150,7 +159,7 @@ body[data-view=study] #studyBtn .icon-wrap{color:var(--text)}
 body.private #privBtn .icon-wrap,#privBtn:hover .icon-wrap{color:var(--betel)}
 
 .sidebar-search{position:relative;margin:6px 0 0;flex-shrink:0}
-.sidebar-search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:var(--faint);pointer-events:none}
+.sidebar-search .ti{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:var(--faint);pointer-events:none}
 .sidebar-search input{width:100%;padding:7px 10px 7px 37px;background:none;border:1px solid transparent;border-radius:9px;font-size:13.5px;outline:none;color:var(--text)}
 .sidebar-search input::placeholder{color:var(--faint)}
 .sidebar-search input:hover{background:var(--hover)}
@@ -164,16 +173,16 @@ body.private #privBtn .icon-wrap,#privBtn:hover .icon-wrap{color:var(--betel)}
 .hist-add:hover{background:var(--hover-strong);color:var(--text)}
 .hist-empty{margin:2px 0 4px;padding:4px 10px;font-size:13px;line-height:1.45;color:var(--faint);font-family:var(--serif);font-style:italic}
 .ho.proj{display:flex;align-items:center;gap:9px}
-.ho.proj svg{flex:0 0 14px;color:var(--faint)}
-.ho.proj:hover svg,.ho.proj.sel svg{color:var(--text)}
+.ho.proj .ti{flex:0 0 14px;color:var(--faint)}
+.ho.proj:hover .ti,.ho.proj.sel .ti{color:var(--text)}
 .ho.proj span{overflow:hidden;text-overflow:ellipsis}
 .ho-edit{flex:1;min-width:0;margin:1px 0;padding:6px 9px;border:1px solid var(--focus);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:13.5px;outline:none}
 .row-menu{position:fixed;z-index:60;min-width:200px;max-width:260px;padding:5px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);box-shadow:var(--float);animation:pop .12s var(--ease)}
 .row-menu button{display:flex;align-items:center;gap:10px;width:100%;padding:7px 10px;border:0;border-radius:8px;background:none;color:var(--text);font-size:13.5px;text-align:left}
 .row-menu button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.row-menu button svg{flex:0 0 14px;color:var(--muted)}
+.row-menu button .ti{flex:0 0 14px;color:var(--muted)}
 .row-menu button:hover,.row-menu button:focus-visible{background:var(--hover-strong);outline:none}
-.row-menu .danger,.row-menu .danger svg{color:var(--err)}
+.row-menu .danger,.row-menu .danger .ti{color:var(--err)}
 .row-menu .menu-label{margin:8px 10px 3px;font-size:11.5px;font-weight:500;color:var(--faint)}
 .row-menu hr{border:0;border-top:1px solid var(--line);margin:5px 4px}
 .hi{position:relative;display:flex}
@@ -182,7 +191,7 @@ body.private #privBtn .icon-wrap,#privBtn:hover .icon-wrap{color:var(--betel)}
 .ho.sel{background:var(--hover-strong);color:var(--text);font-weight:500}
 body[data-view=study] .ho.sel{background:none;color:var(--muted);font-weight:400}
 .ho.priv{display:flex;align-items:center;gap:8px;color:var(--betel)}
-.ho.priv svg{flex:0 0 14px}
+.ho.priv .ti{flex:0 0 14px}
 .hd{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;background:none;color:var(--faint);padding:0;display:grid;place-items:center;opacity:0;border-radius:var(--r-ctl)}
 .hi:hover .hd,.hd:focus-visible,.ho.sel+.hd{opacity:1}
 .hd:hover{color:var(--text);background:var(--hover-strong)}
@@ -193,7 +202,7 @@ body[data-view=study] .ho.sel{background:none;color:var(--muted);font-weight:400
 .sidebar-item:hover .icon-wrap{color:var(--text)}
 .sidebar-user{width:100%;display:flex;align-items:center;gap:10px;padding:7px 8px;border:1px solid transparent;border-radius:11px;background:none;color:var(--text);text-align:left;white-space:nowrap;overflow:hidden}
 .sidebar-user:hover,.sidebar-user[aria-expanded=true]{background:var(--hover);border-color:var(--line)}
-.sidebar-user > svg{width:15px;height:15px;flex:0 0 15px;color:var(--faint)}
+.sidebar-user > .ti{width:15px;height:15px;flex:0 0 15px;color:var(--faint)}
 .acct-text{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
 .av{width:28px;height:28px;border-radius:50%;background:var(--hover-strong);color:var(--text);display:grid;place-items:center;font-weight:600;font-size:12.5px;flex:0 0 28px}
 .sidebar .av{width:30px;height:30px;flex:0 0 30px;background:var(--raised);border:1px solid var(--line-strong)}
@@ -209,7 +218,7 @@ body[data-view=study] .ho.sel{background:none;color:var(--muted);font-weight:400
 @media (min-width:761px){
   .sidebar.collapsed{width:60px;min-width:60px;padding:10px 8px 8px;overflow:visible}
   .sidebar.collapsed .sidebar-brand,.sidebar.collapsed .sidebar-brand-logo,.sidebar.collapsed .sidebar-search,
-  .sidebar.collapsed .hist,.sidebar.collapsed .acct-text,.sidebar.collapsed .sidebar-user > svg,
+  .sidebar.collapsed .hist,.sidebar.collapsed .acct-text,.sidebar.collapsed .sidebar-user > .ti,
   .sidebar.collapsed .sidebar-action > span:not(.icon-wrap){display:none}
   .sidebar.collapsed .sidebar-header{justify-content:center;padding:0}
   .sidebar.collapsed .sidebar-action{justify-content:center;padding:8px 0}
@@ -345,7 +354,7 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 .act .mlabel{margin-left:6px;padding-left:10px;border-left:1px solid var(--line);font-family:var(--sans);font-size:12px;font-weight:500;line-height:14px;color:var(--faint);white-space:nowrap}
 .message:hover .act,.message:last-child .act,.act:focus-within{opacity:1}
 .ab{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:30px;height:30px;background:none;border:0;color:var(--faint);font-family:var(--sans);padding:0 8px;border-radius:var(--r-ctl);font-size:12.5px;font-weight:500}
-.ab svg{width:15px;height:15px}
+.ab .ti{width:15px;height:15px}
 .ab span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .ab.say span{position:static;width:auto;height:auto;clip-path:none}
 .ab:hover,.ab.on{background:var(--hover);color:var(--text)}
@@ -397,7 +406,7 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 @media (max-width:900px){.preview-panel{position:fixed;inset:0;z-index:60;min-width:0}}
 .effort{position:relative;margin-right:2px}
 .effort-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 8px 0 10px;border:0;border-radius:var(--r-field);background:none;color:var(--text);font-size:13.5px;font-weight:500}
-.effort-btn svg{color:var(--faint)}
+.effort-btn .ti{color:var(--faint)}
 .effort-btn:hover,.effort-btn[aria-expanded=true]{background:var(--hover-strong)}
 .effort-menu{position:absolute;right:0;bottom:calc(100% + 8px);z-index:30;width:282px;padding:6px;border:1px solid var(--line-strong);border-radius:var(--r-panel);background:var(--surface);box-shadow:var(--float);animation:pop .14s var(--ease)}
 .effort-menu p{margin:6px 10px 8px;font-size:13px;line-height:1.45;color:var(--muted)}
@@ -481,7 +490,7 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 .study-image-item button{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;border:0;background:var(--text);color:var(--bg);font-size:11px;padding:0}
 .study-black-btn{display:inline-flex;align-items:center;gap:7px;background:none;border:0;border-radius:var(--r-ctl);padding:7px 8px;color:var(--muted);font-size:13.5px;font-weight:500}
 .study-black-btn:hover{color:var(--text);background:var(--hover)}
-.study-black-btn svg{width:16px;height:16px;fill:currentColor}
+.study-black-btn .ti{width:16px;height:16px;fill:currentColor}
 .sprim{border:0;border-radius:999px;background:var(--rigel);color:var(--rigel-ink);padding:9px 18px;font-weight:600;font-size:14px}
 .sprim:hover:not(:disabled){background:var(--rigel-hover)}
 .sprim:disabled{opacity:.5;cursor:default}
@@ -702,11 +711,11 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
 .set-nav{width:220px;flex:0 0 220px;padding:12px 10px;border-right:1px solid var(--line);overflow-y:auto;display:flex;flex-direction:column;gap:2px}
 .set-nav hr{border:0;border-top:1px solid var(--line);margin:8px 6px}
 .set-nav button{display:flex;align-items:center;gap:11px;width:100%;padding:8px 10px;border:0;border-radius:8px;background:none;color:var(--muted);font-size:14px;font-weight:500;text-align:left}
-.set-nav button svg{width:17px;height:17px;flex:0 0 17px}
+.set-nav button .ti{width:17px;height:17px;flex:0 0 17px}
 .set-nav button:hover{background:var(--hover);color:var(--text)}
 .set-nav button.on{background:var(--hover-strong);color:var(--text)}
 .set-find{position:relative;display:block;margin:0 0 8px}
-.set-find svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:var(--faint);pointer-events:none}
+.set-find .ti{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:var(--faint);pointer-events:none}
 .set-find input{width:100%;padding:8px 10px 8px 32px;border:1px solid var(--line);border-radius:var(--r-field);background:var(--sunken);color:var(--text);font-size:13.5px;outline:none}
 .set-find input:focus{border-color:var(--focus)}
 .set-main{flex:1;min-width:0;overflow-y:auto;padding:6px 26px 26px}
@@ -756,7 +765,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
   .set-ctl{flex:1 1 100%;justify-content:flex-start}
 }
 
-\n/* Location consent dialog */\n.location-card{width:min(100%,440px);padding:28px}\n.loc-head{display:flex;align-items:center;gap:13px;margin-bottom:14px}\n.loc-mark{width:42px;height:42px;display:grid;place-items:center;flex:0 0 42px;border-radius:13px;background:var(--hover);color:var(--text)}\n.loc-mark svg{width:22px;height:22px}\n.location-card h2{margin:0;font:600 21px var(--sans);letter-spacing:-.02em}\n.location-card p{margin:12px 0;color:var(--muted);font:14px/1.55 var(--sans)}\n.loc-details{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--sunken);color:var(--muted);font:13px/1.5 var(--sans)}\n.location-card .loc-remember{margin-top:14px;color:var(--faint);font-size:12px}\n.loc-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}\n.loc-actions button{width:auto;margin:0}\n@media(max-width:480px){.location-card{padding:22px}.loc-actions{flex-direction:column-reverse}.loc-actions button{width:100%}}\n</style>
+\n/* Location consent dialog */\n.location-card{width:min(100%,440px);padding:28px}\n.loc-head{display:flex;align-items:center;gap:13px;margin-bottom:14px}\n.loc-mark{width:42px;height:42px;display:grid;place-items:center;flex:0 0 42px;border-radius:13px;background:var(--hover);color:var(--text)}\n.loc-mark .ti{width:22px;height:22px}\n.location-card h2{margin:0;font:600 21px var(--sans);letter-spacing:-.02em}\n.location-card p{margin:12px 0;color:var(--muted);font:14px/1.55 var(--sans)}\n.loc-details{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--sunken);color:var(--muted);font:13px/1.5 var(--sans)}\n.location-card .loc-remember{margin-top:14px;color:var(--faint);font-size:12px}\n.loc-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}\n.loc-actions button{width:auto;margin:0}\n@media(max-width:480px){.location-card{padding:22px}.loc-actions{flex-direction:column-reverse}.loc-actions button{width:100%}}\n</style>
 </head>
 <body data-view="chat">
 
@@ -800,15 +809,15 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
     </div>
     <div class="set-body">
       <nav class="set-nav" id="setNav" aria-label="Settings sections">
-        <label class="set-find"><svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"/></svg><input id="setFind" type="search" placeholder="Search" aria-label="Search settings" autocomplete="off"></label>
-        <button type="button" data-pane="account"><svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M230.92,212c-15.23-26.33-38.7-45.21-66.09-54.16a72,72,0,1,0-73.66,0C63.78,166.78,40.31,185.66,25.08,212a8,8,0,1,0,13.85,8c18.84-32.56,52.14-52,89.07-52s70.23,19.44,89.07,52a8,8,0,1,0,13.85-8ZM72,96a56,56,0,1,1,56,56A56.06,56.06,0,0,1,72,96Z"/></svg><span>Account</span></button>
+        <label class="set-find"><i class="ti ti-search" aria-hidden="true" style="font-size:18px"></i><input id="setFind" type="search" placeholder="Search" aria-label="Search settings" autocomplete="off"></label>
+        <button type="button" data-pane="account"><i class="ti ti-user-round" aria-hidden="true" style="font-size:18px"></i><span>Account</span></button>
         <hr>
-        <button type="button" data-pane="appearance"><svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M200.77,53.89A103.27,103.27,0,0,0,128,24h-1.07A104,104,0,0,0,24,128c0,43,26.58,79.06,69.36,94.17A32,32,0,0,0,136,192a16,16,0,0,1,16-16h46.21a31.81,31.81,0,0,0,31.2-24.88,104.43,104.43,0,0,0,2.59-24A103.28,103.28,0,0,0,200.77,53.89Zm13,93.71A15.89,15.89,0,0,1,198.21,160H152a32,32,0,0,0-32,32,16,16,0,0,1-21.31,15.07C62.49,194.3,40,164,40,128a88,88,0,0,1,87.09-88h.9a88.35,88.35,0,0,1,88,87.25A88.86,88.86,0,0,1,213.81,147.6ZM140,76a12,12,0,1,1-12-12A12,12,0,0,1,140,76ZM96,100A12,12,0,1,1,84,88,12,12,0,0,1,96,100Zm0,56a12,12,0,1,1-12-12A12,12,0,0,1,96,156Zm88-56a12,12,0,1,1-12-12A12,12,0,0,1,184,100Z"/></svg><span>Appearance</span></button>
-        <button type="button" data-pane="orion"><svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M197.58,129.06,146,110l-19-51.62a15.92,15.92,0,0,0-29.88,0L78,110l-51.62,19a15.92,15.92,0,0,0,0,29.88L78,178l19,51.62a15.92,15.92,0,0,0,29.88,0L146,178l51.62-19a15.92,15.92,0,0,0,0-29.88ZM137,164.22a8,8,0,0,0-4.74,4.74L112,223.85,91.78,169A8,8,0,0,0,87,164.22L32.15,144,87,123.78A8,8,0,0,0,91.78,119L112,64.15,132.22,119a8,8,0,0,0,4.74,4.74L191.85,144ZM144,40a8,8,0,0,1,8-8h16V16a8,8,0,0,1,16,0V32h16a8,8,0,0,1,0,16H184V64a8,8,0,0,1-16,0V48H152A8,8,0,0,1,144,40ZM248,88a8,8,0,0,1-8,8h-8v8a8,8,0,0,1-16,0V96h-8a8,8,0,0,1,0-16h8V72a8,8,0,0,1,16,0v8h8A8,8,0,0,1,248,88Z"/></svg><span>Your Orion</span></button>
-        <button type="button" data-pane="features"><svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M104,40H56A16,16,0,0,0,40,56v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V56A16,16,0,0,0,104,40Zm0,64H56V56h48v48Zm96-64H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V56A16,16,0,0,0,200,40Zm0,64H152V56h48v48Zm-96,32H56a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,104,136Zm0,64H56V152h48v48Zm96-64H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,200,136Zm0,64H152V152h48v48Z"/></svg><span>Features</span></button>
-        <button type="button" data-pane="memory"><svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M248,124a56.11,56.11,0,0,0-32-50.61V72a48,48,0,0,0-88-26.49A48,48,0,0,0,40,72v1.39a56,56,0,0,0,0,101.2V176a48,48,0,0,0,88,26.49A48,48,0,0,0,216,176v-1.41A56.09,56.09,0,0,0,248,124ZM88,208a32,32,0,0,1-31.81-28.56A55.87,55.87,0,0,0,64,180h8a8,8,0,0,0,0-16H64A40,40,0,0,1,50.67,86.27,8,8,0,0,0,56,78.73V72a32,32,0,0,1,64,0v68.26A47.8,47.8,0,0,0,88,128a8,8,0,0,0,0,16,32,32,0,0,1,0,64Zm104-44h-8a8,8,0,0,0,0,16h8a55.87,55.87,0,0,0,7.81-.56A32,32,0,1,1,168,144a8,8,0,0,0,0-16,47.8,47.8,0,0,0-32,12.26V72a32,32,0,0,1,64,0v6.73a8,8,0,0,0,5.33,7.54A40,40,0,0,1,192,164Zm16-52a8,8,0,0,1-8,8h-4a36,36,0,0,1-36-36V80a8,8,0,0,1,16,0v4a20,20,0,0,0,20,20h4A8,8,0,0,1,208,112ZM60,120H56a8,8,0,0,1,0-16h4A20,20,0,0,0,80,84V80a8,8,0,0,1,16,0v4A36,36,0,0,1,60,120Z"/></svg><span>Memory</span></button>
+        <button type="button" data-pane="appearance"><i class="ti ti-palette" aria-hidden="true" style="font-size:18px"></i><span>Appearance</span></button>
+        <button type="button" data-pane="orion"><i class="ti ti-sparkles" aria-hidden="true" style="font-size:18px"></i><span>Your Orion</span></button>
+        <button type="button" data-pane="features"><i class="ti ti-layout-grid" aria-hidden="true" style="font-size:18px"></i><span>Features</span></button>
+        <button type="button" data-pane="memory"><i class="ti ti-brain" aria-hidden="true" style="font-size:18px"></i><span>Memory</span></button>
         <hr>
-        <button type="button" data-pane="data"><svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M208,40H48A16,16,0,0,0,32,56v56c0,52.72,25.52,84.67,46.93,102.19,23.06,18.86,46,25.27,47,25.53a8,8,0,0,0,4.2,0c1-.26,23.91-6.67,47-25.53C198.48,196.67,224,164.72,224,112V56A16,16,0,0,0,208,40Zm0,72c0,37.07-13.66,67.16-40.6,89.42A129.3,129.3,0,0,1,128,223.62a128.25,128.25,0,0,1-38.92-21.81C61.82,179.51,48,149.3,48,112l0-56,160,0Z"/></svg><span>Data &amp; privacy</span></button>
+        <button type="button" data-pane="data"><i class="ti ti-shield-check" aria-hidden="true" style="font-size:18px"></i><span>Data &amp; privacy</span></button>
       </nav>
       <div class="set-main" id="setMain">
         <section class="set-pane" data-pane="account">
@@ -897,7 +906,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
 <div id="locationConsentModal" class="modal" hidden>
   <div class="card location-card" role="dialog" aria-modal="true" aria-labelledby="locationConsentTitle" aria-describedby="locationConsentExplain">
     <div class="loc-head">
-      <span class="loc-mark" aria-hidden="true"><svg viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A80,80,0,0,0,48,104c0,57.5,70.4,121.5,73.4,124.2a10,10,0,0,0,13.2,0C137.6,225.5,208,161.5,208,104A80,80,0,0,0,128,24Zm0,184.8C105.7,187.2,64,141.8,64,104a64,64,0,1,1,128,0C192,141.8,150.3,187.2,128,208.8ZM128,64a40,40,0,1,0,40,40A40,40,0,0,0,128,64Zm0,64a24,24,0,1,1,24-24A24,24,0,0,1,128,128Z"/></svg></span>
+      <span class="loc-mark" aria-hidden="true"><i class="ti ti-map-pin" aria-hidden="true" style="font-size:18px"></i></span>
       <h2 id="locationConsentTitle">Use network-based location?</h2>
     </div>
     <p id="locationConsentExplain">When you ask where you are or for places nearby, Orion can use an approximate city or region based on your connection IP.</p>
@@ -916,7 +925,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
   <aside id="sidebar" class="sidebar">
     <div class="sidebar-header">
       <button id="sidebarToggle" class="icon-btn" aria-label="Toggle sidebar">
-        <svg width="18" height="18" viewBox="0 0 256 256" fill="currentColor"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM40,56H80V200H40ZM216,200H96V56H216V200Z"/></svg>
+        <i class="ti ti-layout-sidebar-left-collapse" aria-hidden="true" style="font-size:18px"></i>
       </button>
       <span class="sidebar-brand-logo lz-logo" aria-hidden="true"></span>
       <span class="sidebar-brand">Orion</span>
@@ -924,7 +933,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
 
     <button class="sidebar-action" id="newChat" title="New chat">
       <span class="icon-wrap">
-        <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"/></svg>
+        <i class="ti ti-plus" aria-hidden="true" style="font-size:18px"></i>
       </span>
       <span>New chat</span>
     </button>
@@ -932,20 +941,20 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
     <div class="sidebar-modes">
       <button class="sidebar-action" id="studyBtn" title="Study">
         <span class="icon-wrap">
-          <svg width="18" height="18" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M251.76,88.94l-120-64a8,8,0,0,0-7.52,0l-120,64a8,8,0,0,0,0,14.12L32,117.87v48.42a15.91,15.91,0,0,0,4.06,10.65C49.16,191.53,78.51,216,128,216a130,130,0,0,0,48-8.76V240a8,8,0,0,0,16,0V199.51a115.63,115.63,0,0,0,27.94-22.57A15.91,15.91,0,0,0,224,166.29V117.87l27.76-14.81a8,8,0,0,0,0-14.12ZM128,200c-43.27,0-68.72-21.14-80-33.71V126.4l76.24,40.66a8,8,0,0,0,7.52,0L176,143.47v46.34C163.4,195.69,147.52,200,128,200Zm80-33.75a97.83,97.83,0,0,1-16,14.25V134.93l16-8.53ZM188,118.94l-.22-.13-56-29.87a8,8,0,0,0-7.52,14.12L171,128l-43,22.93L25,96,128,41.07,231,96Z"/></svg>
+          <i class="ti ti-school" aria-hidden="true" style="font-size:18px"></i>
         </span>
         <span>Study</span>
       </button>
       <button class="sidebar-action" id="privBtn" title="Private chat — not saved or remembered">
         <span class="icon-wrap">
-          <svg width="18" height="18" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M128,112a28,28,0,0,0-8,54.83V184a8,8,0,0,0,16,0V166.83A28,28,0,0,0,128,112Zm0,40a12,12,0,1,1,12-12A12,12,0,0,1,128,152Zm80-72H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96ZM208,208H48V96H208V208Z"/></svg>
+          <i class="ti ti-lock" aria-hidden="true" style="font-size:18px"></i>
         </span>
         <span>Private</span>
       </button>
     </div>
 
     <div class="sidebar-search">
-      <svg viewBox="0 0 256 256" fill="currentColor"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"/></svg>
+      <i class="ti ti-search" aria-hidden="true" style="font-size:18px"></i>
       <input id="chatSearch" type="search" placeholder="Search" aria-label="Search chats" autocomplete="off">
     </div>
 
@@ -954,15 +963,15 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
     <div class="sidebar-footer">
       <div class="acct-menu" id="acctMenu" role="menu" hidden>
         <div class="acct-mail" id="acctMail"></div>
-        <button class="sidebar-item" id="gear" role="menuitem"><span class="icon-wrap"><svg width="18" height="18" viewBox="0 0 256 256" fill="currentColor"><path d="M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm88-29.84q.06-2.16,0-4.32l14.92-18.64a8,8,0,0,0,1.48-7.06,107.21,107.21,0,0,0-10.88-26.25,8,8,0,0,0-6-3.93l-23.72-2.64q-1.48-1.56-3-3L186,40.54a8,8,0,0,0-3.94-6,107.71,107.71,0,0,0-26.25-10.87,8,8,0,0,0-7.06,1.49L130.16,40Q128,40,125.84,40L107.2,25.11a8,8,0,0,0-7.06-1.48A107.6,107.6,0,0,0,73.89,34.51a8,8,0,0,0-3.93,6L67.32,64.27q-1.56,1.49-3,3L40.54,70a8,8,0,0,0-6,3.94,107.71,107.71,0,0,0-10.87,26.25,8,8,0,0,0,1.49,7.06L40,125.84Q40,128,40,130.16L25.11,148.8a8,8,0,0,0-1.48,7.06,107.21,107.21,0,0,0,10.88,26.25,8,8,0,0,0,6,3.93l23.72,2.64q1.49,1.56,3,3L70,215.46a8,8,0,0,0,3.94,6,107.71,107.71,0,0,0,26.25,10.87,8,8,0,0,0,7.06-1.49L125.84,216q2.16.06,4.32,0l18.64,14.92a8,8,0,0,0,7.06,1.48,107.21,107.21,0,0,0,26.25-10.88,8,8,0,0,0,3.93-6l2.64-23.72q1.56-1.48,3-3L215.46,186a8,8,0,0,0,6-3.94,107.71,107.71,0,0,0,10.87-26.25,8,8,0,0,0-1.49-7.06Zm-16.1-6.5a73.93,73.93,0,0,1,0,8.68,8,8,0,0,0,1.74,5.48l14.19,17.73a91.57,91.57,0,0,1-6.23,15L187,173.11a8,8,0,0,0-5.1,2.64,74.11,74.11,0,0,1-6.14,6.14,8,8,0,0,0-2.64,5.1l-2.51,22.58a91.32,91.32,0,0,1-15,6.23l-17.74-14.19a8,8,0,0,0-5-1.75h-.48a73.93,73.93,0,0,1-8.68,0,8,8,0,0,0-5.48,1.74L100.45,215.8a91.57,91.57,0,0,1-15-6.23L82.89,187a8,8,0,0,0-2.64-5.1,74.11,74.11,0,0,1-6.14-6.14,8,8,0,0,0-5.1-2.64L46.43,170.6a91.32,91.32,0,0,1-6.23-15l14.19-17.74a8,8,0,0,0,1.74-5.48,73.93,73.93,0,0,1,0-8.68,8,8,0,0,0-1.74-5.48L40.2,100.45a91.57,91.57,0,0,1,6.23-15L69,82.89a8,8,0,0,0,5.1-2.64,74.11,74.11,0,0,1,6.14-6.14A8,8,0,0,0,82.89,69L85.4,46.43a91.32,91.32,0,0,1,15-6.23l17.74,14.19a8,8,0,0,0,5.48,1.74,73.93,73.93,0,0,1,8.68,0,8,8,0,0,0,5.48-1.74L155.55,40.2a91.57,91.57,0,0,1,15,6.23L173.11,69a8,8,0,0,0,2.64,5.1,74.11,74.11,0,0,1,6.14,6.14,8,8,0,0,0,5.1,2.64l22.58,2.51a91.32,91.32,0,0,1,6.23,15l-14.19,17.74A8,8,0,0,0,199.87,123.66Z"/></svg></span><span>Settings</span></button>
-        <button class="sidebar-item" id="themeQuick" role="menuitem"><span class="icon-wrap"><svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm8,16.37a86.4,86.4,0,0,1,16,3V212.67a86.4,86.4,0,0,1-16,3Zm32,9.26a87.81,87.81,0,0,1,16,10.54V195.83a87.81,87.81,0,0,1-16,10.54ZM40,128a88.11,88.11,0,0,1,80-87.63V215.63A88.11,88.11,0,0,1,40,128Zm160,50.54V77.46a87.82,87.82,0,0,1,0,101.08Z"/></svg></span><span id="themeQuickL">Theme</span></button>
+        <button class="sidebar-item" id="gear" role="menuitem"><span class="icon-wrap"><i class="ti ti-settings" aria-hidden="true" style="font-size:18px"></i></span><span>Settings</span></button>
+        <button class="sidebar-item" id="themeQuick" role="menuitem"><span class="icon-wrap"><i class="ti ti-contrast" aria-hidden="true" style="font-size:18px"></i></span><span id="themeQuickL">Theme</span></button>
         <hr>
-        <button class="sidebar-item" id="out" role="menuitem"><span class="icon-wrap"><svg width="18" height="18" viewBox="0 0 256 256" fill="currentColor"><path d="M120,216a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V40a8,8,0,0,1,8-8h64a8,8,0,0,1,0,16H56V208h56A8,8,0,0,1,120,216Zm109.66-93.66-40-40a8,8,0,0,0-11.32,11.32L204.69,120H112a8,8,0,0,0,0,16h92.69l-26.35,26.34a8,8,0,0,0,11.32,11.32l40-40A8,8,0,0,0,229.66,122.34Z"/></svg></span><span id="outl">Sign out</span></button>
+        <button class="sidebar-item" id="out" role="menuitem"><span class="icon-wrap"><i class="ti ti-logout" aria-hidden="true" style="font-size:18px"></i></span><span id="outl">Sign out</span></button>
       </div>
       <button class="sidebar-user" id="acct" type="button" aria-haspopup="menu" aria-expanded="false" title="Account">
         <div id="av" class="av">G</div>
         <span class="acct-text"><span id="who">Guest</span><span id="whoSub">Free plan</span></span>
-        <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M181.66,170.34a8,8,0,0,1,0,11.32l-48,48a8,8,0,0,1-11.32,0l-48-48a8,8,0,0,1,11.32-11.32L128,212.69l42.34-42.35A8,8,0,0,1,181.66,170.34Zm-96-84.68L128,43.31l42.34,42.35a8,8,0,0,0,11.32-11.32l-48-48a8,8,0,0,0-11.32,0l-48,48A8,8,0,0,0,85.66,85.66Z"/></svg>
+        <i class="ti ti-chevron-up-down" aria-hidden="true" style="font-size:18px"></i>
       </button>
     </div>
   </aside>
@@ -972,11 +981,11 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
   <main class="main">
     <header class="topbar">
       <button class="topbar-btn" id="menu" aria-label="Open sidebar">
-        <svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128ZM40,72H216a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16ZM216,184H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z"/></svg>
+        <i class="ti ti-menu-2" aria-hidden="true" style="font-size:20px"></i>
       </button>
       <h1 id="topTitle" class="top-title">New chat</h1>
       <button class="top-share" id="shareBtn" type="button" hidden>
-        <svg width="15" height="15" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216,112v96a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V112A16,16,0,0,1,56,96H80a8,8,0,0,1,0,16H56v96H200V112H176a8,8,0,0,1,0-16h24A16,16,0,0,1,216,112ZM93.66,69.66,120,43.31V136a8,8,0,0,0,16,0V43.31l26.34,26.35a8,8,0,0,0,11.32-11.32l-40-40a8,8,0,0,0-11.32,0l-40,40A8,8,0,0,0,93.66,69.66Z"/></svg>
+        <i class="ti ti-share" aria-hidden="true" style="font-size:15px"></i>
         Share
       </button>
     </header>
@@ -989,7 +998,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
       <div class="project-inner">
         <input id="projName" class="project-name" maxlength="80" aria-label="Project name" autocomplete="off">
         <button class="go" id="projNewChat" type="button">
-          <svg width="15" height="15" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"/></svg>
+          <i class="ti ti-plus" aria-hidden="true" style="font-size:15px"></i>
           New chat in project
         </button>
 
@@ -1031,13 +1040,13 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
           <div class="composer-left">
             <input type="file" id="file" accept="image/*,.pdf,.txt,.md,.csv,.json,.html,.htm,.css,.js,.ts,.jsx,.tsx,.py,.java,.c,.cpp,.cs,.go,.rs,.rb,.php,.sql,.xml,.yml,.yaml,.log" multiple hidden>
             <button type="button" class="composer-btn" id="att" aria-label="Attach photo or file">
-              <svg width="18" height="18" viewBox="0 0 256 256" fill="currentColor"><path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"/></svg>
+              <i class="ti ti-paperclip" aria-hidden="true" style="font-size:18px"></i>
             </button>
             <button type="button" class="composer-btn" id="imgBtn" aria-pressed="false" aria-label="Image generation" title="Turn on image generation">
-              <svg width="18" height="18" viewBox="0 0 256 256" fill="currentColor"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm0,16V158.75l-26.07-26.06a16,16,0,0,0-22.63,0l-20,20-44-44a16,16,0,0,0-22.62,0L40,149.37V56ZM40,172l52-52,80,80H40Zm176,28H194.63l-36-36,20-20L216,181.38V200ZM144,100a12,12,0,1,1,12,12A12,12,0,0,1,144,100Z"/></svg>
+              <i class="ti ti-photo" aria-hidden="true" style="font-size:18px"></i>
             </button>
             <button type="button" class="composer-btn" id="researchBtn" aria-pressed="false" aria-label="Deep Research" title="Turn on Deep Research">
-              <svg width="18" height="18" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24h0A104,104,0,1,0,232,128,104.12,104.12,0,0,0,128,24Zm88,104a87.61,87.61,0,0,1-3.33,24H174.16a157.44,157.44,0,0,0,0-48h38.51A87.61,87.61,0,0,1,216,128ZM102,168H154a115.11,115.11,0,0,1-26,45A115.27,115.27,0,0,1,102,168Zm-3.9-16a140.84,140.84,0,0,1,0-48h59.88a140.84,140.84,0,0,1,0,48ZM40,128a87.61,87.61,0,0,1,3.33-24H81.84a157.44,157.44,0,0,0,0,48H43.33A87.61,87.61,0,0,1,40,128ZM154,88H102a115.11,115.11,0,0,1,26-45A115.27,115.27,0,0,1,154,88Zm52.33,0H170.71a135.28,135.28,0,0,0-22.3-45.6A88.29,88.29,0,0,1,206.37,88ZM107.59,42.4A135.28,135.28,0,0,0,85.29,88H49.63A88.29,88.29,0,0,1,107.59,42.4ZM49.63,168H85.29a135.28,135.28,0,0,0,22.3,45.6A88.29,88.29,0,0,1,49.63,168Zm98.78,45.6a135.28,135.28,0,0,0,22.3-45.6h35.66A88.29,88.29,0,0,1,148.41,213.6Z"/></svg>
+              <i class="ti ti-world" aria-hidden="true" style="font-size:18px"></i>
               <span class="tool-label">Research</span>
             </button>
           </div>
@@ -1046,19 +1055,19 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
             <div class="effort">
               <button type="button" class="effort-btn" id="effort" aria-haspopup="menu" aria-expanded="false" aria-label="Model">
                 <span id="effortLevel">Spark</span>
-                <svg width="12" height="12" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"/></svg>
+                <i class="ti ti-chevron-down" aria-hidden="true" style="font-size:12px"></i>
               </button>
               <div class="effort-menu" id="effortMenu" role="menu" hidden>
                 <p>Choose which model answers.</p>
-                <button type="button" role="menuitemradio" data-effort="low"><span>Spark <small>Fast</small></span><svg class="tick" width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"/></svg></button>
-                <button type="button" role="menuitemradio" data-effort="high"><span>Auren <small>Smartest</small></span><svg class="tick" width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"/></svg></button>
+                <button type="button" role="menuitemradio" data-effort="low"><span>Spark <small>Fast</small></span><i class="tick ti ti-check" aria-hidden="true" style="font-size:16px"></i></button>
+                <button type="button" role="menuitemradio" data-effort="high"><span>Auren <small>Smartest</small></span><i class="tick ti ti-check" aria-hidden="true" style="font-size:16px"></i></button>
               </div>
             </div>
             <button type="button" class="composer-btn" id="mic" aria-label="Dictate">
-              <svg width="18" height="18" viewBox="0 0 256 256" fill="currentColor"><path d="M128,176a48.05,48.05,0,0,0,48-48V64a48,48,0,0,0-96,0v64A48.05,48.05,0,0,0,128,176ZM96,64a32,32,0,0,1,64,0v64a32,32,0,0,1-64,0Zm40,143.6V240a8,8,0,0,1-16,0V207.6A80.11,80.11,0,0,1,48,128a8,8,0,0,1,16,0,64,64,0,0,0,128,0,8,8,0,0,1,16,0A80.11,80.11,0,0,1,136,207.6Z"/></svg>
+              <i class="ti ti-microphone" aria-hidden="true" style="font-size:18px"></i>
             </button>
             <button type="button" class="send-btn" id="sendButton" aria-label="Send">
-              <svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor"><path d="M208.49,120.49a12,12,0,0,1-17,0L140,69V216a12,12,0,0,1-24,0V69L64.49,120.49a12,12,0,0,1-17-17l72-72a12,12,0,0,1,17,0l72,72A12,12,0,0,1,208.49,120.49Z"/></svg>
+              <i class="ti ti-arrow-up" aria-hidden="true" style="font-size:16px"></i>
             </button>
           </div>
         </div>
@@ -1103,7 +1112,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
               <input type="file" id="studyImageInput" accept="image/*" multiple hidden>
 
               <button type="button" class="study-black-btn" id="studyImageButton">
-                <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm0,16V158.75l-26.07-26.06a16,16,0,0,0-22.63,0l-20,20-44-44a16,16,0,0,0-22.62,0L40,149.37V56ZM40,172l52-52,80,80H40Zm176,28H194.63l-36-36,20-20L216,181.38V200ZM144,100a12,12,0,1,1,12,12A12,12,0,0,1,144,100Z"/></svg>
+                <i class="ti ti-photo" aria-hidden="true" style="font-size:18px"></i>
                 Image
               </button>
 
@@ -1159,13 +1168,13 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
     <div class="preview-head">
       <span class="preview-title" id="previewTitle">Preview</span>
       <button type="button" class="topbar-btn" id="previewReload" aria-label="Reload preview" title="Reload">
-        <svg width="18" height="18" viewBox="0 0 256 256" fill="currentColor"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z"/></svg>
+        <i class="ti ti-refresh" aria-hidden="true" style="font-size:18px"></i>
       </button>
       <button type="button" class="topbar-btn" id="previewDownload" aria-label="Download HTML file" title="Download">
-        <svg width="18" height="18" viewBox="0 0 256 256" fill="currentColor"><path d="M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40a8,8,0,0,0-11.32-11.32L136,124.69V32a8,8,0,0,0-16,0v92.69L93.66,98.34a8,8,0,0,0-11.32,11.32Z"/></svg>
+        <i class="ti ti-download" aria-hidden="true" style="font-size:18px"></i>
       </button>
       <button type="button" class="topbar-btn" id="previewClose" aria-label="Close preview" title="Close">
-        <svg width="18" height="18" viewBox="0 0 256 256" fill="currentColor"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>
+        <i class="ti ti-x" aria-hidden="true" style="font-size:18px"></i>
       </button>
     </div>
     <!-- No allow-same-origin: the page runs in an isolated origin and can't read Orion's storage or sign-in. -->
@@ -2141,7 +2150,7 @@ function chatRow(chat) {
   more.className = 'hd';
   more.setAttribute('aria-label', 'Options for ' + (chat.title || 'chat'));
   more.setAttribute('aria-haspopup', 'menu');
-  more.innerHTML = icon('<path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"/>');
+  more.innerHTML = icon('dots');
   more.onclick = event => { event.stopPropagation(); openRowMenu(chat, more, open); };
   row.append(open, more);
   return row;
@@ -2164,7 +2173,7 @@ function renderList() {
     row.className = 'hi';
     const entry = document.createElement('button');
     entry.className = 'ho sel priv';
-    entry.innerHTML = icon('<path d="M128,112a28,28,0,0,0-8,54.83V184a8,8,0,0,0,16,0V166.83A28,28,0,0,0,128,112Zm0,40a12,12,0,1,1,12-12A12,12,0,0,1,128,152Zm80-72H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96ZM208,208H48V96H208V208Z"/>') + '<span>Private chat</span>';
+    entry.innerHTML = icon('lock') + '<span>Private chat</span>';
     row.appendChild(entry);
     list.appendChild(row);
   }
@@ -2178,7 +2187,7 @@ function renderList() {
     add.className = 'hist-add';
     add.setAttribute('aria-label', 'New project');
     add.title = 'New project';
-    add.innerHTML = icon('<path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"/>');
+    add.innerHTML = icon('plus');
     add.onclick = () => createProject();
     head.appendChild(add);
     list.appendChild(head);
@@ -2189,7 +2198,7 @@ function renderList() {
       const start = document.createElement('button');
       start.className = 'ho proj';
       start.title = 'Group chats with shared instructions and files';
-      start.innerHTML = icon('<path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"/>') + '<span>New project</span>';
+      start.innerHTML = icon('plus') + '<span>New project</span>';
       start.onclick = () => createProject();
       row.appendChild(start);
       list.appendChild(row);
@@ -2199,7 +2208,7 @@ function renderList() {
       row.className = 'hi';
       const open = document.createElement('button');
       open.className = 'ho proj' + (document.body.dataset.view === 'project' && openProjectId === p.id ? ' sel' : '');
-      open.innerHTML = icon('<path d="M216,72H131.31L104,44.69A15.86,15.86,0,0,0,92.69,40H40A16,16,0,0,0,24,56V200.62A15.4,15.4,0,0,0,39.38,216H216.89A15.13,15.13,0,0,0,232,200.89V88A16,16,0,0,0,216,72ZM40,56H92.69l16,16H40ZM216,200H40V88H216Z"/>') + '<span></span>';
+      open.innerHTML = icon('folder') + '<span></span>';
       open.lastChild.textContent = p.name;
       open.title = p.name;
       open.onclick = () => showProject(p.id);
@@ -2207,7 +2216,7 @@ function renderList() {
       more.className = 'hd';
       more.setAttribute('aria-label', 'Options for ' + p.name);
       more.setAttribute('aria-haspopup', 'menu');
-      more.innerHTML = icon('<path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"/>');
+      more.innerHTML = icon('dots');
       more.onclick = event => { event.stopPropagation(); openProjectMenu(p, more, open); };
       row.append(open, more);
       list.appendChild(row);
@@ -2556,27 +2565,26 @@ async function deleteChat(chat) {
   }
 }
 
-// Phosphor icons (regular weight, 256-unit grid): https://phosphoricons.com
-const icon = path =>
-  '<svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">' + path + '</svg>';
+// Tabler icon webfont: https://tabler.io/icons
+const icon = name => '<i class="ti ti-' + name + '" aria-hidden="true"></i>';
 
 const MESSAGE_ACTIONS =
   '<button class="ab copy" title="Copy" aria-label="Copy">' +
-    icon('<path d="M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32ZM160,208H48V96H160Zm48-48H176V88a8,8,0,0,0-8-8H96V48H208Z"/>') +
+    icon('copy') +
     '<span>Copy</span></button>' +
   '<button class="ab regen" title="Regenerate" aria-label="Regenerate">' +
-    icon('<path d="M224,48V96a8,8,0,0,1-8,8H168a8,8,0,0,1,0-16h28.69L182.06,73.37a79.56,79.56,0,0,0-56.13-23.43h-.45A79.52,79.52,0,0,0,69.59,72.71,8,8,0,0,1,58.41,61.27a96,96,0,0,1,135,.79L208,76.69V48a8,8,0,0,1,16,0ZM186.41,183.29a80,80,0,0,1-112.47-.66L59.31,168H88a8,8,0,0,0,0-16H40a8,8,0,0,0-8,8v48a8,8,0,0,0,16,0V179.31l14.63,14.63A95.43,95.43,0,0,0,130,222.06h.53a95.36,95.36,0,0,0,67.07-27.33,8,8,0,0,0-11.18-11.44Z"/>') +
+    icon('refresh') +
     '<span>Regenerate</span></button>' +
   '<button class="ab spk" title="Read aloud" aria-label="Read aloud">' +
-    icon('<path d="M155.51,24.81a8,8,0,0,0-8.42.88L77.25,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H77.25l69.84,54.31A8,8,0,0,0,160,224V32A8,8,0,0,0,155.51,24.81ZM32,96H72v64H32ZM144,207.64,88,164.09V91.91l56-43.55Zm54-106.08a40,40,0,0,1,0,52.88,8,8,0,0,1-12-10.58,24,24,0,0,0,0-31.72,8,8,0,0,1,12-10.58ZM248,128a79.9,79.9,0,0,1-20.37,53.34,8,8,0,0,1-11.92-10.67,64,64,0,0,0,0-85.33,8,8,0,1,1,11.92-10.67A79.83,79.83,0,0,1,248,128Z"/>') +
+    icon('volume-2') +
     '<span>Read aloud</span></button>';
 
 const USER_ACTIONS =
   '<button class="ab copy" title="Copy" aria-label="Copy">' +
-    icon('<path d="M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32ZM160,208H48V96H160Zm48-48H176V88a8,8,0,0,0-8-8H96V48H208Z"/>') +
+    icon('copy') +
     '<span>Copy</span></button>' +
   '<button class="ab edit" title="Edit" aria-label="Edit">' +
-    icon('<path d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.68,147.31,64l24-24L216,84.68Z"/>') +
+    icon('pencil') +
     '<span>Edit</span></button>';
 
 // Reply actions are icon-only; the label lives in the tooltip and for screen readers,
@@ -2589,7 +2597,7 @@ function setActionLabel(button, label) {
   button.classList.toggle('say', label === 'Copied');
 }
 
-const CHEV = '<svg class="chev" width="12" height="12" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"/></svg>';
+const CHEV = '<i class="chev ti ti-chevron-right" aria-hidden="true"></i>';
 
 // What Orion did for a reply: short thinking lines, plus searches and pages that open to show their details.
 // thinking = { secs, steps: [{ t: 'think', text } | { t: 'search', q, results: [{ title, url }] } | { t: 'open', url, title } | { t: 'find', q }] }
@@ -2861,10 +2869,10 @@ function paintSend() {
   const hasText = !over && (!!(input && input.value.trim()) || pend.length > 0 || pendFiles.length > 0);
 
   if (busy) {
-    button.innerHTML = '<svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor"><path d="M216,56V200a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V56A16,16,0,0,1,56,40H200A16,16,0,0,1,216,56Z"/></svg>';
+    button.innerHTML = '<i class="ti ti-square" aria-hidden="true"></i>';
     button.classList.add('ready');
   } else {
-    button.innerHTML = '<svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor"><path d="M208.49,120.49a12,12,0,0,1-17,0L140,69V216a12,12,0,0,1-24,0V69L64.49,120.49a12,12,0,0,1-17-17l72-72a12,12,0,0,1,17,0l72,72A12,12,0,0,1,208.49,120.49Z"/></svg>';
+    button.innerHTML = '<i class="ti ti-arrow-up" aria-hidden="true"></i>';
     button.classList.toggle('ready', hasText);
   }
 }
