@@ -21,8 +21,8 @@
   <li><strong>Settings and notes:</strong> your theme, name, personality and notepad are stored only in your own browser.</li>
 </ul>
 
-<h2>Location for nearby answers</h2>
-<p>If you ask where you are or ask for a place nearby, Orion asks whether it may use your location. If you allow it, Orion requests a fresh browser estimate and only uses it when the browser reports an accuracy radius of 5 km or less. Orion rounds the coordinates to an approximate area and sends them to its API and web search provider for that request. Browser estimates can still be wrong; Orion should describe them as estimates, and you can enter a city or area instead. Coordinates are not added to your saved chat or memory. Your choice to allow or decline is remembered in this browser on this device; you can change it in Settings under Data &amp; privacy. Your browser may also ask for permission, which you can change in its site settings. Orion does not itself use your IP address to estimate your location.</p>
+<h2>Location from network IP</h2>
+<p>If you ask where you are or for a nearby place, Orion asks whether it may use an approximate location based on the IP address used for your request. Cloudflare provides Orion with a coarse city or region estimate; Orion's application code does not read or store your raw IP. Orion may send the city or region (not the raw IP) to its web search provider for that request. Cloudflare still processes the request IP to route traffic and provide this metadata. The estimate can be wrong, especially with a VPN, proxy, or ISP hub. You can type a city or region instead. Your choice is remembered in this browser on this device and can be changed under Settings → Data &amp; privacy. Orion does not use your device's GPS or browser geolocation.</p>
 
 <h2>How we use it</h2>
 <p>Only to run Orion: to sign you in, show your chat history, and generate replies. Your messages are sent to our AI provider (Groq) to produce a reply. We do not sell your data or use it for advertising.</p>

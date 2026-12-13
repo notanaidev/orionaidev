@@ -898,11 +898,11 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
   <div class="card location-card" role="dialog" aria-modal="true" aria-labelledby="locationConsentTitle" aria-describedby="locationConsentExplain">
     <div class="loc-head">
       <span class="loc-mark" aria-hidden="true"><svg viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A80,80,0,0,0,48,104c0,57.5,70.4,121.5,73.4,124.2a10,10,0,0,0,13.2,0C137.6,225.5,208,161.5,208,104A80,80,0,0,0,128,24Zm0,184.8C105.7,187.2,64,141.8,64,104a64,64,0,1,1,128,0C192,141.8,150.3,187.2,128,208.8ZM128,64a40,40,0,1,0,40,40A40,40,0,0,0,128,64Zm0,64a24,24,0,1,1,24-24A24,24,0,0,1,128,128Z"/></svg></span>
-      <h2 id="locationConsentTitle">Use your location?</h2>
+      <h2 id="locationConsentTitle">Use network-based location?</h2>
     </div>
-    <p id="locationConsentExplain">When you ask where you are or for places nearby, Orion can use your approximate location to answer.</p>
-    <div class="loc-details">Your coordinates are rounded to an approximate area and sent to Orion’s API and web search provider for this request. They aren’t added to your chat or memory.</div>
-    <p class="loc-remember">We’ll remember your choice on this device. Orion only checks your location when you send a location-related request. You can turn this off in Settings → Data &amp; privacy. Your browser may ask separately.</p>
+    <p id="locationConsentExplain">When you ask where you are or for places nearby, Orion can use an approximate city or region based on your connection IP.</p>
+    <div class="loc-details">Cloudflare uses the request IP to estimate a city or region. Orion reads only that estimate for this feature; it does not put your raw IP in chats or web searches. The estimate can be wrong, especially when using a VPN.</div>
+    <p class="loc-remember">We’ll remember your choice on this device. Orion only uses this estimate when you send a location-related request. You can turn it off in Settings → Data &amp; privacy.</p>
     <div class="loc-actions">
       <button type="button" class="alt" id="locationNotNow">Not now</button>
       <button type="button" class="go" id="locationRemember">Allow and remember</button>
@@ -3364,7 +3364,7 @@ function wantsNearbyLocation(text) {
   return /\b(near me|nearby|around me|close to me|closest|nearest|where am i(?: located)?|what city am i in|which city am i in|what town am i in|which town am i in|what is my location)\b/i.test(text || '');
 }
 
-const LOCATION_CONSENT_KEY = 'lz_location_consent_v1';
+const LOCATION_CONSENT_KEY = 'lz_location_consent_v2';
 let locationConsentResolve = null;
 let locationConsentReturnFocus = null;
 
@@ -3398,20 +3398,6 @@ function syncLocationConsentSettings() {
     ? 'Remembered as allowed on this device.'
     : 'Orion won’t use location until you allow it.';
   $('locationConsentToggle').textContent = allowed ? 'Turn off' : 'Ask again next time';
-}
-
-function requestNearbyLocation() {
-  if (!navigator.geolocation) return Promise.resolve(null);
-  return new Promise(resolve => navigator.geolocation.getCurrentPosition(
-    position => {
-      const { latitude, longitude, accuracy } = position.coords;
-      // A radius wider than 5 km is too vague for local recommendations; ask for a city instead.
-      if (!Number.isFinite(accuracy) || accuracy > 5000) return resolve(null);
-      resolve({ latitude, longitude });
-    },
-    () => resolve(null),
-    { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
-  ));
 }
 
 async function send(regenIndex = null) {
@@ -3560,12 +3546,11 @@ async function send(regenIndex = null) {
   if (researchOn) { researchOn = false; paintImage(); } // one report per click: each uses a lot of the free limits
   const firstSent = cur.messages.length - (sent.length - 1); // index in cur.messages of the first message sent
   const wantsNearby = !isRegen && wantsNearbyLocation(text);
-  let nearbyLocation = null;
+  let locationIpAllowed = false;
   let locationUnavailable = false;
   if (wantsNearby) {
-    const consent = await requestLocationConsent();
-    if (consent) nearbyLocation = await requestNearbyLocation();
-    locationUnavailable = !nearbyLocation;
+    locationIpAllowed = await requestLocationConsent();
+    locationUnavailable = !locationIpAllowed;
   }
 
   try {
@@ -3592,7 +3577,7 @@ async function send(regenIndex = null) {
           read_links: true,
           lang: navigator.language || undefined,
           research: research || undefined,
-          location: nearbyLocation || undefined,
+          location_ip_allowed: locationIpAllowed || undefined,
           location_unavailable: locationUnavailable || undefined
         },
         onModel: provider => { answeredBy = modelName(provider); },

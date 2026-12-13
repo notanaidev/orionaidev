@@ -3,6 +3,7 @@ import cors from "cors";
 import { createClient } from "@supabase/supabase-js";
 import { userDb, buildMemoryContext, extractRememberTags, sseTextCollector } from "./memory.js";
 import { linkNote, wikiSearch, tavilySearch, tavilyFetch } from "./links.js";
+import { getCloudflareApproximateLocation } from "./ip-location.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -618,14 +619,12 @@ app.post("/api/chat", requireUser, async (req, res) => {
   // Cross-chat memory: signed-in (non-guest) users who have it switched on.
   const chatId = typeof req.body?.chat_id === "string" ? req.body.chat_id.slice(0, 80) : null;
   const msgIndex = Number.isInteger(req.body?.msg_index) && req.body.msg_index >= 0 ? req.body.msg_index : null;
-  const rawLocation = req.body?.location;
-  const latitude = Number(rawLocation?.latitude), longitude = Number(rawLocation?.longitude);
-  const hasNearbyLocation = Number.isFinite(latitude) && latitude >= -90 && latitude <= 90 &&
-    Number.isFinite(longitude) && longitude >= -180 && longitude <= 180 && req.body?.location_unavailable !== true;
-  const nearbyCoordinates = hasNearbyLocation
-    ? { latitude: Math.round(latitude * 100) / 100, longitude: Math.round(longitude * 100) / 100 }
+  const locationIpAllowed = req.body?.location_ip_allowed === true;
+  const approximateIpLocation = locationIpAllowed
+    ? getCloudflareApproximateLocation(req.cloudflare?.cf)
     : null;
-  const locationUnavailable = req.body?.location_unavailable === true;
+  const hasIpLocation = Boolean(approximateIpLocation);
+  const locationUnavailable = req.body?.location_unavailable === true || (locationIpAllowed && !hasIpLocation);
   const useMemory = req.body?.memory === true && !req.user.is_anonymous;
   const db = useMemory ? userDb(supabaseUrl, supabaseKey, req.token) : null;
   let memoryInfo = null;
@@ -761,28 +760,33 @@ app.post("/api/chat", requireUser, async (req, res) => {
       searchUnavailable = true;
       return true;
     };
-    if (locationUnavailable && !hasNearbyLocation && messages[messages.length - 1]?.role === "user") {
-      messages.splice(messages.length - 1, 0, { role: "system", content: "The user asked for a nearby recommendation, but did not share their location or the browser could not provide it. Ask them for a city or area; do not guess where they are." });
+    if (locationUnavailable && !hasIpLocation && messages[messages.length - 1]?.role === "user") {
+      const note = locationIpAllowed
+        ? "The user opted in to approximate network location, but Cloudflare did not provide a city or region. Ask them to type a city or area; do not infer their location."
+        : "The user did not allow approximate network location. Ask them to type a city or area; do not infer their location.";
+      messages.splice(messages.length - 1, 0, { role: "system", content: note });
     }
-    // Use a coarse, one-time location only for the nearby search. Never add it to chat history or memory.
-    if (hasNearbyLocation) {
-      messages.splice(messages.length - 1, 0, { role: "system", content: "The location came from the browser and may be inaccurate. Treat it only as an estimate, not a confirmed fact. For questions asking where the user is, describe the result as an approximate browser estimate and invite them to correct the city or area if it is wrong. For nearby recommendations, do not claim the results are certainly near the user if the estimate appears inconsistent. Do not repeat raw coordinates unless asked." });
+    // Cloudflare supplies coarse IP-derived city/region metadata at the Worker edge.
+    // Only city-level metadata is used; the raw IP is never read by application code.
+    if (hasIpLocation) {
+      const ipLocationLabel = approximateIpLocation.label;
       const asksCurrentLocation = /\b(where am i(?: located)?|what city am i in|which city am i in|what town am i in|which town am i in|what is my location)\b/i.test(lastText);
-      const placeRequest = asksCurrentLocation ? "city or neighborhood" : lastText.replace(/\b(near me|nearby|around me|close to me|closest|nearest)\b/ig, "").trim() || "cafes";
-      const query = asksCurrentLocation
-        ? `what city or neighborhood is at coordinates ${nearbyCoordinates.latitude},${nearbyCoordinates.longitude}`
-        : `${placeRequest} near ${nearbyCoordinates.latitude},${nearbyCoordinates.longitude}`;
-      const displayQuery = asksCurrentLocation ? "approximate city or neighborhood at your current location" : "places near your current location";
-      if (!hasImages && !research && !coding && !tavilyDown) {
-        const found = await searchTavily(query, displayQuery, true);
+      messages.splice(messages.length - 1, 0, { role: "system", content:
+        `Cloudflare's approximate network location for this request is ${ipLocationLabel}. It is inferred from the connection IP and may reflect a VPN, proxy, or ISP hub rather than the user's actual city. Treat it as an estimate, never a confirmed location. For direct location questions, report only the approximate city or region and invite correction. Do not reveal or infer the raw IP address.` });
+      if (!asksCurrentLocation) {
+        const placeRequest = lastText.replace(/\b(near me|nearby|around me|close to me|closest|nearest)\b/ig, "").trim() || "cafes";
+        const query = `${placeRequest} near ${ipLocationLabel}`;
+        const found = !hasImages && !research && !coding && !tavilyDown
+          ? await searchTavily(query, "places near your approximate network location", true)
+          : false;
         if (found) nearbySearchUsed = true;
-      }
-      if (!nearbySearchUsed && messages[messages.length - 1]?.role === "user") {
-        messages.splice(messages.length - 1, 0, { role: "system", content: "The nearby search could not use the user's location this time. Ask them for a city or area; do not guess or send their coordinates to another provider." });
+        if (!nearbySearchUsed && messages[messages.length - 1]?.role === "user") {
+          messages.splice(messages.length - 1, 0, { role: "system", content: `The approximate area is ${ipLocationLabel}, but the nearby search did not return results. Say the search failed and ask if the user wants to try a different city or area. Do not invent nearby businesses.` });
+        }
       }
     }
     // Questions about things that change get searched straight away: models often think they already know.
-    if (!hasNearbyLocation && !locationUnavailable && !tavilyDown && !hasImages && !research && !coding && CURRENT_RE.test(lastText)) await searchTavily(await searchQueryFor(messages, lastText));
+    if (!hasIpLocation && !locationUnavailable && !tavilyDown && !hasImages && !research && !coding && CURRENT_RE.test(lastText)) await searchTavily(await searchQueryFor(messages, lastText));
 
     // If every model is rate-limited, wait the few seconds Groq asks for (max 8s) and try once more.
     for (let attempt = 0; attempt < 4 && !upstream; attempt++) {
