@@ -6,6 +6,7 @@
   "compatibility_flags": ["nodejs_compat"],
   "vars": {
     "SUPABASE_URL": "https://mgcduveyegbhzwqvlfuw.supabase.co",
-    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_HoK7PdbQNp_5Ghj8XBrQww_zIG6Y4bW"
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_HoK7PdbQNp_5Ghj8XBrQww_zIG6Y4bW",
+    "IMAGE_MODEL": "microsoft/mai-image-2.7-flash"
   }
 }
