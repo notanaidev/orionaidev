@@ -3343,7 +3343,7 @@ function fadeNew(root, chunks, now) {
 }
 
 function wantsNearbyLocation(text) {
-  return /\b(near me|nearby|around me|close to me|closest|nearest)\b/i.test(text || '');
+  return /\b(near me|nearby|around me|close to me|closest|nearest|where am i(?: located)?|what city am i in|which city am i in|what town am i in|which town am i in|what is my location)\b/i.test(text || '');
 }
 
 function requestNearbyLocation() {
