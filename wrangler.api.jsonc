@@ -1,0 +1,2 @@
+// Only used by package.json "build" to bundle cf-worker.js for Cloudflare Pages (see package.json "build").
+{ "name": "orion-api", "main": "cf-worker.js", "compatibility_date": "2026-11-01", "compatibility_flags": ["nodejs_compat"] }
