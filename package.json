@@ -5,11 +5,15 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "build": "rm -rf public && mkdir public && cp index.html privacy.html style.css manifest.webmanifest icon.svg icon-*.png public/ && wrangler deploy --dry-run --outdir /tmp/orion-api && cp /tmp/orion-api/cf-worker.js public/_worker.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",
     "cors": "^2.8.5",
-    "express": "^4.21.2"
+    "express": "^5.1.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
   }
 }
