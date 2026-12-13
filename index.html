@@ -1163,7 +1163,8 @@ const CFG = {
   SB_URL: 'https://mgcduveyegbhzwqvlfuw.supabase.co',
   SB_ANON: 'sb_publishable_HoK7PdbQNp_5Ghj8XBrQww_zIG6Y4bW',
   GOOGLE_CLIENT_ID: '714325712719-tc5qkb83j6p9nh0qkha00bek1ovfa9js.apps.googleusercontent.com',
-  API: 'https://orion-backend-5827.onrender.com/api/chat',
+  // Cloudflare Worker (never sleeps). Render (https://orion-backend-5827.onrender.com) runs the same code as a backup.
+  API: 'https://orion-api.penpying.workers.dev/api/chat',
   SYSTEM: 'You are Orion AI, created by notanaidev. Be direct and get to the point. Use emojis rarely. ' +
     'Be honest, not agreeable: don\'t flatter the user or praise their choices by default, and don\'t just go along with what they say. ' +
     'If they are wrong, or you disagree, say so plainly and explain why. When asked for an opinion, give a real one with its downsides. ' +
