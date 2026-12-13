@@ -4,6 +4,7 @@
   "main": "cf-worker.js",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
+  "keep_vars": true, // deploys keep variables added in the Cloudflare dashboard
   "vars": {
     "SUPABASE_URL": "https://mgcduveyegbhzwqvlfuw.supabase.co",
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_HoK7PdbQNp_5Ghj8XBrQww_zIG6Y4bW",

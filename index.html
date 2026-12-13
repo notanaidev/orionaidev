@@ -1244,11 +1244,11 @@ function saveName() {
   return sb('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ data: { call_name: prefs.name } }) }).catch(() => {});
 }
 
-// Cloudflare first. If it can't be reached or crashes (anything but one of Orion's own JSON errors), the same request goes to Render.
+// Cloudflare first. If it can't be reached or answers with a server error, the same request goes to Render.
 async function apiFetch(url, init) {
   try {
     const res = await fetch(url, init);
-    if (res.status < 500 || (res.headers.get('content-type') || '').includes('json')) return res;
+    if (res.status < 500) return res;
   } catch (err) {
     if (err.name === 'AbortError') throw err; // the user pressed stop
   }
