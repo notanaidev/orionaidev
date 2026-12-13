@@ -3403,9 +3403,14 @@ function syncLocationConsentSettings() {
 function requestNearbyLocation() {
   if (!navigator.geolocation) return Promise.resolve(null);
   return new Promise(resolve => navigator.geolocation.getCurrentPosition(
-    position => resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude }),
+    position => {
+      const { latitude, longitude, accuracy } = position.coords;
+      // A radius wider than 5 km is too vague for local recommendations; ask for a city instead.
+      if (!Number.isFinite(accuracy) || accuracy > 5000) return resolve(null);
+      resolve({ latitude, longitude });
+    },
     () => resolve(null),
-    { enableHighAccuracy: false, maximumAge: 300000, timeout: 10000 }
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
   ));
 }
 

@@ -766,6 +766,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     }
     // Use a coarse, one-time location only for the nearby search. Never add it to chat history or memory.
     if (hasNearbyLocation) {
+      messages.splice(messages.length - 1, 0, { role: "system", content: "The location came from the browser and may be inaccurate. Treat it only as an estimate, not a confirmed fact. For questions asking where the user is, describe the result as an approximate browser estimate and invite them to correct the city or area if it is wrong. For nearby recommendations, do not claim the results are certainly near the user if the estimate appears inconsistent. Do not repeat raw coordinates unless asked." });
       const asksCurrentLocation = /\b(where am i(?: located)?|what city am i in|which city am i in|what town am i in|which town am i in|what is my location)\b/i.test(lastText);
       const placeRequest = asksCurrentLocation ? "city or neighborhood" : lastText.replace(/\b(near me|nearby|around me|close to me|closest|nearest)\b/ig, "").trim() || "cafes";
       const query = asksCurrentLocation
