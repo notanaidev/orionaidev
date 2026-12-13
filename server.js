@@ -618,6 +618,14 @@ app.post("/api/chat", requireUser, async (req, res) => {
   // Cross-chat memory: signed-in (non-guest) users who have it switched on.
   const chatId = typeof req.body?.chat_id === "string" ? req.body.chat_id.slice(0, 80) : null;
   const msgIndex = Number.isInteger(req.body?.msg_index) && req.body.msg_index >= 0 ? req.body.msg_index : null;
+  const rawLocation = req.body?.location;
+  const latitude = Number(rawLocation?.latitude), longitude = Number(rawLocation?.longitude);
+  const hasNearbyLocation = Number.isFinite(latitude) && latitude >= -90 && latitude <= 90 &&
+    Number.isFinite(longitude) && longitude >= -180 && longitude <= 180 && req.body?.location_unavailable !== true;
+  const nearbyCoordinates = hasNearbyLocation
+    ? { latitude: Math.round(latitude * 100) / 100, longitude: Math.round(longitude * 100) / 100 }
+    : null;
+  const locationUnavailable = req.body?.location_unavailable === true;
   const useMemory = req.body?.memory === true && !req.user.is_anonymous;
   const db = useMemory ? userDb(supabaseUrl, supabaseKey, req.token) : null;
   let memoryInfo = null;
@@ -735,25 +743,41 @@ app.post("/api/chat", requireUser, async (req, res) => {
     let searchUnavailable = false; // no search tool this round: answer from searchNote (results fetched) or from memory
     let searchQuery = "", wikiNote = null, searchNote = null;
     let tavilyDown = !tavilyKey || cooling("tavily");
+    let nearbySearchUsed = false;
     let haveResults = false;       // results just arrived: go round once more so a model answers from them
-    const searchTavily = async query => {
-      const found = await tavilySearch(query, tavilyKey).catch(e => {
+    const searchTavily = async (query, displayQuery = query, ephemeral = false) => {
+      const found = await (ephemeral ? tavilyFetch(query, tavilyKey) : tavilySearch(query, tavilyKey)).catch(e => {
         console.error("tavily failed:", e.message);
         if (e.status === 432 || e.status === 433) coolUntil.set("tavily", Date.now() + 3600 * 1000); // out of credits
         return null;
       });
-      if (!found?.length) { if (found) console.error("tavily found nothing for:", query); tavilyDown = true; return false; }
-      searchNote = `Web search results for "${query}", fetched just now (today is ${new Date().toUTCString().slice(0, 16)}):\n\n` +
+      if (!found?.length) { if (found) console.error(ephemeral ? "nearby search found no results" : "tavily found nothing for:", ...(ephemeral ? [] : [query])); tavilyDown = true; return false; }
+      searchNote = `Web search results for "${displayQuery}", fetched just now (today is ${new Date().toUTCString().slice(0, 16)}):\n\n` +
         found.map(f => `[${f.title}](${f.url})\n${f.content}`).join("\n\n") +
         "\n\nAnswer from these results, not from memory or past chats. Trust official sites, Wikipedia and major outlets over aggregators and blogs; if results disagree or look old, say so. " +
         "Cite the pages you used as markdown links. Don't say you searched or that you were given results; just answer.";
-      events.push({ choices: [{ index: 0, delta: { executed_tools: [{ name: "browser.search", arguments: JSON.stringify({ query }),
+      events.push({ choices: [{ index: 0, delta: { executed_tools: [{ name: "browser.search", arguments: JSON.stringify({ query: displayQuery }),
         search_results: { results: found.map(f => ({ title: f.title, url: f.url })) } }] } }] });
       searchUnavailable = true;
       return true;
     };
+    if (locationUnavailable && !hasNearbyLocation && messages[messages.length - 1]?.role === "user") {
+      messages.splice(messages.length - 1, 0, { role: "system", content: "The user asked for a nearby recommendation, but did not share their location or the browser could not provide it. Ask them for a city or area; do not guess where they are." });
+    }
+    // Use a coarse, one-time location only for the nearby search. Never add it to chat history or memory.
+    if (hasNearbyLocation) {
+      const placeRequest = lastText.replace(/\b(near me|nearby|around me|close to me|closest|nearest)\b/ig, "").trim() || "cafes";
+      const query = `${placeRequest} near ${nearbyCoordinates.latitude},${nearbyCoordinates.longitude}`;
+      if (!hasImages && !research && !coding && !tavilyDown) {
+        const found = await searchTavily(query, "places near your current location", true);
+        if (found) nearbySearchUsed = true;
+      }
+      if (!nearbySearchUsed && messages[messages.length - 1]?.role === "user") {
+        messages.splice(messages.length - 1, 0, { role: "system", content: "The nearby search could not use the user's location this time. Ask them for a city or area; do not guess or send their coordinates to another provider." });
+      }
+    }
     // Questions about things that change get searched straight away: models often think they already know.
-    if (!tavilyDown && !hasImages && !research && !coding && CURRENT_RE.test(lastText)) await searchTavily(await searchQueryFor(messages, lastText));
+    if (!hasNearbyLocation && !locationUnavailable && !tavilyDown && !hasImages && !research && !coding && CURRENT_RE.test(lastText)) await searchTavily(await searchQueryFor(messages, lastText));
 
     // If every model is rate-limited, wait the few seconds Groq asks for (max 8s) and try once more.
     for (let attempt = 0; attempt < 4 && !upstream; attempt++) {
