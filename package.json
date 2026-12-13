@@ -7,7 +7,7 @@
     "start": "node server.js",
     "test": "node --test",
     "build": "rm -rf public && mkdir public && cp index.html privacy.html style.css manifest.webmanifest icon.svg icon-*.png public/",
-    "deploy:api": "wrangler deploy -c wrangler.api.jsonc"
+    "deploy:api": "node api-secrets.mjs | wrangler secret bulk -c wrangler.api.jsonc && wrangler deploy -c wrangler.api.jsonc"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",
