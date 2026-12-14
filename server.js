@@ -794,7 +794,15 @@ app.post("/api/chat", requireUser, async (req, res) => {
     }
     // Questions about things that change get searched straight away: models often think they already know.
     // Bypass the one-hour cache for time-sensitive questions so "today" is searched against the live index.
-    if (!hasIpLocation && !locationUnavailable && !tavilyDown && !hasImages && !research && !coding && CURRENT_RE.test(lastText)) await searchTavily(await searchQueryFor(messages, lastText), undefined, true);
+    if (!hasIpLocation && !locationUnavailable && !tavilyDown && !hasImages && !research && !coding && CURRENT_RE.test(lastText)) {
+      let query = await searchQueryFor(messages, lastText);
+      // "Wordle answer today" often returns yesterday's pages. Search by the explicit date instead.
+      if (/\bwordle\b/i.test(lastText) && /\b(today|answer|solution)\b/i.test(lastText)) {
+        const date = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" }).format(new Date());
+        query = `Wordle answer ${date}`;
+      }
+      await searchTavily(query, undefined, true);
+    }
 
     // If every model is rate-limited, wait the few seconds Groq asks for (max 8s) and try once more.
     for (let attempt = 0; attempt < 4 && !upstream; attempt++) {
