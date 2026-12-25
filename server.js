@@ -105,7 +105,7 @@ async function peekStream(body) {
     }
     // Models often say "Let me check…" before calling the search tool, so keep looking past a short preamble.
     // shortcut: a search call after 300 characters of answer is missed; such replies are rare.
-    if (!calling && (said.length > 300 || /"finish_reason":\s*"(stop|length)"/.test(text))) return { body: replay() };
+    if (!calling && (said.length > 300 || (said.trim() && /"finish_reason":\s*"(stop|length)"/.test(text)))) return { body: replay() };
     text = text.slice(text.lastIndexOf("\n") + 1);
   }
 }
