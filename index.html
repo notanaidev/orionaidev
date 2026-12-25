@@ -310,6 +310,7 @@ body.private .top-title{color:var(--betel)}
 .mc code,.study-result code,.study-chat-message code{font-family:var(--mono);font-size:.82em}
 .mc pre code,.study-result pre code,.study-chat-message pre code{background:none;padding:0;border:0}
 .mc :not(pre)>code,.study-result :not(pre)>code,.study-chat-message :not(pre)>code{background:var(--sunken);padding:2px 6px;border-radius:5px;border:1px solid var(--line)}
+.err-note button{background:none;border:0;padding:0;color:inherit;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
 .err-note{font-family:var(--sans);color:var(--err);background:var(--err-soft);font-size:13.5px;border-radius:var(--r-field);padding:9px 12px;margin:10px 0 0}
 .message.ai .mc>.t>p[style]{font-family:var(--sans);font-size:14px}
 
@@ -1226,12 +1227,12 @@ const CFG = {
 };
 
 const LIMITS = {
-  maxImages: 3,
+  maxImages: 10,
   maxImageBytes: 12 * 1024 * 1024,
   maxImageDim: 1280,
   historyTurns: 30,
   imageTurnWindow: 8,
-  imageBudget: 3
+  imageBudget: 3      // pictures per request (Groq allows 3); more photos are tiled into these
 };
 
 const GUEST = { id: 'guest', email: '', guest: true };
@@ -1561,6 +1562,7 @@ const Store = {
       return;
     }
 
+    chat.unsaved = 'saving'; // until the server has it, live sync must not drop it
     const res = await sb('/rest/v1/chats', {
       method: 'POST',
       headers: { Prefer: 'resolution=merge-duplicates' },
@@ -1573,8 +1575,12 @@ const Store = {
         pinned: !!chat.pinned,
         project_id: chat.project_id || null
       })
-    });
-    if (!res.ok) throw new Error('Could not save chat (' + res.status + ').');
+    }).catch(() => null);
+    if (!res?.ok) {
+      chat.unsaved = 'failed';
+      throw new Error('Could not save chat (' + (res?.status || 'offline') + ').');
+    }
+    delete chat.unsaved;
   },
 
   // Change a few fields without bumping updated_at, so pinning or renaming doesn't reorder the list.
@@ -1760,7 +1766,9 @@ if (window.marked) {
         const l = String(lang || '').trim().split(/\s+/)[0].toLowerCase();
         if (l === 'choices') { mdSlots.push(choiceCard(text, mdFinal)); return 'ORIONSLOT' + (mdSlots.length - 1) + 'X\n'; }
         return codeBlock(text, l);
-      }
+      },
+      // A picture loads by itself, so a page Orion read could use one to send private details out. Links need a click.
+      image: ({ href, text }) => '<a href="' + escAttr(href) + '">' + esc(text || 'Image') + '</a>'
     }
   });
 }
@@ -1851,7 +1859,7 @@ function md(src, final = true) {
   let html = marked.parse(text)
     .replace(/<table>/g, '<div class="table-wrap"><table>')
     .replace(/<\/table>/g, '</table></div>');
-  html = DOMPurify.sanitize(html, { FORBID_TAGS: ['style', 'form', 'textarea', 'select'], FORBID_ATTR: ['style'] });
+  html = DOMPurify.sanitize(html, { FORBID_TAGS: ['style', 'form', 'textarea', 'select', 'img', 'svg'], FORBID_ATTR: ['style', 'src', 'srcset', 'poster', 'background'] });
   const slots = mdSlots;
   return html
     .replace(/<p>ORIONSLOT(\d+)X<\/p>/g, (_, i) => slots[i] || '')
@@ -1988,7 +1996,7 @@ async function stream(messages, onDelta, signal, opts = {}) {
       'Content-Type': 'application/json',
       Authorization: 'Bearer ' + (session?.access_token || guestToken)
     },
-    body: JSON.stringify({ messages, ...(opts.extra || {}) })
+    body: JSON.stringify({ messages, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(opts.extra || {}) })
   });
 
   let res = await request();
@@ -2856,9 +2864,37 @@ function renderThread() {
     }
   });
   markAnsweredChoices();
+  paintUnsaved();
 
   $('chatView').scrollTop = $('chatView').scrollHeight;
 }
+
+// Under the last message when the chat couldn't be saved, with a way to try again.
+function paintUnsaved() {
+  $('unsaved')?.remove();
+  const chat = cur;
+  if (chat?.unsaved !== 'failed' || ctrl) return;
+  const note = document.createElement('p');
+  note.id = 'unsaved';
+  note.className = 'err-note';
+  note.setAttribute('role', 'alert');
+  note.textContent = 'This chat isn\u2019t saved. If you close Orion now, you\u2019ll lose it. ';
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.textContent = 'Try again';
+  retry.onclick = async () => {
+    retry.disabled = true;
+    await Store.save(chat).catch(console.error);
+    paintUnsaved();
+  };
+  note.append(retry);
+  $('messages').append(note);
+  note.scrollIntoView({ block: 'nearest' });
+}
+window.addEventListener('online', async () => {
+  for (const chat of chats.filter(c => c.unsaved === 'failed' && !chatBusy(c))) await Store.save(chat).catch(console.error);
+  paintUnsaved();
+});
 
 // Image toggle: a filled chip and its own placeholder make it obvious when pictures are on.
 function paintImage() {
@@ -3324,7 +3360,34 @@ function summaryStart() {
   return { at: 0, text: '' };
 }
 
-function apiMessages() {
+// Groq reads at most 3 pictures per request, so extra photos are tiled, with numbers, into that many sheets.
+async function tilePhotos(photos, sheets) {
+  if (photos.length <= sheets) return photos;
+  const imgs = await Promise.all(photos.map(src => { const img = new Image(); img.src = src; return img.decode().then(() => img); }));
+  const per = Math.ceil(imgs.length / sheets), cols = Math.ceil(Math.sqrt(per)), rows = Math.ceil(per / cols), cell = Math.floor(1536 / cols);
+  const out = [];
+  for (let at = 0; at < imgs.length; at += per) {
+    const canvas = document.createElement('canvas');
+    canvas.width = cols * cell;
+    canvas.height = rows * cell;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    imgs.slice(at, at + per).forEach((img, i) => {
+      const x = (i % cols) * cell, y = Math.floor(i / cols) * cell, scale = Math.min((cell - 8) / img.width, (cell - 8) / img.height);
+      ctx.drawImage(img, x + (cell - img.width * scale) / 2, y + (cell - img.height * scale) / 2, img.width * scale, img.height * scale);
+      ctx.fillStyle = '#000';
+      ctx.fillRect(x, y, 64, 48);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 34px sans-serif';
+      ctx.fillText(String(at + i + 1), x + 12, y + 36);
+    });
+    out.push(canvas.toDataURL('image/jpeg', 0.8));
+  }
+  return out;
+}
+
+async function apiMessages() {
   const recent = cur.messages.slice(summaryStart().at).slice(-LIMITS.historyTurns);
   const imageCutoff = Math.max(0, recent.length - LIMITS.imageTurnWindow);
 
@@ -3340,13 +3403,14 @@ function apiMessages() {
       imageBudget > 0;
 
     if (canAttachImages) {
-      const used = message.images.slice(0, imageBudget);
+      const used = await tilePhotos(message.images, imageBudget);
       imageBudget -= used.length;
 
       collected.push({
         role: 'user',
         content: [
-          { type: 'text', text: withFiles(message) || 'What is in this image?' },
+          { type: 'text', text: (withFiles(message) || (message.images.length > 1 ? 'What is in these images?' : 'What is in this image?')) +
+            (used.length < message.images.length ? '\n\n[The ' + message.images.length + ' photos are tiled into ' + used.length + ' picture(s). The number in the corner of each tile is its photo number.]' : '') },
           ...used.map(src => ({ type: 'image_url', image_url: { url: src } }))
         ]
       });
@@ -3571,7 +3635,7 @@ async function send(regenIndex = null) {
   setBusy(true);
 
   const earlier = summaryStart();
-  const sent = apiMessages();
+  const sent = await apiMessages();
   const research = researchOn && !user.guest;
   if (researchOn) { researchOn = false; paintImage(); } // one report per click: each uses a lot of the free limits
   const firstSent = cur.messages.length - (sent.length - 1); // index in cur.messages of the first message sent
@@ -3720,6 +3784,7 @@ async function send(regenIndex = null) {
     if (!cur.private) await Store.save(cur);
   } catch (err) {
     console.error(err);
+    paintUnsaved();
   }
 
   if (maybeAutoTitle && accumulated && !wasGuest) generateTitle(cur);
@@ -5045,7 +5110,7 @@ async function syncRows(table, id, deleted) {
   try {
     if (table !== 'projects') {
       const rows = deleted ? [] : await Store.load(filter);
-      const keep = id ? (c => c.id !== id || c === cur || rows.length) : (c => c === cur || rows.some(r => r.id === c.id));
+      const keep = id ? (c => c.id !== id || c === cur || c.unsaved || rows.length) : (c => c === cur || c.unsaved || rows.some(r => r.id === c.id));
       const before = chats.length;
       chats = chats.filter(keep); // removed elsewhere (the open chat stays until you leave it)
       for (const row of rows) changed = mergeRows(chats, row, chatBusy) || changed;

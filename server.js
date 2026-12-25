@@ -3,6 +3,7 @@ import cors from "cors";
 import { createClient } from "@supabase/supabase-js";
 import { userDb, buildMemoryContext, extractRememberTags, sseTextCollector } from "./memory.js";
 import { linkNote, wikiSearch, tavilySearch, tavilyFetch } from "./links.js";
+import { isCoding, dateIn } from "./intent.js";
 import { getCloudflareApproximateLocation, locationFallbackMessage } from "./ip-location.js";
 
 const app = express();
@@ -31,7 +32,8 @@ const speechifyVoice = process.env.SPEECHIFY_VOICE || "chase"; // young American
 const TIERS = { low: "openai/gpt-oss-120b", high: "qwen/qwen3.8-27b" };
 
 // The chosen tier's model answers first; OpenRouter, then the other Groq models, take over when it's out of free use.
-function providers(hasImages, small = false, effort = "low") {
+// Code goes to Qwen, then gpt-oss-120b; both have room for a whole file.
+function providers(hasImages, small = false, effort = "low", coding = false) {
   const groqModels = small ? ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
     : hasImages ? ["qwen/qwen3.8-27b"] // the only Groq model that reads images
     : [...new Set([TIERS[effort] || TIERS.low, "openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"])];
@@ -45,13 +47,13 @@ function providers(hasImages, small = false, effort = "low") {
       model,
       web,
       handoff: !small && model.startsWith("qwen/"),
-      cap: model.startsWith("qwen/") ? 1000 : undefined, // Groq refuses Qwen requests asking for more than its 1,000 output tokens a minute
+      cap: model.startsWith("qwen/") && !coding ? 1000 : undefined, // Groq refuses Qwen requests asking for more than its 1,000 output tokens a minute
       extra: model.startsWith("qwen/") ? { reasoning_format: "hidden" } : web ? { tools: [{ type: "browser_search" }], tool_choice: "auto" } : {}
     };
   });
   // Not for small jobs like memory, to save OpenRouter's daily requests.
   if (openrouterKey && !small) for (const model of [...openrouterModels].reverse())
-    list.splice(effort === "high" ? 0 : 1, 0, { name: "OpenRouter", url: "https://openrouter.ai/api/v1/chat/completions", key: openrouterKey, model, handoff: true,
+    list.splice(coding ? 2 : effort === "high" ? 0 : 1, 0, { name: "OpenRouter", url: "https://openrouter.ai/api/v1/chat/completions", key: openrouterKey, model, handoff: true,
       extra: { reasoning: { effort: "low", exclude: true } } }); // some free models think for minutes otherwise
   return list;
 }
@@ -212,8 +214,7 @@ async function foldHistory(rest, summary) {
   return { text: text.trim().slice(0, 3000), count };
 }
 
-// ---- Coding: Qwen 3.8 (Auren) is by far the strongest coder available, so code requests go to it first ----
-const CODE_RE = /```|\b(code|coding|program|script|function|html|css|javascript|typescript|python|java|c\+\+|c#|rust|golang|sql|regex|debug|exception|stack ?trace|compile|refactor|algorithm|leetcode|luau?|react|node\.?js)\b|\b(make|build|create|write|program|design)\b[^.?!]{0,40}\b(game|app|website|web ?page|landing page|bot|calculator|extension|tool)\b/i;
+// ---- Coding: Qwen 3.8 is by far the strongest coder available, so code requests go to it first (see providers) ----
 // Asks for something long (an essay, story, report, "1500 words"): give the reply the big budget so it isn't cut off mid-sentence.
 const LONG_RE = /\b(essays?|articles?|stor(y|ies)|reports?|chapters?|in[- ]depth|detailed|thorough|comprehensive|long (?:story|essay|answer|explanation|article|post|letter|list)|\d{3,5}[- ]?words?)\b/i;
 const CODE_NOTE = "This is a coding request. Write complete, working code with no placeholders, TODOs or \"rest stays the same\" gaps, and check it for bugs before answering. " +
@@ -586,6 +587,8 @@ app.post("/api/chat", requireUser, async (req, res) => {
     Array.isArray(m.content) &&
     m.content.some(part => part.type === "image_url")
   );
+  // An earlier photo still needs a model that can see, but only a photo in the latest message rules out searching.
+  const newImages = Array.isArray(messages.at(-1).content) && messages.at(-1).content.some(part => part.type === "image_url");
 
   // Long chats: the page sends the running summary plus the messages after it; fold more when that grows.
   const events = []; // sent to the page once the stream starts
@@ -654,6 +657,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
   };
   const sendEvent = event => { if (!res.destroyed) res.write("data: " + JSON.stringify(event) + "\n\n"); };
 
+  const today = dateIn(req.body?.tz);
   const research = req.body?.research === true;
   // Study tools that must reply with bare JSON: no guide (its follow-up links break the JSON) and no search tool
   // (gpt-oss tends to send the JSON as a broken tool call instead of as the reply).
@@ -669,10 +673,10 @@ app.post("/api/chat", requireUser, async (req, res) => {
     res.write("data: [DONE]\n\n");
     return res.end();
   }
-  const coding = !research && !hasImages && CODE_RE.test(lastText);
+  const coding = !research && !hasImages && isCoding(lastText);
   if (coding) messages.splice(messages.length - 1, 0, { role: "system", content: CODE_NOTE });
   if (coding || (!research && !plain && LONG_RE.test(lastText))) {
-    const promptTokens = Math.ceil(JSON.stringify(messages).length / 3.5);
+    const promptTokens = Math.ceil((JSON.stringify(messages).length + ORION_GUIDE.length) / 3.8);
     maxTokens = Math.max(maxTokens, Math.min(6000, 7600 - promptTokens));
   }
   if (research) {
@@ -724,7 +728,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
 
   const webNote = {
     role: "system",
-    content: `You can search the web. Today is ${new Date().toUTCString().slice(0, 16)}. Your training data is out of date, so search whenever the answer could ` +
+    content: `You can search the web. Today is ${today}. Your training data is out of date, so search whenever the answer could ` +
       "have changed since then (who holds a role or plays for a team, sports, news, prices, releases, anything \"current\" or \"latest\") or you aren't sure of a fact; " +
       "answer timeless questions directly. Never say you will search or check: either search right away or answer. " + SEARCH_GUIDE +
       " If you search, end with the sources you used as markdown links, e.g. [Site name](https://…)."
@@ -758,7 +762,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
         return null;
       });
       if (!found?.length) { if (found) console.error(ephemeral ? "nearby search found no results" : "tavily found nothing for:", ...(ephemeral ? [] : [query])); tavilyDown = true; return false; }
-      searchNote = `Web search results for "${displayQuery}", fetched just now (today is ${new Date().toUTCString().slice(0, 16)}):\n\n` +
+      searchNote = `Web search results for "${displayQuery}", fetched just now (today is ${today}):\n\n` +
         found.map(f => `[${f.title}](${f.url})\n${f.content}`).join("\n\n") +
         "\n\nAnswer from these results, not from memory or past chats. For answers tied to a particular date (such as a daily puzzle), use a page that explicitly matches today's date. If sources disagree or a result does not establish the requested date, say you can't verify the answer instead of repeating an older result. Trust official sites and pages that state the requested date over generic answer aggregators. " +
         "Cite the pages you used as markdown links. Don't say you searched or that you were given results; just answer.";
@@ -783,7 +787,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
       if (!asksCurrentLocation) {
         const placeRequest = lastText.replace(/\b(near me|nearby|around me|close to me|closest|nearest)\b/ig, "").trim() || "cafes";
         const query = `${placeRequest} near ${ipLocationLabel}`;
-        const found = !hasImages && !research && !coding && !tavilyDown
+        const found = !newImages && !research && !coding && !tavilyDown
           ? await searchTavily(query, "places near your approximate network location", true)
           : false;
         if (found) nearbySearchUsed = true;
@@ -794,11 +798,11 @@ app.post("/api/chat", requireUser, async (req, res) => {
     }
     // Questions about things that change get searched straight away: models often think they already know.
     // Bypass the one-hour cache for time-sensitive questions so "today" is searched against the live index.
-    if (!hasIpLocation && !locationUnavailable && !tavilyDown && !hasImages && !research && !coding && CURRENT_RE.test(lastText)) {
+    if (!hasIpLocation && !locationUnavailable && !tavilyDown && !newImages && !research && !coding && CURRENT_RE.test(lastText)) {
       let query = await searchQueryFor(messages, lastText);
       // "Wordle answer today" often returns yesterday's pages. Search by the explicit date instead.
       if (/\bwordle\b/i.test(lastText) && /\b(today|answer|solution)\b/i.test(lastText)) {
-        const date = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" }).format(new Date());
+        const date = dateIn(req.body?.tz, { month: "long", day: "numeric", year: "numeric" });
         query = `Wordle answer ${date}`;
       }
       await searchTavily(query, undefined, true);
@@ -824,15 +828,15 @@ app.post("/api/chat", requireUser, async (req, res) => {
       else if (waitMs) await sleep(waitMs);
       else break;
     }
-    for (const p of providers(hasImages, false, coding ? "high" : effort)) {
+    for (const p of providers(hasImages, false, coding ? "high" : effort, coding)) {
       if (mustSearch && !p.web) continue;
       const asTool = p.handoff || (!tavilyDown && p.web); // gets Orion's web_search tool instead of Groq's browser
       if (p.name === "Groq" && cooling(p.model)) continue; // out of free use for now
       try {
-        const canSearch = !hasImages && !searchUnavailable && !research && !coding && !plain; // code answers don't need a web search
+        const canSearch = !newImages && !searchUnavailable && !research && !coding && !plain; // code answers don't need a web search
         const note = !asTool ? null : searchUnavailable
             ? searchNote || wikiNote || "Web search is unavailable right now. Answer from what you know and say that it may be out of date."
-            : canSearch ? `Today is ${new Date().toUTCString().slice(0, 16)}. You have a web_search tool and your training data is out of date: call it whenever the answer could have changed since then (who holds a role or plays for a team, sports, news, prices, releases, anything "current" or "latest") or you aren't sure of a fact, and answer timeless questions directly. Never say you will search or check: call the tool right away or answer.` : null;
+            : canSearch ? `Today is ${today}. You have a web_search tool and your training data is out of date: call it whenever the answer could have changed since then (who holds a role or plays for a team, sports, news, prices, releases, anything "current" or "latest") or you aren't sure of a fact, and answer timeless questions directly. Never say you will search or check: call the tool right away or answer.` : null;
         const body = asTool ? {
           model: p.model,
           messages: withGuide(note ? beforeLast(outgoing, { role: "system", content: note }) : outgoing),
@@ -952,17 +956,13 @@ app.post("/api/chat", requireUser, async (req, res) => {
     }
     await forward(partial.trim());
 
+    // Facts Orion chose to remember in its reply (<remember> tags). Saved before the reply ends: Cloudflare stops all work after that.
+    if (db) await Promise.all(extractRememberTags(collected.text()).map(m =>
+      db.rpc("save_memory", { p_content: m.content, p_category: m.category, p_chat_id: chatId, p_msg_idx: msgIndex === null ? null : msgIndex + 1 })
+        .then(({ error }) => error && console.error("save_memory (tag):", error.message), e => console.error("save_memory (tag):", e.message))));
     await narrator.finish();
     if (done) send("data: [DONE]\n\n");
     if (!res.destroyed) res.end();
-
-    // Facts Orion chose to remember in its reply (<remember> tags), saved after the stream ends.
-    if (db) {
-      for (const m of extractRememberTags(collected.text())) {
-        db.rpc("save_memory", { p_content: m.content, p_category: m.category, p_chat_id: chatId, p_msg_idx: msgIndex === null ? null : msgIndex + 1 })
-          .then(({ error }) => error && console.error("save_memory (tag):", error.message));
-      }
-    }
   } catch (error) {
     if (error.name === "AbortError") return;
 
