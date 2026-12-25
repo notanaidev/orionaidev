@@ -89,7 +89,7 @@ async function peekStream(body) {
     if (next === "late") { chunks.return?.().catch(() => {}); return { slow: true }; }
     const { value, done } = next;
     if (done) {
-      if (!calling) return { body: replay() };
+      if (!calling) return said.trim() ? { body: replay() } : { empty: true };
       let query = "";
       try { query = String(JSON.parse(args || "{}").query || ""); } catch {}
       return { search: true, query };
@@ -872,6 +872,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
         if (r.ok && r.body && asTool) {
           const peek = await peekStream(r.body);
           if (peek.slow) { console.error(`${p.name} ${p.model} too slow, trying the next model`); continue; }
+          if (peek.empty) { console.error(`${p.name} ${p.model} sent an empty reply, trying the next model`); continue; }
           if (peek.search && !canSearch) { console.error(`${p.name} ${p.model} searched when it shouldn't, trying the next model`); continue; }
           if (peek.search) {
             searchQuery = peek.query || textOf(messages[messages.length - 1] || {}).slice(0, 200);

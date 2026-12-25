@@ -1232,7 +1232,7 @@ const LIMITS = {
   maxImageDim: 1280,
   historyTurns: 30,
   imageTurnWindow: 8,
-  imageBudget: 3      // pictures per request (Groq allows 3); more photos are tiled into these
+  imageBudget: 2      // pictures per request; more photos are tiled into these
 };
 
 const GUEST = { id: 'guest', email: '', guest: true };
@@ -3360,11 +3360,11 @@ function summaryStart() {
   return { at: 0, text: '' };
 }
 
-// Groq reads at most 3 pictures per request, so extra photos are tiled, with numbers, into that many sheets.
+// Groq's free plan refuses 3 pictures in one request (2 are fine at any size), so extra photos are tiled, with numbers, into sheets.
 async function tilePhotos(photos, sheets) {
   if (photos.length <= sheets) return photos;
   const imgs = await Promise.all(photos.map(src => { const img = new Image(); img.src = src; return img.decode().then(() => img); }));
-  const per = Math.ceil(imgs.length / sheets), cols = Math.ceil(Math.sqrt(per)), rows = Math.ceil(per / cols), cell = Math.floor(1536 / cols);
+  const per = Math.ceil(imgs.length / sheets), cols = Math.ceil(Math.sqrt(per)), rows = Math.ceil(per / cols), cell = Math.floor(2048 / cols);
   const out = [];
   for (let at = 0; at < imgs.length; at += per) {
     const canvas = document.createElement('canvas');
