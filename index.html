@@ -3429,7 +3429,7 @@ function fadeNew(root, chunks, now) {
 }
 
 // Does this message need to know where the user is? "Closest planet" and "weather in Paris" don't.
-const NEAR_ME = /\b(near (me|here)|nearby|around (me|here)|close to me|in my (area|city|town|neighbou?rhood)|(closest|nearest) (?!(planet|star|galaxy|whole|integer|number|ten|tenth|hundred|thousand|cent|dollar|relative|friend|to (?!me\b|here\b)))|where am i|(what|which) (city|town) am i in|what('?s| is) my location)\b/i;
+const NEAR_ME = /\b(near (me|here)|nearby|around (me|here)|close to me|in my (area|city|town|neighbou?rhood)|(closest|nearest) (?!(planet|star|galaxy|whole|integer|number|ten|tenth|hundred|thousand|cent|dollar|relative|friend|to (?!me\b|here\b)))|where am i|(what|which) (city|town) am i in|what(['\u2019]?s| is) my location)\b/i;
 const WEATHER = /\b(weather|forecast|umbrella|raining|snowing|(will|is) it (going to |gonna )?(rain|snow)|(hot|cold|warm) outside|temperature outside)\b/i;
 const WEATHER_WORDS = new Set("what whats what's how hows how's is it will going to gonna the a an be like look looking weather forecast rain raining snow snowing umbrella temperature hot cold warm outside do does i need should bring wear take jacket coat today tonight tomorrow now right this next week weekend morning afternoon evening hour hours days day later please tell me show check for on in at my area here monday tuesday wednesday thursday friday saturday sunday and or hey hi orion".split(' '));
 function wantsNearbyLocation(text) {

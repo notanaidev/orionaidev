@@ -761,7 +761,6 @@ app.post("/api/chat", requireUser, async (req, res) => {
   try {
     let upstream = null;
     let provider = null;
-    const outgoing = trimHistory(messages);
     // First, so Groq caches it. Small jobs (chat titles ask for <= 300 tokens) skip it: they'd pay for it uncached.
     const withGuide = list => small || plain ? list : [{ role: "system", content: ORION_GUIDE }, ...list];
     let waitMs = 0;
@@ -780,7 +779,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
         return null;
       });
       if (!found?.length) { if (found) console.error("search found nothing"); tavilyDown = true; return false; }
-      searchNote = `Web search results for "${displayQuery}", fetched just now (today is ${today}):\n\n` +
+      searchNote = `Web search results for "${query}", fetched just now (today is ${today}):\n\n` +
         found.map(f => `[${f.title}](${f.url})\n${f.content}`).join("\n\n") +
         "\n\nAnswer from these results, not from memory or past chats. Many pages online are out of date: for anything \"last\", \"latest\" or \"current\", compare the dates in the results, use the most recent one up to today, and give its date. If the newest result is clearly old, say the answer may have changed since then. For answers tied to a particular date (such as a daily puzzle), use a page that explicitly matches today's date. If sources disagree or a result does not establish the requested date, say you can't verify the answer instead of repeating an older result. Trust official sites and pages that state the requested date over generic answer aggregators. " +
         "Cite the pages you used as markdown links. Don't say you searched or that you were given results; just answer.";
@@ -799,7 +798,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     // Only city-level metadata is used; the raw IP is never read by application code.
     if (hasIpLocation) {
       const ipLocationLabel = deviceCity || approximateIpLocation.label;
-      const asksCurrentLocation = /\b(where am i(?: located)?|what city am i in|which city am i in|what town am i in|which town am i in|what is my location)\b/i.test(lastText);
+      const asksCurrentLocation = /\b(where am i(?: located)?|what city am i in|which city am i in|what town am i in|which town am i in|what(?:['’]?s| is) my location)\b/i.test(lastText);
       messages.splice(messages.length - 1, 0, { role: "system", content: deviceCity
         ? `The user allowed their device's location for this message: they are in ${deviceCity}. Use it as fact, and name the city in your answer.`
         : `Cloudflare's approximate network location for this request is ${ipLocationLabel}. It is inferred from the connection IP and may reflect a VPN, proxy, or ISP hub rather than the user's actual city. Treat it as an estimate, never a confirmed location. For direct location questions, report only the approximate city or region and invite correction. Do not reveal or infer the raw IP address.` });
@@ -827,6 +826,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
       await searchTavily(query, undefined, true);
     }
 
+    const outgoing = trimHistory(messages); // after the location notes above, or the model never sees them
     // If every model is rate-limited, wait the few seconds Groq asks for (max 8s) and try once more.
     for (let attempt = 0; attempt < 4 && !upstream; attempt++) {
     if (attempt) {
