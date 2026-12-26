@@ -4,7 +4,6 @@ import { createClient } from "@supabase/supabase-js";
 import { userDb, buildMemoryContext, extractRememberTags, sseTextCollector } from "./memory.js";
 import { linkNote, wikiSearch, tavilySearch, tavilyFetch } from "./links.js";
 import { isCoding, isHard, dateIn, freshQuery } from "./intent.js";
-import { cleanLocationPart, getCloudflareApproximateLocation, locationFallbackMessage } from "./ip-location.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -547,6 +546,14 @@ function languageNote(tag, text = "") {
   return "Reply in the same language as the user's latest message below.";
 }
 
+const LOCATION_PROBLEMS = {
+  __proto__: null, // the key comes from the request
+  off: "they can turn on location under Settings → Data & privacy.",
+  blocked: "their browser or device is blocking location for Orion; they can allow it in the browser's site settings.",
+  failed: "their device couldn't work out where it is this time.",
+  old: "this page is an old version of Orion; refreshing it lets Orion find their city."
+};
+
 app.post("/api/chat", requireUser, async (req, res) => {
   if (!groqApiKey && !openrouterKey) {
     return res.status(500).json({ error: "No AI provider is configured. Add OPENROUTER_API_KEY or GROQ_API_KEY on Render." });
@@ -638,14 +645,11 @@ app.post("/api/chat", requireUser, async (req, res) => {
   // Cross-chat memory: signed-in (non-guest) users who have it switched on.
   const chatId = typeof req.body?.chat_id === "string" ? req.body.chat_id.slice(0, 80) : null;
   const msgIndex = Number.isInteger(req.body?.msg_index) && req.body.msg_index >= 0 ? req.body.msg_index : null;
-  const locationIpAllowed = req.body?.location_ip_allowed === true;
-  const approximateIpLocation = locationIpAllowed
-    ? getCloudflareApproximateLocation(req.cloudflare?.cf)
-    : null;
-  // The city the device itself reported (the page looks it up, with permission) beats the guess from the connection.
-  const deviceCity = locationIpAllowed ? cleanLocationPart(req.body?.location) : "";
-  const hasIpLocation = Boolean(deviceCity || approximateIpLocation);
-  const locationUnavailable = req.body?.location_unavailable === true || (locationIpAllowed && !hasIpLocation);
+  // The city the user's device reported (the page looks it up, with permission), or why there isn't one. Never guessed
+  // from the internet connection: that can be hundreds of km off. Pages opened before this changed send location_ip_allowed.
+  const deviceCity = typeof req.body?.location === "string" ? req.body.location.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 120) : "";
+  const locationProblem = deviceCity ? "" : LOCATION_PROBLEMS[req.body?.location_problem] ||
+    (req.body?.location_ip_allowed === true ? LOCATION_PROBLEMS.old : req.body?.location_unavailable === true ? LOCATION_PROBLEMS.off : "");
   const useMemory = req.body?.memory === true && !req.user.is_anonymous;
   const db = useMemory ? userDb(supabaseUrl, supabaseKey, req.token) : null;
   let memoryInfo = null;
@@ -681,12 +685,6 @@ app.post("/api/chat", requireUser, async (req, res) => {
 
   // Coding and long-form asks (LONG_RE) get room for a whole file or essay, within Groq's 8k tokens a minute.
   const lastText = textOf(messages[messages.length - 1] || {});
-  if (locationUnavailable && !hasIpLocation && !research && !plain) { // the page only says so when the message needs a place
-    startStream();
-    sendEvent({ choices: [{ index: 0, delta: { content: locationFallbackMessage(locationIpAllowed) } }] });
-    res.write("data: [DONE]\n\n");
-    return res.end();
-  }
   const coding = !research && !hasImages && isCoding(lastText);
   if (coding) messages.splice(messages.length - 1, 0, { role: "system", content: CODE_NOTE });
   const hard = !coding && !small && !plain && !research && isHard(lastText);
@@ -788,35 +786,30 @@ app.post("/api/chat", requireUser, async (req, res) => {
       searchUnavailable = true;
       return true;
     };
-    if (locationUnavailable && !hasIpLocation && messages[messages.length - 1]?.role === "user") {
-      const note = locationIpAllowed
-        ? "The user opted in to approximate network location, but Cloudflare did not provide a city or region. Ask them to type a city or area; do not infer their location."
-        : "The user did not allow approximate network location. Ask them to type a city or area; do not infer their location.";
-      messages.splice(messages.length - 1, 0, { role: "system", content: note });
+    if (locationProblem) {
+      messages.splice(messages.length - 1, 0, { role: "system", content:
+        "This message depends on where the user is, and their device's location isn't available. If they named their own city in this chat or in the notes about them, use it. " +
+        `Otherwise don't guess and don't search: ask which city they're in, in one or two short sentences, and tell them: ${locationProblem}` });
     }
-    // Cloudflare supplies coarse IP-derived city/region metadata at the Worker edge.
-    // Only city-level metadata is used; the raw IP is never read by application code.
-    if (hasIpLocation) {
-      const ipLocationLabel = deviceCity || approximateIpLocation.label;
+    if (deviceCity) {
       const asksCurrentLocation = /\b(where am i(?: located)?|what city am i in|which city am i in|what town am i in|which town am i in|what(?:['’]?s| is) my location)\b/i.test(lastText);
-      messages.splice(messages.length - 1, 0, { role: "system", content: deviceCity
-        ? `The user allowed their device's location for this message: they are in ${deviceCity}. Use it as fact, and name the city in your answer.`
-        : `Cloudflare's approximate network location for this request is ${ipLocationLabel}. It is inferred from the connection IP and may reflect a VPN, proxy, or ISP hub rather than the user's actual city. Treat it as an estimate, never a confirmed location. For direct location questions, report only the approximate city or region and invite correction. Do not reveal or infer the raw IP address.` });
+      messages.splice(messages.length - 1, 0, { role: "system", content:
+        `The user allowed their device's location for this message: they are in ${deviceCity}. Use it as fact, and name the city in your answer.` });
       if (!asksCurrentLocation) {
         const placeRequest = lastText.replace(/\b(near (me|here)|nearby|around (me|here)|close to me|in my (area|city|town|neighbou?rhood)|closest|nearest)\b/ig, "").trim() || "cafes";
-        const query = freshQuery(`${placeRequest} near ${ipLocationLabel}`, req.body?.tz);
+        const query = freshQuery(`${placeRequest} near ${deviceCity}`, req.body?.tz);
         const found = !newImages && !research && !coding && !tavilyDown
           ? await searchTavily(query, `${placeRequest.slice(0, 120)} near you`, true)
           : false;
         if (found) nearbySearchUsed = true;
         if (!nearbySearchUsed && messages[messages.length - 1]?.role === "user") {
-          messages.splice(messages.length - 1, 0, { role: "system", content: `The user's area is ${ipLocationLabel}, but the nearby search did not return results. Say the search failed and ask if the user wants to try a different city or area. Do not invent nearby businesses.` });
+          messages.splice(messages.length - 1, 0, { role: "system", content: `The user's area is ${deviceCity}, but the nearby search did not return results. Say the search failed and ask if the user wants to try a different city or area. Do not invent nearby businesses.` });
         }
       }
     }
     // Questions about things that change get searched straight away: models often think they already know.
     // Bypass the one-hour cache for time-sensitive questions so "today" is searched against the live index.
-    if (!hasIpLocation && !locationUnavailable && !tavilyDown && !newImages && !research && !coding && !small && CURRENT_RE.test(lastText)) {
+    if (!deviceCity && !locationProblem && !tavilyDown && !newImages && !research && !coding && !small && CURRENT_RE.test(lastText)) {
       let query = freshQuery(await searchQueryFor(messages, lastText), req.body?.tz);
       // "Wordle answer today" often returns yesterday's pages. Search by the explicit date instead.
       if (/\bwordle\b/i.test(lastText) && /\b(today|answer|solution)\b/i.test(lastText)) {

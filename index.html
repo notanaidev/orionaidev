@@ -932,7 +932,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
       <h2 id="locationConsentTitle">Use your location?</h2>
     </div>
     <p id="locationConsentExplain">When you ask about the weather, places nearby or where you are, Orion can look up the city you’re in. Your browser will ask you too.</p>
-    <div class="loc-details">Your device’s location, rounded to about 1 km, goes to BigDataCloud to find the city’s name. Orion’s server and web searches only get that name. If your device can’t say, Orion uses the city Cloudflare estimates from your internet connection, which can be wrong.</div>
+    <div class="loc-details">Your device’s location, rounded to about 1 km, goes to BigDataCloud to find the city’s name. Orion’s server and web searches only get that name. If your device can’t say, Orion asks which city you’re in.</div>
     <p class="loc-remember">We’ll remember your choice on this device. Orion only checks when a message needs it. You can turn it off in Settings → Data &amp; privacy.</p>
     <div class="loc-actions">
       <button type="button" class="alt" id="locationNotNow">Not now</button>
@@ -3439,26 +3439,25 @@ function wantsNearbyLocation(text) {
   return WEATHER.test(text) && text.toLowerCase().replace(/\u2019/g, "'").split(/[^\p{L}\p{N}']+/u).every(w => !w || WEATHER_WORDS.has(w) || /^\d+$/.test(w));
 }
 
-// The city this device is in, from its own location service (GPS, Wi-Fi). Null when it can't say, and the backend then
-// falls back to the city Cloudflare guesses from the connection. Coordinates are rounded to about 1 km and only go to
-// the service that names the city; Orion's server gets the name.
+// The city this device is in, from its own location service (GPS, Wi-Fi), or why there isn't one. Coordinates are rounded
+// to about 1 km and only go to the service that names the city; Orion's server gets the name.
 let devicePlace = null; // { at, label }
 async function deviceCity() {
-  if (devicePlace && Date.now() - devicePlace.at < 600000) return devicePlace.label;
+  if (devicePlace && Date.now() - devicePlace.at < 600000) return { location: devicePlace.label };
   try {
     const { coords } = await new Promise((resolve, reject) =>
       navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 10000, maximumAge: 600000 }));
-    if (coords.accuracy > 25000) return null; // a computer without Wi-Fi guesses from the connection too
+    if (coords.accuracy > 25000) throw new Error('only accurate to ' + Math.round(coords.accuracy / 1000) + ' km'); // no better than a guess
     const res = await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=en&latitude=' + coords.latitude.toFixed(2) + '&longitude=' + coords.longitude.toFixed(2),
       { signal: AbortSignal.timeout(5000) });
     const place = await res.json();
     const label = [place.city || place.locality, place.principalSubdivision, place.countryCode].filter(Boolean).join(', ');
-    if (!res.ok || !(place.city || place.locality)) return null;
+    if (!res.ok || !(place.city || place.locality)) throw new Error('no city name (' + res.status + ')');
     devicePlace = { at: Date.now(), label };
-    return label;
+    return { location: label };
   } catch (err) {
     console.error('location:', err.message);
-    return null;
+    return { location_problem: err.code === 1 ? 'blocked' : 'failed' }; // 1 = permission denied
   }
 }
 
@@ -3643,15 +3642,8 @@ async function send(regenIndex = null) {
   const research = researchOn && !user.guest;
   if (researchOn) { researchOn = false; paintImage(); } // one report per click: each uses a lot of the free limits
   const firstSent = cur.messages.length - (sent.length - 1); // index in cur.messages of the first message sent
-  const wantsNearby = wantsNearbyLocation(cur.messages.at(-1)?.content);
-  let locationCity = null;
-  let locationIpAllowed = false;
-  let locationUnavailable = false;
-  if (wantsNearby) {
-    locationIpAllowed = await requestLocationConsent();
-    locationUnavailable = !locationIpAllowed;
-    if (locationIpAllowed) locationCity = await deviceCity();
-  }
+  const place = !wantsNearbyLocation(cur.messages.at(-1)?.content) ? {}
+    : await requestLocationConsent() ? await deviceCity() : { location_problem: 'off' };
 
   try {
     await stream(
@@ -3676,9 +3668,7 @@ async function send(regenIndex = null) {
           read_links: true,
           lang: navigator.language || undefined,
           research: research || undefined,
-          location: locationCity || undefined,
-          location_ip_allowed: locationIpAllowed || undefined,
-          location_unavailable: locationUnavailable || undefined
+          ...place
         },
         onModel: provider => { answeredBy = modelName(provider); },
         onSummary: (text, count) => {
