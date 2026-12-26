@@ -4,6 +4,7 @@
   "main": "cf-worker.js",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true }, // error messages and token counts, never chat text
   "keep_vars": true, // deploys keep variables added in the Cloudflare dashboard
   "vars": {
     "SUPABASE_URL": "https://mgcduveyegbhzwqvlfuw.supabase.co",

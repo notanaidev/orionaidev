@@ -690,7 +690,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
   if (coding) messages.splice(messages.length - 1, 0, { role: "system", content: CODE_NOTE });
   const hard = !coding && !small && !plain && !research && isHard(lastText);
   // Qwen answers at once unless asked to think, so it only thinks about hard questions. OpenRouter has its own setting (see providers).
-  const reasoning = model => model.startsWith("openai/gpt-oss") ? (coding || hard ? "medium" : "low") : model.startsWith("qwen/") ? (hard ? "low" : "none") : undefined;
+  const reasoning = model => model.startsWith("openai/gpt-oss") ? (coding || hard ? "medium" : "low") : model.startsWith("qwen/") && hard ? "low" : undefined;
   // Groq's free plan refuses a request whose words, photos (2,048 each) and reply budget add up to more than 8k tokens.
   const photos = messages.reduce((n, m) => n + (Array.isArray(m.content) ? m.content.filter(part => part.type === "image_url").length : 0), 0);
   const room = 7600 - photos * 2048 - Math.ceil((messages.reduce((n, m) => n + textOf(m).length, 0) + ORION_GUIDE.length) / 3.8);
