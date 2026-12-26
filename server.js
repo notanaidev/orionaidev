@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { userDb, buildMemoryContext, extractRememberTags, sseTextCollector } from "./memory.js";
 import { linkNote, wikiSearch, tavilySearch, tavilyFetch } from "./links.js";
 import { isCoding, isHard, dateIn, freshQuery } from "./intent.js";
-import { getCloudflareApproximateLocation, locationFallbackMessage } from "./ip-location.js";
+import { cleanLocationPart, getCloudflareApproximateLocation, locationFallbackMessage } from "./ip-location.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -642,7 +642,9 @@ app.post("/api/chat", requireUser, async (req, res) => {
   const approximateIpLocation = locationIpAllowed
     ? getCloudflareApproximateLocation(req.cloudflare?.cf)
     : null;
-  const hasIpLocation = Boolean(approximateIpLocation);
+  // The city the device itself reported (the page looks it up, with permission) beats the guess from the connection.
+  const deviceCity = locationIpAllowed ? cleanLocationPart(req.body?.location) : "";
+  const hasIpLocation = Boolean(deviceCity || approximateIpLocation);
   const locationUnavailable = req.body?.location_unavailable === true || (locationIpAllowed && !hasIpLocation);
   const useMemory = req.body?.memory === true && !req.user.is_anonymous;
   const db = useMemory ? userDb(supabaseUrl, supabaseKey, req.token) : null;
@@ -679,8 +681,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
 
   // Coding and long-form asks (LONG_RE) get room for a whole file or essay, within Groq's 8k tokens a minute.
   const lastText = textOf(messages[messages.length - 1] || {});
-  const asksForLocation = /\b(near me|nearby|around me|close to me|closest|nearest|where am i(?: located)?|what city am i in|which city am i in|what town am i in|which town am i in|what is my location)\b/i.test(lastText);
-  if (asksForLocation && locationUnavailable && !hasIpLocation && !research && !plain) {
+  if (locationUnavailable && !hasIpLocation && !research && !plain) { // the page only says so when the message needs a place
     startStream();
     sendEvent({ choices: [{ index: 0, delta: { content: locationFallbackMessage(locationIpAllowed) } }] });
     res.write("data: [DONE]\n\n");
@@ -797,19 +798,20 @@ app.post("/api/chat", requireUser, async (req, res) => {
     // Cloudflare supplies coarse IP-derived city/region metadata at the Worker edge.
     // Only city-level metadata is used; the raw IP is never read by application code.
     if (hasIpLocation) {
-      const ipLocationLabel = approximateIpLocation.label;
+      const ipLocationLabel = deviceCity || approximateIpLocation.label;
       const asksCurrentLocation = /\b(where am i(?: located)?|what city am i in|which city am i in|what town am i in|which town am i in|what is my location)\b/i.test(lastText);
-      messages.splice(messages.length - 1, 0, { role: "system", content:
-        `Cloudflare's approximate network location for this request is ${ipLocationLabel}. It is inferred from the connection IP and may reflect a VPN, proxy, or ISP hub rather than the user's actual city. Treat it as an estimate, never a confirmed location. For direct location questions, report only the approximate city or region and invite correction. Do not reveal or infer the raw IP address.` });
+      messages.splice(messages.length - 1, 0, { role: "system", content: deviceCity
+        ? `The user allowed their device's location for this message: they are in ${deviceCity}. Use it as fact, and name the city in your answer.`
+        : `Cloudflare's approximate network location for this request is ${ipLocationLabel}. It is inferred from the connection IP and may reflect a VPN, proxy, or ISP hub rather than the user's actual city. Treat it as an estimate, never a confirmed location. For direct location questions, report only the approximate city or region and invite correction. Do not reveal or infer the raw IP address.` });
       if (!asksCurrentLocation) {
-        const placeRequest = lastText.replace(/\b(near me|nearby|around me|close to me|closest|nearest)\b/ig, "").trim() || "cafes";
-        const query = `${placeRequest} near ${ipLocationLabel}`;
+        const placeRequest = lastText.replace(/\b(near (me|here)|nearby|around (me|here)|close to me|in my (area|city|town|neighbou?rhood)|closest|nearest)\b/ig, "").trim() || "cafes";
+        const query = freshQuery(`${placeRequest} near ${ipLocationLabel}`, req.body?.tz);
         const found = !newImages && !research && !coding && !tavilyDown
-          ? await searchTavily(query, "places near your approximate network location", true)
+          ? await searchTavily(query, `${placeRequest.slice(0, 120)} near you`, true)
           : false;
         if (found) nearbySearchUsed = true;
         if (!nearbySearchUsed && messages[messages.length - 1]?.role === "user") {
-          messages.splice(messages.length - 1, 0, { role: "system", content: `The approximate area is ${ipLocationLabel}, but the nearby search did not return results. Say the search failed and ask if the user wants to try a different city or area. Do not invent nearby businesses.` });
+          messages.splice(messages.length - 1, 0, { role: "system", content: `The user's area is ${ipLocationLabel}, but the nearby search did not return results. Say the search failed and ask if the user wants to try a different city or area. Do not invent nearby businesses.` });
         }
       }
     }

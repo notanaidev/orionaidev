@@ -755,7 +755,18 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
   .set-ctl{flex:1 1 100%;justify-content:flex-start}
 }
 
-\n/* Location consent dialog */\n.location-card{width:min(100%,440px);padding:28px}\n.loc-head{display:flex;align-items:center;gap:13px;margin-bottom:14px}\n.loc-mark{width:42px;height:42px;display:grid;place-items:center;flex:0 0 42px;border-radius:13px;background:var(--hover);color:var(--text)}\n.loc-mark .ti{width:22px;height:22px}\n.location-card h2{margin:0;font:600 21px var(--sans);letter-spacing:-.02em}\n.location-card p{margin:12px 0;color:var(--muted);font:14px/1.55 var(--sans)}\n.loc-details{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--sunken);color:var(--muted);font:13px/1.5 var(--sans)}\n.location-card .loc-remember{margin-top:14px;color:var(--faint);font-size:12px}\n.loc-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}\n.loc-actions button{width:auto;margin:0}\n@media(max-width:480px){.location-card{padding:22px}.loc-actions{flex-direction:column-reverse}.loc-actions button{width:100%}}\n
+/* Location consent dialog */
+.location-card{width:min(100%,440px);padding:28px}
+.loc-head{display:flex;align-items:center;gap:13px;margin-bottom:14px}
+.loc-mark{width:42px;height:42px;display:grid;place-items:center;flex:0 0 42px;border-radius:13px;background:var(--hover);color:var(--text)}
+.loc-mark .ti{width:22px;height:22px}
+.location-card h2{margin:0;font:600 21px var(--sans);letter-spacing:-.02em}
+.location-card p{margin:12px 0;color:var(--muted);font:14px/1.55 var(--sans)}
+.loc-details{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--sunken);color:var(--muted);font:13px/1.5 var(--sans)}
+.location-card .loc-remember{margin-top:14px;color:var(--faint);font-size:12px}
+.loc-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+.loc-actions button{width:auto;margin:0;padding-inline:16px}
+@media(max-width:480px){.location-card{padding:22px}.loc-actions{flex-direction:column-reverse}.loc-actions button{width:100%}}
 /* Consistent, quiet icon rhythm */
 .ti{
   display:inline-flex;
@@ -918,11 +929,11 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
   <div class="card location-card" role="dialog" aria-modal="true" aria-labelledby="locationConsentTitle" aria-describedby="locationConsentExplain">
     <div class="loc-head">
       <span class="loc-mark" aria-hidden="true"><i class="ti ti-map-pin" aria-hidden="true" style="font-size:18px"></i></span>
-      <h2 id="locationConsentTitle">Use network-based location?</h2>
+      <h2 id="locationConsentTitle">Use your location?</h2>
     </div>
-    <p id="locationConsentExplain">When you ask where you are or for places nearby, Orion can use an approximate city or region based on your connection IP.</p>
-    <div class="loc-details">Cloudflare uses the request IP to estimate a city or region. Orion reads only that estimate for this feature; it does not put your raw IP in chats or web searches. The estimate can be wrong, especially when using a VPN.</div>
-    <p class="loc-remember">We’ll remember your choice on this device. Orion only uses this estimate when you send a location-related request. You can turn it off in Settings → Data &amp; privacy.</p>
+    <p id="locationConsentExplain">When you ask about the weather, places nearby or where you are, Orion can look up the city you’re in. Your browser will ask you too.</p>
+    <div class="loc-details">Your device’s location, rounded to about 1 km, goes to BigDataCloud to find the city’s name. Orion’s server and web searches only get that name. If your device can’t say, Orion uses the city Cloudflare estimates from your internet connection, which can be wrong.</div>
+    <p class="loc-remember">We’ll remember your choice on this device. Orion only checks when a message needs it. You can turn it off in Settings → Data &amp; privacy.</p>
     <div class="loc-actions">
       <button type="button" class="alt" id="locationNotNow">Not now</button>
       <button type="button" class="go" id="locationRemember">Allow and remember</button>
@@ -3417,11 +3428,41 @@ function fadeNew(root, chunks, now) {
   }
 }
 
+// Does this message need to know where the user is? "Closest planet" and "weather in Paris" don't.
+const NEAR_ME = /\b(near (me|here)|nearby|around (me|here)|close to me|in my (area|city|town|neighbou?rhood)|(closest|nearest) (?!(planet|star|galaxy|whole|integer|number|ten|tenth|hundred|thousand|cent|dollar|relative|friend|to (?!me\b|here\b)))|where am i|(what|which) (city|town) am i in|what('?s| is) my location)\b/i;
+const WEATHER = /\b(weather|forecast|umbrella|raining|snowing|(will|is) it (going to |gonna )?(rain|snow)|(hot|cold|warm) outside|temperature outside)\b/i;
+const WEATHER_WORDS = new Set("what whats what's how hows how's is it will going to gonna the a an be like look looking weather forecast rain raining snow snowing umbrella temperature hot cold warm outside do does i need should bring wear take jacket coat today tonight tomorrow now right this next week weekend morning afternoon evening hour hours days day later please tell me show check for on in at my area here monday tuesday wednesday thursday friday saturday sunday and or hey hi orion".split(' '));
 function wantsNearbyLocation(text) {
-  return /\b(near me|nearby|around me|close to me|closest|nearest|where am i(?: located)?|what city am i in|which city am i in|what town am i in|which town am i in|what is my location)\b/i.test(text || '');
+  text = String(text || '');
+  if (NEAR_ME.test(text)) return true;
+  // Any word left over is probably a place ("toronto weather"), so the user's own location isn't needed.
+  return WEATHER.test(text) && text.toLowerCase().replace(/\u2019/g, "'").split(/[^\p{L}\p{N}']+/u).every(w => !w || WEATHER_WORDS.has(w) || /^\d+$/.test(w));
 }
 
-const LOCATION_CONSENT_KEY = 'lz_location_consent_v2';
+// The city this device is in, from its own location service (GPS, Wi-Fi). Null when it can't say, and the backend then
+// falls back to the city Cloudflare guesses from the connection. Coordinates are rounded to about 1 km and only go to
+// the service that names the city; Orion's server gets the name.
+let devicePlace = null; // { at, label }
+async function deviceCity() {
+  if (devicePlace && Date.now() - devicePlace.at < 600000) return devicePlace.label;
+  try {
+    const { coords } = await new Promise((resolve, reject) =>
+      navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 10000, maximumAge: 600000 }));
+    if (coords.accuracy > 25000) return null; // a computer without Wi-Fi guesses from the connection too
+    const res = await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=en&latitude=' + coords.latitude.toFixed(2) + '&longitude=' + coords.longitude.toFixed(2),
+      { signal: AbortSignal.timeout(5000) });
+    const place = await res.json();
+    const label = [place.city || place.locality, place.principalSubdivision, place.countryCode].filter(Boolean).join(', ');
+    if (!res.ok || !(place.city || place.locality)) return null;
+    devicePlace = { at: Date.now(), label };
+    return label;
+  } catch (err) {
+    console.error('location:', err.message);
+    return null;
+  }
+}
+
+const LOCATION_CONSENT_KEY = 'lz_location_consent_v3';
 let locationConsentResolve = null;
 let locationConsentReturnFocus = null;
 
@@ -3602,12 +3643,14 @@ async function send(regenIndex = null) {
   const research = researchOn && !user.guest;
   if (researchOn) { researchOn = false; paintImage(); } // one report per click: each uses a lot of the free limits
   const firstSent = cur.messages.length - (sent.length - 1); // index in cur.messages of the first message sent
-  const wantsNearby = !isRegen && wantsNearbyLocation(text);
+  const wantsNearby = wantsNearbyLocation(cur.messages.at(-1)?.content);
+  let locationCity = null;
   let locationIpAllowed = false;
   let locationUnavailable = false;
   if (wantsNearby) {
     locationIpAllowed = await requestLocationConsent();
     locationUnavailable = !locationIpAllowed;
+    if (locationIpAllowed) locationCity = await deviceCity();
   }
 
   try {
@@ -3633,6 +3676,7 @@ async function send(regenIndex = null) {
           read_links: true,
           lang: navigator.language || undefined,
           research: research || undefined,
+          location: locationCity || undefined,
           location_ip_allowed: locationIpAllowed || undefined,
           location_unavailable: locationUnavailable || undefined
         },
@@ -4780,6 +4824,7 @@ function wire() {
   click('locationNotNow', () => finishLocationConsent(false));
   click('locationConsentModal', event => { if (event.target === byId('locationConsentModal')) finishLocationConsent(false); });
   click('locationConsentToggle', () => {
+    devicePlace = null;
     if (LS.get(LOCATION_CONSENT_KEY, null) === true) LS.set(LOCATION_CONSENT_KEY, false);
     else { try { localStorage.removeItem(LOCATION_CONSENT_KEY); } catch {} }
     syncLocationConsentSettings();

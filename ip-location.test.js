@@ -27,6 +27,6 @@ test("strips control characters and bounds metadata length", () => {
 
 test("explains why an IP-based location could not be used", async () => {
   const { locationFallbackMessage } = await import("./ip-location.js");
-  assert.match(locationFallbackMessage(false), /approved network location/);
+  assert.match(locationFallbackMessage(false), /permission to use your location/);
   assert.match(locationFallbackMessage(true), /couldn’t get a city or region estimate/);
 });
