@@ -778,7 +778,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
         if (e.status === 432 || e.status === 433) coolUntil.set("tavily", Date.now() + 3600 * 1000); // out of credits
         return null;
       });
-      if (!found?.length) { if (found) console.error(ephemeral ? "nearby search found no results" : "tavily found nothing for:", ...(ephemeral ? [] : [query])); tavilyDown = true; return false; }
+      if (!found?.length) { if (found) console.error("search found nothing"); tavilyDown = true; return false; }
       searchNote = `Web search results for "${displayQuery}", fetched just now (today is ${today}):\n\n` +
         found.map(f => `[${f.title}](${f.url})\n${f.content}`).join("\n\n") +
         "\n\nAnswer from these results, not from memory or past chats. For answers tied to a particular date (such as a daily puzzle), use a page that explicitly matches today's date. If sources disagree or a result does not establish the requested date, say you can't verify the answer instead of repeating an older result. Trust official sites and pages that state the requested date over generic answer aggregators. " +
