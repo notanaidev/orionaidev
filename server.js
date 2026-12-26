@@ -3,13 +3,13 @@ import cors from "cors";
 import { createClient } from "@supabase/supabase-js";
 import { userDb, buildMemoryContext, extractRememberTags, sseTextCollector } from "./memory.js";
 import { linkNote, wikiSearch, tavilySearch, tavilyFetch } from "./links.js";
-import { isCoding, dateIn } from "./intent.js";
+import { isCoding, isHard, dateIn } from "./intent.js";
 import { getCloudflareApproximateLocation, locationFallbackMessage } from "./ip-location.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-app.use(cors({ exposedHeaders: ["X-Orion-Provider", "X-Orion-Memory"] }));
+app.use(cors({ exposedHeaders: ["X-Orion-Provider", "X-Orion-Memory"], maxAge: 7200 }));
 app.use(express.json({ limit: "10mb" }));
 
 const supabaseUrl = process.env.SUPABASE_URL;
@@ -28,15 +28,12 @@ const imageModel = process.env.IMAGE_MODEL || "zimage";
 const speechifyKey = process.env.SPEECHIFY_API_KEY;
 const speechifyVoice = process.env.SPEECHIFY_VOICE || "chase"; // young American man, bright and upbeat; any id from Speechify's /v1/voices
 
-// The model picker's tiers: Spark (low) and Auren (high).
-const TIERS = { low: "openai/gpt-oss-120b", high: "qwen/qwen3.8-27b" };
-
-// The chosen tier's model answers first; OpenRouter, then the other Groq models, take over when it's out of free use.
-// Code goes to Qwen, then gpt-oss-120b; both have room for a whole file.
-function providers(hasImages, small = false, effort = "low", coding = false) {
+// Auren is Qwen; the gpt-oss models back it up when it's out of free use. OpenRouter's free models come last: they can take 10+ seconds to start.
+// `small` is for short jobs (titles, search wording, memory): a small model, so they don't use up Auren's daily requests.
+function providers(hasImages, small = false) {
   const groqModels = small ? ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
     : hasImages ? ["qwen/qwen3.8-27b"] // the only Groq model that reads images
-    : [...new Set([TIERS[effort] || TIERS.low, "openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"])];
+    : ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"];
   // gpt-oss searches with Groq's built-in browser_search; Qwen can't, so it gets the hand-off tool like OpenRouter.
   const list = !groqApiKey ? [] : groqModels.map(model => {
     const web = !small && model.startsWith("openai/gpt-oss");
@@ -47,13 +44,12 @@ function providers(hasImages, small = false, effort = "low", coding = false) {
       model,
       web,
       handoff: !small && model.startsWith("qwen/"),
-      cap: model.startsWith("qwen/") && !coding ? 1000 : undefined, // Groq refuses Qwen requests asking for more than its 1,000 output tokens a minute
       extra: model.startsWith("qwen/") ? { reasoning_format: "hidden" } : web ? { tools: [{ type: "browser_search" }], tool_choice: "auto" } : {}
     };
   });
   // Not for small jobs like memory, to save OpenRouter's daily requests.
-  if (openrouterKey && !small) for (const model of [...openrouterModels].reverse())
-    list.splice(coding ? 2 : effort === "high" ? 0 : 1, 0, { name: "OpenRouter", url: "https://openrouter.ai/api/v1/chat/completions", key: openrouterKey, model, handoff: true,
+  if (openrouterKey && !small) for (const model of openrouterModels)
+    list.push({ name: "OpenRouter", url: "https://openrouter.ai/api/v1/chat/completions", key: openrouterKey, model, handoff: true,
       extra: { reasoning: { effort: "low", exclude: true } } }); // some free models think for minutes otherwise
   return list;
 }
@@ -151,7 +147,7 @@ async function complete(messages, maxTokens = 300) {
         method: "POST",
         signal: AbortSignal.timeout(12000),
         headers: { Authorization: `Bearer ${p.key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: p.model, messages, temperature: 0, max_completion_tokens: p.cap ? Math.min(maxTokens, p.cap) : maxTokens, stream: false, ...(p.model.startsWith("openai/gpt-oss") ? { reasoning_effort: "low" } : {}), ...p.extra })
+        body: JSON.stringify({ model: p.model, messages, temperature: 0, max_completion_tokens: maxTokens, stream: false, ...(p.model.startsWith("openai/gpt-oss") ? { reasoning_effort: "low" } : {}), ...p.extra })
       });
       if (!r.ok) { console.error(`${p.name} planner error ${r.status}`); continue; }
       const d = await r.json();
@@ -229,7 +225,22 @@ async function quotaUsed(req, kind) {
   return error ? 0 : Number(data) || 0;
 }
 const addQuota = (req, kind, amount) => userDb(supabaseUrl, supabaseKey, req.token).rpc("add_quota", { p_kind: kind, p_amount: amount })
-  .then(({ error }) => error && console.error("add_quota:", error.message));
+  .then(({ data, error }) => { if (error) console.error("add_quota:", error.message); return Number(data) || 0; }); // today's total
+
+// Per person per day, and for all guests together: a guest can start over by clearing the browser, so a limit per guest isn't enough.
+const DAILY = { image: { user: 40, guest: 5, guests: 15 }, speech: { user: 50000, guest: 5000, guests: 20000 }, chat: { user: 150, guest: 3, guests: 30 } };
+async function guestsFull(req, kind) {
+  if (!req.user.is_anonymous) return false;
+  const { data, error } = await userDb(supabaseUrl, supabaseKey, req.token).rpc("guests_used", { p_kind: kind, p_each: DAILY[kind].guest });
+  if (error) console.error("guests_used:", error.message);
+  return Number(data) >= DAILY[kind].guests;
+}
+const dailyLimit = (req, kind) => DAILY[kind][req.user.is_anonymous ? "guest" : "user"];
+// Counts this chat request; false when today's limit is reached.
+async function takeChat(req) {
+  const [total, full] = await Promise.all([addQuota(req, "chat", 1), guestsFull(req, "chat")]);
+  return total <= dailyLimit(req, "chat") && !full;
+}
 
 // ---- Deep Research: plan a few searches, run them one by one (paced for the free plan), then write a report ----
 const RESEARCH_PER_DAY = 3;
@@ -454,7 +465,7 @@ app.get("/api/image", requireUser, async (req, res) => {
   if (!pollinationsKey) return res.status(501).json({ error: "Image key not set." });
   const prompt = String(req.query.prompt || "").trim().slice(0, 1800);
   if (!prompt) return res.status(400).json({ error: "Missing prompt." });
-  if (await quotaUsed(req, "image") >= (req.user.is_anonymous ? 5 : 40)) return res.status(429).json({ error: "You've reached today's picture limit. Try again tomorrow." });
+  if (await quotaUsed(req, "image") >= dailyLimit(req, "image") || await guestsFull(req, "image")) return res.status(429).json({ error: "You've reached today's picture limit. Try again tomorrow." });
   const previous = lastImage.get(req.user.id) || 0;
   const waitSecs = Math.ceil((previous + IMAGE_GAP_MS - Date.now()) / 1000);
   if (waitSecs > 0) {
@@ -491,7 +502,7 @@ app.post("/api/speech", requireUser, async (req, res) => {
   if (!speechifyKey) return res.status(501).json({ error: "Speech key not set." });
   const text = String(req.body?.text || "").trim().slice(0, 5000);
   if (!text) return res.status(400).json({ error: "Nothing to read." });
-  if (await quotaUsed(req, "speech") + text.length > (req.user.is_anonymous ? 5000 : 50000)) {
+  if (await quotaUsed(req, "speech") + text.length > dailyLimit(req, "speech") || await guestsFull(req, "speech")) {
     return res.status(429).json({ error: "You've reached today's read-aloud limit." });
   }
   try {
@@ -583,6 +594,11 @@ app.post("/api/chat", requireUser, async (req, res) => {
     return res.status(400).json({ error: "No valid messages were provided." });
   }
 
+  // Chats are counted before anything is sent to a model.
+  if (!await takeChat(req).catch(e => { console.error("takeChat:", e.message); return true; })) {
+    return res.status(429).json({ error: req.user.is_anonymous ? "Create a free account to keep chatting with Orion." : "You've reached today's message limit. Try again tomorrow." });
+  }
+
   const hasImages = messages.some(m =>
     Array.isArray(m.content) &&
     m.content.some(part => part.type === "image_url")
@@ -638,13 +654,10 @@ app.post("/api/chat", requireUser, async (req, res) => {
     messages.splice(messages.length - 1, 0, { role: "system", content: system }); // last, so the start of the request stays cacheable
   }
 
-  // Effort picker: how long the gpt-oss models reason, and a reply budget to match.
   // Each budget plus ~3k tokens of history stays under the free plan's 8k tokens a minute.
-  const effort = req.body?.effort === "high" ? "high" : "low"; // "medium" was Tempo, now Spark
   const requestedTokens = Number(req.body?.max_tokens);
-  let maxTokens = Number.isFinite(requestedTokens) && requestedTokens > 0
-    ? Math.min(Math.floor(requestedTokens), 4000)
-    : { low: 2000, high: 4000 }[effort];
+  let maxTokens = Number.isFinite(requestedTokens) && requestedTokens > 0 ? Math.min(Math.floor(requestedTokens), 4000) : 2000;
+  const small = maxTokens <= 300; // a chat title
 
   // Streams can start early (Deep Research shows its progress before the report is written).
   const startStream = () => {
@@ -675,10 +688,14 @@ app.post("/api/chat", requireUser, async (req, res) => {
   }
   const coding = !research && !hasImages && isCoding(lastText);
   if (coding) messages.splice(messages.length - 1, 0, { role: "system", content: CODE_NOTE });
-  if (coding || (!research && !plain && LONG_RE.test(lastText))) {
-    const promptTokens = Math.ceil((JSON.stringify(messages).length + ORION_GUIDE.length) / 3.8);
-    maxTokens = Math.max(maxTokens, Math.min(6000, 7600 - promptTokens));
-  }
+  const hard = !coding && !small && !plain && !research && isHard(lastText);
+  // Qwen answers at once unless asked to think, so it only thinks about hard questions. OpenRouter has its own setting (see providers).
+  const reasoning = model => model.startsWith("openai/gpt-oss") ? (coding || hard ? "medium" : "low") : model.startsWith("qwen/") ? (hard ? "low" : "none") : undefined;
+  // Groq's free plan refuses a request whose words, photos (2,048 each) and reply budget add up to more than 8k tokens.
+  const photos = messages.reduce((n, m) => n + (Array.isArray(m.content) ? m.content.filter(part => part.type === "image_url").length : 0), 0);
+  const room = 7600 - photos * 2048 - Math.ceil((messages.reduce((n, m) => n + textOf(m).length, 0) + ORION_GUIDE.length) / 3.8);
+  if (coding || hard || (!research && !plain && LONG_RE.test(lastText))) maxTokens = Math.min(6000, room);
+  maxTokens = Math.max(small ? maxTokens : 1000, Math.min(maxTokens, room));
   if (research) {
     if (req.user.is_anonymous) return res.status(403).json({ error: "Sign in to use Deep Research." });
     if (!groqApiKey) return res.status(503).json({ error: "Deep Research isn't available right now." });
@@ -745,7 +762,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     let provider = null;
     const outgoing = trimHistory(messages);
     // First, so Groq caches it. Small jobs (chat titles ask for <= 300 tokens) skip it: they'd pay for it uncached.
-    const withGuide = list => maxTokens <= 300 || plain ? list : [{ role: "system", content: ORION_GUIDE }, ...list];
+    const withGuide = list => small || plain ? list : [{ role: "system", content: ORION_GUIDE }, ...list];
     let waitMs = 0;
     // Searching, best first: Tavily (any model asks, Orion searches, the model answers from the results), then Groq's
     // own browser search on gpt-oss, then Wikipedia, then memory.
@@ -798,7 +815,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     }
     // Questions about things that change get searched straight away: models often think they already know.
     // Bypass the one-hour cache for time-sensitive questions so "today" is searched against the live index.
-    if (!hasIpLocation && !locationUnavailable && !tavilyDown && !newImages && !research && !coding && CURRENT_RE.test(lastText)) {
+    if (!hasIpLocation && !locationUnavailable && !tavilyDown && !newImages && !research && !coding && !small && CURRENT_RE.test(lastText)) {
       let query = await searchQueryFor(messages, lastText);
       // "Wordle answer today" often returns yesterday's pages. Search by the explicit date instead.
       if (/\bwordle\b/i.test(lastText) && /\b(today|answer|solution)\b/i.test(lastText)) {
@@ -828,12 +845,12 @@ app.post("/api/chat", requireUser, async (req, res) => {
       else if (waitMs) await sleep(waitMs);
       else break;
     }
-    for (const p of providers(hasImages, false, coding ? "high" : effort, coding)) {
+    for (const p of providers(hasImages, small)) {
       if (mustSearch && !p.web) continue;
       const asTool = p.handoff || (!tavilyDown && p.web); // gets Orion's web_search tool instead of Groq's browser
       if (p.name === "Groq" && cooling(p.model)) continue; // out of free use for now
       try {
-        const canSearch = !newImages && !searchUnavailable && !research && !coding && !plain; // code answers don't need a web search
+        const canSearch = !newImages && !searchUnavailable && !research && !coding && !plain && !small; // code answers don't need a web search
         const note = !asTool ? null : searchUnavailable
             ? searchNote || wikiNote || "Web search is unavailable right now. Answer from what you know and say that it may be out of date."
             : canSearch ? `Today is ${today}. You have a web_search tool and your training data is out of date: call it whenever the answer could have changed since then (who holds a role or plays for a team, sports, news, prices, releases, anything "current" or "latest") or you aren't sure of a fact, and answer timeless questions directly. Never say you will search or check: call the tool right away or answer.` : null;
@@ -841,9 +858,9 @@ app.post("/api/chat", requireUser, async (req, res) => {
           model: p.model,
           messages: withGuide(note ? beforeLast(outgoing, { role: "system", content: note }) : outgoing),
           temperature: 0.7,
-          max_tokens: p.cap ? Math.min(maxTokens, p.cap) : maxTokens,
+          max_tokens: maxTokens,
           stream: true,
-          ...(p.model.startsWith("openai/gpt-oss") ? { reasoning_effort: coding ? "medium" : effort } : {}),
+          reasoning_effort: reasoning(p.model),
           ...p.extra,
           ...(p.web ? { tools: undefined, tool_choice: undefined } : {}), // not Groq's browser: Orion searches for it
           ...(canSearch || (p.web && !hasImages && !research && !coding && !plain) ? { tools: [SEARCH_TOOL], tool_choice: "auto" } : {})
@@ -853,7 +870,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
           temperature: 0.7,
           max_completion_tokens: maxTokens,
           stream: true,
-          ...(p.model.startsWith("openai/gpt-oss") ? { reasoning_effort: coding ? "medium" : effort } : {}),
+          reasoning_effort: reasoning(p.model),
           ...p.extra,
           ...(mustSearch ? { tool_choice: "required" } : {}),
           ...(plain ? { tools: undefined, tool_choice: undefined } : {}),

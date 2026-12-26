@@ -12,20 +12,34 @@
 </head>
 <body>
 <h1>Orion AI Chat – Privacy Policy</h1>
-<p>Last updated: December 13, 2026</p>
+<p>Last updated: December 26, 2026</p>
 
 <h2>What we collect</h2>
 <ul>
   <li><strong>Account details:</strong> your email address and a username. If you sign in with Google, we receive your email address and basic profile (name and picture) from Google. We do not access anything else in your Google account.</li>
   <li><strong>Chats:</strong> the messages and images you send and Orion's replies, so you can see your chat history. Private chats are not saved.</li>
-  <li><strong>Settings and notes:</strong> your theme, name, personality and notepad are stored only in your own browser.</li>
+  <li><strong>Memories, projects and your name:</strong> if you are signed in, facts Orion remembers about you, your projects and their files, and the name you want Orion to call you are saved to your account. You can turn memory off and delete memories in Settings.</li>
+  <li><strong>Settings and notes:</strong> your theme, personality and notepad are stored only in your own browser.</li>
+  <li><strong>Usage counts:</strong> how many messages, pictures and read-alouds you use each day, to keep within daily limits.</li>
 </ul>
 
 <h2>Location from network IP</h2>
 <p>If you ask where you are or for a nearby place, Orion asks whether it may use an approximate location based on the IP address used for your request. Cloudflare provides Orion with a coarse city or region estimate; Orion's application code does not read or store your raw IP. Orion may send the city or region (not the raw IP) to its web search provider for that request. Cloudflare still processes the request IP to route traffic and provide this metadata. The estimate can be wrong, especially with a VPN, proxy, or ISP hub. You can type a city or region instead. Your choice is remembered in this browser on this device and can be changed under Settings → Data &amp; privacy. Orion does not use your device's GPS or browser geolocation.</p>
 
 <h2>How we use it</h2>
-<p>Only to run Orion: to sign you in, show your chat history, and generate replies. Your messages are sent to our AI provider (Groq) to produce a reply. We do not sell your data or use it for advertising.</p>
+<p>Only to run Orion: to sign you in, show your chat history, and generate replies. We do not sell your data or use it for advertising.</p>
+
+<h2>Who receives your messages</h2>
+<p>Orion uses other companies to do its work. Each has its own privacy policy, and they may keep what they receive under it.</p>
+<ul>
+  <li><strong>Groq</strong> writes most replies. It receives your messages, photos, attached files, and any saved memories or past chats Orion uses to answer.</li>
+  <li><strong>OpenRouter</strong> writes replies when Groq is busy. It receives the same things and passes them to whichever free AI model is available, run by other companies.</li>
+  <li><strong>Tavily</strong> searches the web. It receives a search query based on your question. When it is busy, Groq or Wikipedia is searched instead.</li>
+  <li><strong>Pollinations</strong> draws pictures. It receives the description of the picture.</li>
+  <li><strong>Speechify</strong> reads replies aloud. It receives the text being read.</li>
+  <li><strong>Cloudflare and Render</strong> run Orion's website and server, so your requests pass through them.</li>
+</ul>
+<p>Private chats aren't saved to your account, but they still go to these companies to get a reply. Please don't share passwords or other secrets with Orion.</p>
 
 <h2>Where it is stored</h2>
 <p>Accounts and chats are stored with Supabase. Each signed-in user can only access their own chats.</p>

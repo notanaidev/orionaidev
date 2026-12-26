@@ -17,6 +17,7 @@
 <script defer src="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.12.0/highlight.min.js"></script>
 <script async src="https://accounts.google.com/gsi/client"></script>
 
+<link rel="preconnect" href="https://orion-api.penpying.workers.dev" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap">
@@ -84,7 +85,6 @@ svg{display:block}
 .ti{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;font-style:normal;line-height:1;vertical-align:middle}
 .ab .ti{width:15px;height:15px;font-size:15px}
 .chev.ti{font-size:12px;width:12px;height:12px}
-.effort-btn .ti{font-size:12px;width:12px;height:12px}
 .tick.ti{font-size:16px;width:16px;height:16px}
 .study-black-btn .ti{font-size:16px;width:16px;height:16px}
 .set-nav button .ti{font-size:17px}
@@ -405,17 +405,6 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 .preview-panel iframe[hidden],.preview-code[hidden]{display:none}
 .preview-code{flex:1;margin:0;padding:16px 18px;overflow:auto;font:12.5px/1.55 var(--mono, ui-monospace, monospace);color:var(--muted);white-space:pre-wrap;word-break:break-word}
 @media (max-width:900px){.preview-panel{position:fixed;inset:0;z-index:60;min-width:0}}
-.effort{position:relative;margin-right:2px}
-.effort-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 8px 0 10px;border:0;border-radius:var(--r-field);background:none;color:var(--text);font-size:13.5px;font-weight:500}
-.effort-btn .ti{color:var(--faint)}
-.effort-btn:hover,.effort-btn[aria-expanded=true]{background:var(--hover-strong)}
-.effort-menu{position:absolute;right:0;bottom:calc(100% + 8px);z-index:30;width:282px;padding:6px;border:1px solid var(--line-strong);border-radius:var(--r-panel);background:var(--surface);box-shadow:var(--float);animation:pop .14s var(--ease)}
-.effort-menu p{margin:6px 10px 8px;font-size:13px;line-height:1.45;color:var(--muted)}
-.effort-menu button{display:flex;align-items:center;justify-content:space-between;width:100%;padding:8px 10px;border:0;border-radius:var(--r-field);background:none;color:var(--text);font-size:14px;text-align:left}
-.effort-menu button:hover,.effort-menu button:focus-visible{background:var(--hover-strong);outline:none}
-.effort-menu small{margin-left:8px;padding:2px 7px;border-radius:6px;background:var(--raised);color:var(--muted);font-size:11.5px;font-weight:500}
-.effort-menu .tick{visibility:hidden;color:var(--text)}
-.effort-menu button[aria-checked=true] .tick{visibility:visible}
 .send-btn{width:34px;height:34px;border-radius:50%;border:0;background:var(--hover-strong);color:var(--faint);display:grid;place-items:center;padding:0}
 .send-btn.ready{background:var(--rigel);color:var(--rigel-ink)}
 .send-btn.ready:hover{background:var(--rigel-hover)}
@@ -783,7 +772,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
 .icon-wrap{width:18px;flex:0 0 18px;display:inline-flex;align-items:center;justify-content:center}
 .icon-wrap .ti{width:18px!important;height:18px!important;font-size:18px!important}
 .ab .ti,.row-menu button .ti,.ho.proj .ti,.ho.priv .ti{width:15px!important;height:15px!important;font-size:15px!important}
-.chev.ti,.effort-btn .ti{width:13px!important;height:13px!important;font-size:13px!important}
+.chev.ti{width:13px!important;height:13px!important;font-size:13px!important}
 .loc-mark .ti{width:22px!important;height:22px!important;font-size:22px!important}
 .send-btn .ti{width:17px!important;height:17px!important;font-size:17px!important}
 .sidebar-search .ti{width:15px!important;height:15px!important;font-size:15px!important}
@@ -869,7 +858,6 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
 
         <section class="set-pane" data-pane="orion" hidden>
           <h3>Your Orion</h3>
-          <div class="set-row"><div class="set-text"><span class="set-name">Default model</span><span class="set-hint">Spark is fast. Auren thinks harder.</span></div><div class="set-ctl"><div class="seg" id="modelSeg" role="group" aria-label="Default model"><button type="button" data-v="low">Spark</button><button type="button" data-v="high">Auren</button></div></div></div>
           <div class="set-row"><div class="set-text"><span class="set-name">Response length</span></div><div class="set-ctl"><div class="seg" id="lens" role="group" aria-label="Response length"><button type="button" data-l="short">Short</button><button type="button" data-l="balanced">Balanced</button><button type="button" data-l="detailed">Detailed</button></div></div></div>
           <div class="set-row set-stack"><div class="set-text"><span class="set-name">Personality</span></div>
             <div class="chips" id="pers" role="group" aria-label="Personality">
@@ -1075,17 +1063,6 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
           </div>
 
           <div class="composer-right">
-            <div class="effort">
-              <button type="button" class="effort-btn" id="effort" aria-haspopup="menu" aria-expanded="false" aria-label="Model">
-                <span id="effortLevel">Spark</span>
-                <i class="ti ti-chevron-down" aria-hidden="true" style="font-size:12px"></i>
-              </button>
-              <div class="effort-menu" id="effortMenu" role="menu" hidden>
-                <p>Choose which model answers.</p>
-                <button type="button" role="menuitemradio" data-effort="low"><span>Spark <small>Fast</small></span><i class="tick ti ti-check" aria-hidden="true" style="font-size:16px"></i></button>
-                <button type="button" role="menuitemradio" data-effort="high"><span>Auren <small>Smartest</small></span><i class="tick ti ti-check" aria-hidden="true" style="font-size:16px"></i></button>
-              </div>
-            </div>
             <button type="button" class="composer-btn" id="mic" aria-label="Dictate">
               <i class="ti ti-microphone" aria-hidden="true" style="font-size:18px"></i>
             </button>
@@ -1317,12 +1294,6 @@ const PERSONALITIES = {
   nerdy: 'Personality: curious and nerdy. Enjoy explaining how things work, with interesting details.'
 };
 
-// Each model in the picker answers in its own style; the user's own personality and length settings come after and win.
-const MODEL_STYLES = {
-  low: 'You are running as Spark, Orion\'s fast everyday model. Lead with the answer and keep it brief: a few sentences or a short list, unless the question truly needs more (code, step-by-step work, longer writing).',
-  high: 'You are running as Auren, Orion\'s smartest model. Think carefully before answering, check your reasoning and any numbers, and give a thorough, well-structured answer. Point out assumptions, edge cases and anything the user may have missed.'
-};
-
 const LENGTHS = {
   short: 'Keep replies short, a few sentences at most unless the user asks for more.',
   balanced: '',
@@ -1349,7 +1320,7 @@ function sysPrompt() {
   return [
     CFG.SYSTEM,
     `Today is ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}.`,
-    MODEL_STYLES[prefs.effort] || MODEL_STYLES.low,
+    'You are running as Auren, Orion\'s model. Lead with the answer and keep it short for simple questions. For hard ones, check your reasoning and numbers, and point out assumptions or anything the user may have missed.',
     name ? `The user's name is ${name}. Address them by that name naturally, but not in every message.` : '',
     PERSONALITIES[prefs.personality],
     LENGTHS[prefs.length],
@@ -1359,6 +1330,28 @@ function sysPrompt() {
     imgOn ? 'You can make pictures. When the user asks you to draw, generate, create or show an image, reply with one short sentence, then <image ratio="W:H">description</image>. Pick the ratio that fits the request: any ratio works, for example 16:9 for a desktop wallpaper or landscape, 9:16 for a phone wallpaper or story, 4:5 for a portrait post, 21:9 for a banner. Use 1:1 when the user does not say or imply a shape. Write the description in English as one coherent scene: the main subject first, then a few supporting elements, the setting, the art style and the lighting. Keep it to the elements that matter (crowds of tiny extra objects come out garbled), and give characters clear, well-proportioned faces. Leave out logos, brand names and written text. If the user shared a picture and wants one like it, first study that picture closely, then write a description of 120 to 220 words: the layout from foreground to background and left to right, each main character with their position, pose, clothing, colors and expression, the setting, the color palette and the exact art style (for example, detailed hand-painted storybook illustration). The image model cannot see their picture, only your words. One image per reply. Never say you cannot make images.'
       : 'You cannot make pictures right now. If the user asks for one, tell them to turn on Image (the button below the message box) and ask again.'
   ].filter(Boolean).join(' ');
+}
+
+// Swaps an expired sign-in for a fresh one. Requests that expire together share one refresh.
+// Only a clear "no" from the server signs the person out; a bad connection doesn't.
+let refreshing = null;
+function refreshSession(expired) {
+  const saved = LS.get('lz_session');
+  if (saved?.access_token && saved.access_token !== expired.access_token) return Promise.resolve(saved); // another request or tab already did
+  return refreshing ||= (async () => {
+    const res = await fetch(CFG.SB_URL + '/auth/v1/token?grant_type=refresh_token', {
+      method: 'POST',
+      headers: { apikey: CFG.SB_ANON, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: expired.refresh_token })
+    });
+    if (res.ok) {
+      const session = await res.json();
+      LS.set('lz_session', session);
+      return session;
+    }
+    if ([400, 401, 403].includes(res.status)) localStorage.removeItem('lz_session');
+    return null;
+  })().finally(() => { refreshing = null; });
 }
 
 async function sb(path, options = {}, retry = true) {
@@ -1374,17 +1367,9 @@ async function sb(path, options = {}, retry = true) {
 
   const res = await fetch(CFG.SB_URL + path, { ...options, headers });
 
-  if (res.status === 401 && retry && session?.refresh_token) {
-    const refreshed = await fetch(CFG.SB_URL + '/auth/v1/token?grant_type=refresh_token', {
-      method: 'POST',
-      headers: { apikey: CFG.SB_ANON, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh_token: session.refresh_token })
-    });
-    if (refreshed.ok) {
-      LS.set('lz_session', await refreshed.json());
-      return sb(path, options, false);
-    }
-    localStorage.removeItem('lz_session');
+  // Supabase answers 401 for an expired sign-in, and 403 on its own /auth pages.
+  if ((res.status === 401 || (res.status === 403 && path.startsWith('/auth/'))) && retry && session?.refresh_token) {
+    if (await refreshSession(session)) return sb(path, options, false);
   }
 
   return res;
@@ -1518,7 +1503,7 @@ const Auth = {
         adoptName(data.user_metadata);
         return { id: data.id, email: data.email };
       }
-      if (res.status !== 401) throw new Error('auth check failed');
+      if (localStorage.getItem('lz_session')) throw new Error('auth check failed'); // still signed in, just not reachable
     } catch {
       if (session.user?.id) {
         return { id: session.user.id, email: session.user.email };
@@ -1531,7 +1516,7 @@ const Auth = {
     const session = LS.get('lz_session');
     try {
       if (session?.access_token) {
-        await fetch(CFG.SB_URL + '/auth/v1/logout', {
+        await fetch(CFG.SB_URL + '/auth/v1/logout?scope=local', { // this device only
           method: 'POST',
           headers: { apikey: CFG.SB_ANON, Authorization: 'Bearer ' + session.access_token }
         });
@@ -2002,17 +1987,10 @@ async function stream(messages, onDelta, signal, opts = {}) {
   let res = await request();
 
   if (res.status === 401 && session?.refresh_token) {
-    const refreshed = await fetch(CFG.SB_URL + '/auth/v1/token?grant_type=refresh_token', {
-      method: 'POST',
-      headers: { apikey: CFG.SB_ANON, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh_token: session.refresh_token })
-    });
-    if (refreshed.ok) {
-      session = await refreshed.json();
-      LS.set('lz_session', session);
+    const fresh = await refreshSession(session);
+    if (fresh) {
+      session = fresh;
       res = await request();
-    } else {
-      localStorage.removeItem('lz_session');
     }
   }
 
@@ -2101,7 +2079,7 @@ async function generateTitle(chat) {
       typeof AbortSignal.timeout === 'function'
         ? AbortSignal.timeout(15000)
         : new AbortController().signal,
-      { extra: { effort: 'low', max_tokens: 300 } } // Spark: titles don't need the bigger models
+      { extra: { max_tokens: 300 } } // this small a limit gets a small model
     );
     const title = raw
       .split('\n')[0]
@@ -2740,12 +2718,11 @@ const shortQuery = q => String(q || '')
   .replace(/\b(19|20)\d{2}\b|\b(january|february|march|april|june|july|august|september|october|november|december)\b/gi, ' ')
   .replace(/\s+/g, ' ').trim().split(' ').slice(0, 6).join(' ') || String(q || '');
 
-// Which model wrote a reply, in Orion's own names ("Auren", "Spark · searched").
-const MODEL_NAMES = [[/qwen/i, 'Auren'], [/gpt-oss-120b/i, 'Spark'], [/gpt-oss-20b/i, 'Spark Mini'], [/^OpenRouter/i, 'Backup model']];
-const modelName = provider => MODEL_NAMES.find(([re]) => re.test(provider || ''))?.[1] || '';
+// Which model wrote a reply: "Auren", or "Backup model" when Auren was out of free use.
+const modelName = provider => /qwen/i.test(provider || '') ? 'Auren' : provider ? 'Backup model' : '';
 function showModel(act, label) {
   act.querySelector('.mlabel')?.remove();
-  if (!label) return;
+  if (!label || /^(Spark|Tempo)\b/.test(label)) return; // old chats name models that are gone
   const tag = document.createElement('span');
   tag.className = 'mlabel';
   tag.textContent = label;
@@ -3080,20 +3057,6 @@ async function speak(text, button) {
     if (speakingButton === button) stopSpeaking();
   };
   synth.speak(utterance);
-}
-
-const EFFORT_LABEL = { low: 'Spark', high: 'Auren' }; // an old saved 'medium' (Tempo) now means Spark
-function paintEffort() {
-  const level = EFFORT_LABEL[prefs.effort] ? prefs.effort : 'low';
-  $('effortLevel').textContent = EFFORT_LABEL[level];
-  $('effortMenu').querySelectorAll('[data-effort]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.effort === level)));
-}
-function toggleEffortMenu(open) {
-  const menu = $('effortMenu');
-  open = open ?? menu.hidden;
-  menu.hidden = !open;
-  $('effort').setAttribute('aria-expanded', String(open));
-  if (open) menu.querySelector('[aria-checked=true]')?.focus();
 }
 
 function toggleMic() {
@@ -3666,7 +3629,6 @@ async function send(regenIndex = null) {
           chat_id: cur.private ? null : cur.id,
           msg_index: cur.messages.length - 1,
           memory: !user.guest && !cur.private && prefs.memory !== false, // memory for signed-in chats, unless switched off
-          effort: prefs.effort === 'high' ? 'high' : 'low',
           summary: earlier.text || undefined,
           read_links: true,
           lang: navigator.language || undefined,
@@ -4409,7 +4371,6 @@ function syncSettings() {
   on('fontSeg', 'v', prefs.font);
   on('sizeSeg', 'v', prefs.size);
   on('widthSeg', 'v', prefs.width);
-  on('modelSeg', 'v', prefs.effort === 'high' ? 'high' : 'low');
   on('pers', 'p', prefs.personality);
   on('lens', 'l', prefs.length);
   const tog = (id, value) => $(id).setAttribute('aria-checked', String(!!value));
@@ -4643,26 +4604,6 @@ function wire() {
   click('projAddFile', () => $('projFileInput').click());
   listen('projFileInput', 'change', event => { addProjectFiles([...event.target.files]); event.target.value = ''; });
   click('projDelete', deleteProject);
-  paintEffort();
-  click('effort', event => { event.stopPropagation(); toggleEffortMenu(); });
-  listen('effortMenu', 'click', event => {
-    const pick = event.target.closest('[data-effort]');
-    if (!pick) return;
-    prefs.effort = pick.dataset.effort;
-    LS.set('lz_prefs', prefs);
-    paintEffort();
-    toggleEffortMenu(false);
-    $('messageInput').focus();
-  });
-  listen('effortMenu', 'keydown', event => {
-    const items = [...$('effortMenu').querySelectorAll('[data-effort]')];
-    const i = items.indexOf(document.activeElement);
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault();
-      items[(i + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
-    }
-    if (event.key === 'Escape') { toggleEffortMenu(false); $('effort').focus(); }
-  });
   document.addEventListener('click', event => {
     const ask = event.target.closest?.('#messages a.ask');
     if (ask) {
@@ -4670,7 +4611,6 @@ function wire() {
       if (!ctrl) { $('messageInput').value = ask.title || ask.textContent; send(); }
       return;
     }
-    if (!$('effortMenu').hidden && !event.target.closest('.effort')) toggleEffortMenu(false);
     if (!$('rowMenu').hidden && !event.target.closest('#rowMenu')) closeRowMenu();
   });
   document.addEventListener('keydown', event => {
@@ -4868,7 +4808,6 @@ function wire() {
   segPick('fontSeg', 'v', v => { prefs.font = v; });
   segPick('sizeSeg', 'v', v => { prefs.size = v; });
   segPick('widthSeg', 'v', v => { prefs.width = v; });
-  segPick('modelSeg', 'v', v => { prefs.effort = v; paintEffort(); });
   segPick('pers', 'p', v => { prefs.personality = v; });
   segPick('lens', 'l', v => { prefs.length = v; });
   const togPick = (id, apply) => click(id, () => { if (!$(id).disabled) { apply($(id).getAttribute('aria-checked') !== 'true'); savePrefs(); } });
