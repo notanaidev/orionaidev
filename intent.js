@@ -19,3 +19,15 @@ export function dateIn(timeZone, options = { weekday: "short", day: "2-digit", m
   try { return new Intl.DateTimeFormat("en-US", { ...options, timeZone: timeZone || "UTC" }).format(now); }
   catch { return new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(now); } // not a real time zone
 }
+
+// Search engines answer "the last Stanley Cup" with old pages unless the query says when now is, so the date is added:
+// the full date for today's things, otherwise the year (and last year's until March, when most yearly events haven't happened yet).
+const TODAY = /\b(today|tonight|right now|now|this (morning|afternoon|evening)|weather|forecast|yesterday)\b/i;
+const DATED = /\b(1[89]|20)\d{2}\b/;
+const HISTORY = /\b(first|ever|original(ly)?|history|historical|invent(ed|or)|founded|founder|born|died|ancient|war|century|all[- ]time|used to|back in)\b/i;
+export function freshQuery(query, timeZone, now = new Date()) {
+  if (DATED.test(query) || HISTORY.test(query)) return query;
+  if (TODAY.test(query)) return `${query} ${dateIn(timeZone, { month: "long", day: "numeric", year: "numeric" }, now)}`;
+  const [month, year] = dateIn(timeZone, { month: "numeric", year: "numeric" }, now).split("/").map(Number);
+  return `${query} ${month <= 3 ? `${year - 1} ${year}` : year}`;
+}

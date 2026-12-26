@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isCoding, isHard, dateIn } from "./intent.js";
+import { isCoding, isHard, dateIn, freshQuery } from "./intent.js";
 
 test("spots coding requests", () => {
   for (const q of ["Make a snake game in html", "make me a simple budget app", "build a website for my bakery", "write a function that adds two numbers",
@@ -25,4 +25,12 @@ test("uses the user's date, not UTC", () => {
   assert.match(dateIn("America/Toronto", undefined, evening), /Dec 25/);
   assert.match(dateIn(undefined, undefined, evening), /Dec 26/);
   assert.match(dateIn("Not/AZone", undefined, evening), /Dec 26/);
+});
+
+test("tells the search engine when now is", () => {
+  const dec = new Date("2026-12-26T18:00:00Z"), jan = new Date("2027-01-10T18:00:00Z"), tz = "America/Toronto";
+  assert.equal(freshQuery("Who won the last Stanley Cup?", tz, dec), "Who won the last Stanley Cup? 2026");
+  assert.equal(freshQuery("Who won the last Stanley Cup?", tz, jan), "Who won the last Stanley Cup? 2026 2027");
+  assert.equal(freshQuery("weather in Toronto today", tz, dec), "weather in Toronto today December 26, 2026");
+  for (const q of ["who won the 1998 world cup", "who was the first prime minister of Canada", "who invented the telephone"]) assert.equal(freshQuery(q, tz, dec), q);
 });

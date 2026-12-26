@@ -3,7 +3,7 @@ import cors from "cors";
 import { createClient } from "@supabase/supabase-js";
 import { userDb, buildMemoryContext, extractRememberTags, sseTextCollector } from "./memory.js";
 import { linkNote, wikiSearch, tavilySearch, tavilyFetch } from "./links.js";
-import { isCoding, isHard, dateIn } from "./intent.js";
+import { isCoding, isHard, dateIn, freshQuery } from "./intent.js";
 import { getCloudflareApproximateLocation, locationFallbackMessage } from "./ip-location.js";
 
 const app = express();
@@ -781,7 +781,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
       if (!found?.length) { if (found) console.error("search found nothing"); tavilyDown = true; return false; }
       searchNote = `Web search results for "${displayQuery}", fetched just now (today is ${today}):\n\n` +
         found.map(f => `[${f.title}](${f.url})\n${f.content}`).join("\n\n") +
-        "\n\nAnswer from these results, not from memory or past chats. For answers tied to a particular date (such as a daily puzzle), use a page that explicitly matches today's date. If sources disagree or a result does not establish the requested date, say you can't verify the answer instead of repeating an older result. Trust official sites and pages that state the requested date over generic answer aggregators. " +
+        "\n\nAnswer from these results, not from memory or past chats. Many pages online are out of date: for anything \"last\", \"latest\" or \"current\", compare the dates in the results, use the most recent one up to today, and give its date. If the newest result is clearly old, say the answer may have changed since then. For answers tied to a particular date (such as a daily puzzle), use a page that explicitly matches today's date. If sources disagree or a result does not establish the requested date, say you can't verify the answer instead of repeating an older result. Trust official sites and pages that state the requested date over generic answer aggregators. " +
         "Cite the pages you used as markdown links. Don't say you searched or that you were given results; just answer.";
       events.push({ choices: [{ index: 0, delta: { executed_tools: [{ name: "browser.search", arguments: JSON.stringify({ query: displayQuery }),
         search_results: { results: found.map(f => ({ title: f.title, url: f.url })) } }] } }] });
@@ -816,7 +816,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     // Questions about things that change get searched straight away: models often think they already know.
     // Bypass the one-hour cache for time-sensitive questions so "today" is searched against the live index.
     if (!hasIpLocation && !locationUnavailable && !tavilyDown && !newImages && !research && !coding && !small && CURRENT_RE.test(lastText)) {
-      let query = await searchQueryFor(messages, lastText);
+      let query = freshQuery(await searchQueryFor(messages, lastText), req.body?.tz);
       // "Wordle answer today" often returns yesterday's pages. Search by the explicit date instead.
       if (/\bwordle\b/i.test(lastText) && /\b(today|answer|solution)\b/i.test(lastText)) {
         const date = dateIn(req.body?.tz, { month: "long", day: "numeric", year: "numeric" });
@@ -893,7 +893,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
           if (peek.search && !canSearch) { console.error(`${p.name} ${p.model} searched when it shouldn't, trying the next model`); continue; }
           if (peek.search) {
             searchQuery = peek.query || textOf(messages[messages.length - 1] || {}).slice(0, 200);
-            if (!tavilyDown && await searchTavily(searchQuery)) {
+            if (!tavilyDown && await searchTavily(freshQuery(searchQuery, req.body?.tz))) {
               haveResults = true;
               break; // round again: the first model answers from the results
             }
