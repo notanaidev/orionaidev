@@ -37,9 +37,9 @@ test("tells the search engine when now is", () => {
 
 test("knows the time where the user is, and in the zones a model asks for", () => {
   const now = new Date("2026-12-29T19:46:00Z");
-  assert.match(clockNote("America/Vancouver", now), /Tuesday, December 29, 2026 at 12:46\sPM\./); // BC stays on UTC-7 in winter
+  assert.match(clockNote("America/Vancouver", now), /Tuesday, December 29, 2026 at 12:46\sPM,/); // BC stays on UTC-7 in winter
   assert.match(clockNote("America/Toronto", now), /2:46\sPM/);
-  assert.match(clockNote(undefined, now), /7:46\sPM UTC\./);
+  assert.match(clockNote(undefined, now), /7:46\sPM UTC,/);
   const world = timesIn('{"zones":["Europe/Rome","Asia/Karachi"]}{"zones":["America/Argentina/Buenos_Aires","Not/AZone"]}', now); // two calls at once
   for (const t of [/Rome \(.*?8:46\sPM/, /Karachi \(.*?December 30.*?12:46\sAM/, /Buenos Aires \(.*?4:46\sPM/]) assert.match(world, t);
   assert.doesNotMatch(world, /AZone/);
