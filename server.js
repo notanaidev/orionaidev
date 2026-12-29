@@ -63,7 +63,17 @@ const SEARCH_TOOL = {
   }
 };
 
-// Reads a streamed reply until it shows what it is: text (returned for forwarding, nothing lost) or a web_search call.
+// The page answers this one: it asks the user's permission, finds the city, and sends the message again with it.
+const LOCATION_TOOL = {
+  type: "function",
+  function: {
+    name: "get_location",
+    description: "Get the city the user is in right now, from their device. Use it whenever the answer depends on where they are and they haven't named a city: \"where am I\", weather with no place, things nearby, or asking you to try their location again. Knowing only their country or region isn't enough. Don't use it for anything else.",
+    parameters: { type: "object", properties: {} }
+  }
+};
+
+// Reads a streamed reply until it shows what it is: text (returned for forwarding, nothing lost) or a tool call.
 // Free models on OpenRouter are sometimes very slow to start; past this, the next model is tried instead.
 const FIRST_WORDS_MS = 15000;
 async function peekStream(body) {
@@ -71,7 +81,7 @@ async function peekStream(body) {
   const deadline = Date.now() + FIRST_WORDS_MS;
   const seen = [];
   const decoder = new TextDecoder();
-  let text = "", said = "", calling = false, args = "";
+  let text = "", said = "", calling = false, args = "", locate = false;
   const replay = async function* () {
     yield* seen;
     for (;;) { const { value, done } = await chunks.next(); if (done) return; yield value; }
@@ -85,6 +95,7 @@ async function peekStream(body) {
     const { value, done } = next;
     if (done) {
       if (!calling) return said.trim() ? { body: replay() } : { empty: true };
+      if (locate) return { locate: true };
       let query = "";
       try { query = String(JSON.parse(args || "{}").query || ""); } catch {}
       return { search: true, query };
@@ -95,7 +106,7 @@ async function peekStream(body) {
       if (!line.startsWith("data:")) continue;
       let delta;
       try { delta = JSON.parse(line.slice(5))?.choices?.[0]?.delta; } catch { continue; } // a line cut mid-chunk
-      if (delta?.tool_calls?.length) { calling = true; for (const call of delta.tool_calls) args += call.function?.arguments || ""; }
+      if (delta?.tool_calls?.length) { calling = true; for (const call of delta.tool_calls) { args += call.function?.arguments || ""; locate ||= call.function?.name === "get_location"; } }
       if (delta?.content) said += delta.content;
     }
     // Models often say "Let me check…" before calling the search tool, so keep looking past a short preamble.
@@ -794,8 +805,8 @@ app.post("/api/chat", requireUser, async (req, res) => {
     if (deviceCity) {
       const asksCurrentLocation = /\b(where am i(?: located)?|what city am i in|which city am i in|what town am i in|which town am i in|what(?:['’]?s| is) my location)\b/i.test(lastText);
       messages.splice(messages.length - 1, 0, { role: "system", content:
-        `The user allowed their device's location for this message: they are in ${deviceCity}. Use it as fact, and name the city in your answer.` });
-      if (!asksCurrentLocation) {
+        `The user allowed their device's location for this message: they are in ${deviceCity}. Use it as fact, name the city in your answer, and put it in any web search.` });
+      if (!asksCurrentLocation && req.body.location_asked !== true) { // when the model asked for the city, it searches by itself
         const placeRequest = lastText.replace(/\b(near (me|here)|nearby|around (me|here)|close to me|in my (area|city|town|neighbou?rhood)|closest|nearest)\b/ig, "").trim() || "cafes";
         const query = freshQuery(`${placeRequest} near ${deviceCity}`, req.body?.tz);
         const found = !newImages && !research && !coding && !tavilyDown
@@ -846,6 +857,8 @@ app.post("/api/chat", requireUser, async (req, res) => {
       if (p.name === "Groq" && cooling(p.model)) continue; // out of free use for now
       try {
         const canSearch = !newImages && !searchUnavailable && !research && !coding && !plain && !small; // code answers don't need a web search
+        const canLocate = asTool && req.body?.can_locate === true && !deviceCity && !locationProblem && !newImages && !research && !coding && !plain && !small;
+        const tools = [...(canSearch || (p.web && !hasImages && !research && !coding && !plain) ? [SEARCH_TOOL] : []), ...(canLocate ? [LOCATION_TOOL] : [])];
         const note = !asTool ? null : searchUnavailable
             ? searchNote || wikiNote || "Web search is unavailable right now. Answer from what you know and say that it may be out of date."
             : canSearch ? `Today is ${today}. You have a web_search tool and your training data is out of date: call it whenever the answer could have changed since then (who holds a role or plays for a team, sports, news, prices, releases, anything "current" or "latest") or you aren't sure of a fact, and answer timeless questions directly. Never say you will search or check: call the tool right away or answer.` : null;
@@ -858,7 +871,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
           reasoning_effort: reasoning(p.model),
           ...p.extra,
           ...(p.web ? { tools: undefined, tool_choice: undefined } : {}), // not Groq's browser: Orion searches for it
-          ...(canSearch || (p.web && !hasImages && !research && !coding && !plain) ? { tools: [SEARCH_TOOL], tool_choice: "auto" } : {})
+          ...(tools.length ? { tools, tool_choice: "auto" } : {})
         } : {
           model: p.model,
           messages: withGuide(p.web && !research && !plain ? beforeLast(outgoing, webNote) : outgoing),
@@ -885,6 +898,13 @@ app.post("/api/chat", requireUser, async (req, res) => {
           const peek = await peekStream(r.body);
           if (peek.slow) { console.error(`${p.name} ${p.model} too slow, trying the next model`); continue; }
           if (peek.empty) { console.error(`${p.name} ${p.model} sent an empty reply, trying the next model`); continue; }
+          if (peek.locate && canLocate) {
+            startStream();
+            sendEvent({ orion_need_location: true });
+            res.write("data: [DONE]\n\n");
+            return res.end();
+          }
+          if (peek.locate) { console.error(`${p.name} ${p.model} asked for a location when it shouldn't, trying the next model`); continue; }
           if (peek.search && !canSearch) { console.error(`${p.name} ${p.model} searched when it shouldn't, trying the next model`); continue; }
           if (peek.search) {
             searchQuery = peek.query || textOf(messages[messages.length - 1] || {}).slice(0, 200);

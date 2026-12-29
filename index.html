@@ -2029,6 +2029,7 @@ async function stream(messages, onDelta, signal, opts = {}) {
       const event = JSON.parse(payload);
       if (event?.orion_step) opts.onStep?.(String(event.orion_step), Number(event.at) || 0); // a short label of what Orion is thinking about
       if (typeof event?.orion_summary === 'string') opts.onSummary?.(event.orion_summary, Number(event.count) || 0);
+      if (event?.orion_need_location) opts.onNeedLocation?.();
       if (typeof event?.orion_model === 'string') opts.onModel?.(event.orion_model);
       const d = event?.choices?.[0]?.delta || {};
       if (typeof d.content === 'string' && d.content) onDelta(d.content);
@@ -3642,11 +3643,13 @@ async function send(regenIndex = null) {
   const research = researchOn && !user.guest;
   if (researchOn) { researchOn = false; paintImage(); } // one report per click: each uses a lot of the free limits
   const firstSent = cur.messages.length - (sent.length - 1); // index in cur.messages of the first message sent
-  const place = !wantsNearbyLocation(cur.messages.at(-1)?.content) ? {}
-    : await requestLocationConsent() ? await deviceCity() : { location_problem: 'off' };
+  const findPlace = async () => await requestLocationConsent() ? deviceCity() : { location_problem: 'off' };
+  // Obvious questions send the city straight away. For the rest (typos, "try again", other languages) the model can ask for it.
+  let place = wantsNearbyLocation(cur.messages.at(-1)?.content) ? await findPlace() : { can_locate: true };
+  let needPlace = false;
 
   try {
-    await stream(
+    const answer = () => stream(
       sent,
       delta => {
         if (live) {
@@ -3670,6 +3673,7 @@ async function send(regenIndex = null) {
           research: research || undefined,
           ...place
         },
+        onNeedLocation: () => { needPlace = true; },
         onModel: provider => { answeredBy = modelName(provider); },
         onSummary: (text, count) => {
           const m = count > 0 && cur.messages[firstSent + count - 1];
@@ -3729,6 +3733,11 @@ async function send(regenIndex = null) {
         }
       }
     );
+    await answer();
+    if (needPlace) {
+      place = { ...await findPlace(), location_asked: true };
+      await answer();
+    }
   } catch (err) {
     if (err.name !== 'AbortError') {
       target.dataset.failed = '1';
