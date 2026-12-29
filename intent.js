@@ -28,8 +28,9 @@ export const asksClock = text => /^\W*what(['’]?s| is)? (the )?(current )?(tim
 
 const CLOCK = { weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" };
 export const clockNote = (timeZone, now = new Date()) =>
-  `The user's clock right now: ${dateIn(timeZone, CLOCK, now)}${timeZone ? "" : " UTC"}. This is exact, so if they ask the time or date, just say it, without searching or naming a UTC offset, ` +
-  "even if earlier replies said something else. For the time anywhere else, call get_time: never work it out yourself. Otherwise don't mention the time.";
+  `You have a clock. It reads ${dateIn(timeZone, CLOCK, now)}${timeZone ? "" : " UTC"}, the user's local time, and it is exact. When they ask the time or date, or ask you to check it again, ` +
+  "answer with it: no search, no UTC offset. Any earlier reply in this chat saying you can't check the time, or giving another time, was wrong. " +
+  "For the time anywhere else, call get_time: never work it out yourself. Otherwise don't mention the time.";
 
 // Exact times for the time zones a model asked for (Europe/Rome). Models are good at naming the zone and bad at the arithmetic.
 export function timesIn(args, now = new Date()) {
