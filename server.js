@@ -3,7 +3,7 @@ import cors from "cors";
 import { createClient } from "@supabase/supabase-js";
 import { userDb, buildMemoryContext, extractRememberTags, sseTextCollector } from "./memory.js";
 import { linkNote, wikiSearch, tavilySearch, tavilyFetch } from "./links.js";
-import { isCoding, isHard, dateIn, freshQuery, clockNote, asksClock } from "./intent.js";
+import { isCoding, isHard, dateIn, freshQuery, clockNote, asksClock, timesIn } from "./intent.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -73,6 +73,15 @@ const LOCATION_TOOL = {
   }
 };
 
+const TIME_TOOL = {
+  type: "function",
+  function: {
+    name: "get_time",
+    description: "Get the exact current time and date in other cities or countries. Use it whenever the user asks what time or day it is somewhere other than where they are.",
+    parameters: { type: "object", properties: { zones: { type: "array", items: { type: "string" }, description: "IANA time zones, like Europe/Rome or Asia/Karachi" } }, required: ["zones"] }
+  }
+};
+
 // Reads a streamed reply until it shows what it is: text (returned for forwarding, nothing lost) or a tool call.
 // Free models on OpenRouter are sometimes very slow to start; past this, the next model is tried instead.
 const FIRST_WORDS_MS = 15000;
@@ -81,7 +90,8 @@ async function peekStream(body) {
   const deadline = Date.now() + FIRST_WORDS_MS;
   const seen = [];
   const decoder = new TextDecoder();
-  let text = "", said = "", calling = false, args = "", locate = false;
+  let text = "", said = "", calling = false, args = "";
+  const called = new Set();
   const replay = async function* () {
     yield* seen;
     for (;;) { const { value, done } = await chunks.next(); if (done) return; yield value; }
@@ -95,7 +105,8 @@ async function peekStream(body) {
     const { value, done } = next;
     if (done) {
       if (!calling) return said.trim() ? { body: replay() } : { empty: true };
-      if (locate) return { locate: true };
+      if (called.has("get_location")) return { locate: true };
+      if (called.has("get_time")) return { times: args };
       let query = "";
       try { query = String(JSON.parse(args || "{}").query || ""); } catch {}
       return { search: true, query };
@@ -106,7 +117,7 @@ async function peekStream(body) {
       if (!line.startsWith("data:")) continue;
       let delta;
       try { delta = JSON.parse(line.slice(5))?.choices?.[0]?.delta; } catch { continue; } // a line cut mid-chunk
-      if (delta?.tool_calls?.length) { calling = true; for (const call of delta.tool_calls) { args += call.function?.arguments || ""; locate ||= call.function?.name === "get_location"; } }
+      if (delta?.tool_calls?.length) { calling = true; for (const call of delta.tool_calls) { args += call.function?.arguments || ""; if (call.function?.name) called.add(call.function.name); } }
       if (delta?.content) said += delta.content;
     }
     // Models often say "Let me check…" before calling the search tool, so keep looking past a short preamble.
@@ -641,7 +652,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
   // Free models sometimes drift into another language (even from a name or place in memory), so say it every time.
   if (messages[messages.length - 1]?.role === "user") {
     messages.splice(messages.length - 1, 0, { role: "system", content: languageNote(req.body?.lang, textOf(messages[messages.length - 1])) });
-    if (!(req.body?.max_tokens <= 300)) messages.splice(messages.length - 1, 0, { role: "system", content: clockNote(req.body?.tz, messages.filter(m => m.role !== "system").slice(-3).map(textOf).join("\n")) }); // not for chat titles
+    if (!(req.body?.max_tokens <= 300)) messages.splice(messages.length - 1, 0, { role: "system", content: clockNote(req.body?.tz) }); // not for chat titles
   }
 
   // Pages the user linked to in their latest message.
@@ -778,6 +789,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     // own browser search on gpt-oss, then Wikipedia, then memory.
     let mustSearch = false;        // a model asked to search and Tavily can't: only Groq's searching models may answer
     let searchUnavailable = false; // no search tool this round: answer from searchNote (results fetched) or from memory
+    let timesNote = null;          // times elsewhere, once a model has asked for them
     let searchQuery = "", wikiNote = null, searchNote = null;
     let tavilyDown = !tavilyKey || cooling("tavily");
     let nearbySearchUsed = false;
@@ -859,13 +871,14 @@ app.post("/api/chat", requireUser, async (req, res) => {
       try {
         const canSearch = !newImages && !searchUnavailable && !research && !coding && !plain && !small; // code answers don't need a web search
         const canLocate = asTool && req.body?.can_locate === true && !deviceCity && !locationProblem && !newImages && !research && !coding && !plain && !small;
-        const tools = [...(canSearch || (p.web && !hasImages && !research && !coding && !plain) ? [SEARCH_TOOL] : []), ...(canLocate ? [LOCATION_TOOL] : [])];
+        const canTell = asTool && !timesNote && !newImages && !research && !coding && !plain && !small;
+        const tools = [...(canSearch || (p.web && !hasImages && !research && !coding && !plain) ? [SEARCH_TOOL] : []), ...(canLocate ? [LOCATION_TOOL] : []), ...(canTell ? [TIME_TOOL] : [])];
         const note = !asTool ? null : searchUnavailable
             ? searchNote || wikiNote || "Web search is unavailable right now. Answer from what you know and say that it may be out of date."
             : canSearch ? `Today is ${today}. You have a web_search tool and your training data is out of date: call it whenever the answer could have changed since then (who holds a role or plays for a team, sports, news, prices, releases, anything "current" or "latest") or you aren't sure of a fact, and answer timeless questions directly. Never say you will search or check: call the tool right away or answer.` : null;
         const body = asTool ? {
           model: p.model,
-          messages: withGuide(note ? beforeLast(outgoing, { role: "system", content: note }) : outgoing),
+          messages: withGuide([note, timesNote].filter(Boolean).reduce((list, content) => beforeLast(list, { role: "system", content }), outgoing)),
           temperature: 0.7,
           max_tokens: maxTokens,
           stream: true,
@@ -905,6 +918,12 @@ app.post("/api/chat", requireUser, async (req, res) => {
             res.write("data: [DONE]\n\n");
             return res.end();
           }
+          if (peek.times && canTell) {
+            timesNote = timesIn(peek.times);
+            haveResults = true;
+            break; // round again: the model answers with the times
+          }
+          if (peek.times) { console.error(`${p.name} ${p.model} asked for the time when it shouldn't, trying the next model`); continue; }
           if (peek.locate) { console.error(`${p.name} ${p.model} asked for a location when it shouldn't, trying the next model`); continue; }
           if (peek.search && !canSearch) { console.error(`${p.name} ${p.model} searched when it shouldn't, trying the next model`); continue; }
           if (peek.search) {

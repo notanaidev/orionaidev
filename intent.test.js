@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isCoding, isHard, dateIn, freshQuery, clockNote, asksClock } from "./intent.js";
+import { isCoding, isHard, dateIn, freshQuery, clockNote, asksClock, timesIn } from "./intent.js";
 
 test("spots coding requests", () => {
   for (const q of ["Make a snake game in html", "make me a simple budget app", "build a website for my bakery", "write a function that adds two numbers",
@@ -35,18 +35,18 @@ test("tells the search engine when now is", () => {
   for (const q of ["who won the 1998 world cup", "who was the first prime minister of Canada", "who invented the telephone"]) assert.equal(freshQuery(q, tz, dec), q);
 });
 
-test("knows the time where the user is, and elsewhere when asked", () => {
+test("knows the time where the user is, and in the zones a model asks for", () => {
   const now = new Date("2026-12-29T19:46:00Z");
-  const bc = clockNote("America/Vancouver", "what time is it", now);
-  assert.match(bc, /Tuesday, December 29, 2026 at 12:46\sPM\. In UTC it is Tuesday, December 29, 2026 at 7:46\sPM/); // BC stays on UTC-7 in winter
-  assert.doesNotMatch(bc, /Tokyo/);
-  assert.match(clockNote("America/Toronto", "", now), /2:46\sPM/);
-  assert.match(clockNote(undefined, "", now), /7:46\sPM UTC\./);
-  const world = clockNote("America/Vancouver", "time in tokyo rn", now);
-  for (const t of [/Tokyo Wed,? 4:46\sAM/, /London Tue,? 7:46\sPM/, /Los Angeles Tue,? 11:46\sAM/, /Edmonton Tue,? 1:46\sPM/]) assert.match(world, t);
+  assert.match(clockNote("America/Vancouver", now), /Tuesday, December 29, 2026 at 12:46\sPM\./); // BC stays on UTC-7 in winter
+  assert.match(clockNote("America/Toronto", now), /2:46\sPM/);
+  assert.match(clockNote(undefined, now), /7:46\sPM UTC\./);
+  const world = timesIn('{"zones":["Europe/Rome","Asia/Karachi"]}{"zones":["America/Argentina/Buenos_Aires","Not/AZone"]}', now); // two calls at once
+  for (const t of [/Rome \(.*?8:46\sPM/, /Karachi \(.*?December 30.*?12:46\sAM/, /Buenos Aires \(.*?4:46\sPM/]) assert.match(world, t);
+  assert.doesNotMatch(world, /AZone/);
+  assert.match(timesIn("{}", now), /couldn't be looked up/);
 });
 
 test("answers clock questions without a search", () => {
-  for (const q of ["what time is it", "What time is it right now?", "whats the date today", "what day is it"]) assert.ok(asksClock(q), q);
+  for (const q of ["what time is it", "What time is it right now?", "whats the date today", "what day is it", "what time is it in rome right now"]) assert.ok(asksClock(q), q);
   for (const q of ["what time is the game today", "what time is it on in the news", "what's the date of the next election"]) assert.ok(!asksClock(q), q);
 });

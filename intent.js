@@ -24,23 +24,19 @@ export function dateIn(timeZone, options = { weekday: "short", day: "2-digit", m
 }
 
 // "What time is it right now" is answered from the clock; "what time is the game today" still needs a search.
-export const asksClock = text => /^\W*what(['’]?s| is)? (the )?(current )?(time|date|day)( is it)?( (right )?now| today)?\W*$/i.test(text);
+export const asksClock = text => /^\W*what(['’]?s| is)? (the )?(current )?(time|date|day)( is it)?( in [\p{L} ,.'-]+?)?( (right )?now| today)?\W*$/iu.test(text);
 
-// Current times in big cities: models get this arithmetic wrong, so it's done for them when a chat turns to times elsewhere.
-const CITIES = { Vancouver: "America/Vancouver", "Los Angeles": "America/Los_Angeles", Edmonton: "America/Edmonton", Denver: "America/Denver", Chicago: "America/Chicago", Winnipeg: "America/Winnipeg",
-  "Mexico City": "America/Mexico_City", Toronto: "America/Toronto", "New York": "America/New_York", Halifax: "America/Halifax", "São Paulo": "America/Sao_Paulo", London: "Europe/London", Lagos: "Africa/Lagos",
-  Paris: "Europe/Paris", Berlin: "Europe/Berlin", Cairo: "Africa/Cairo", Johannesburg: "Africa/Johannesburg", Istanbul: "Europe/Istanbul", Moscow: "Europe/Moscow", Dubai: "Asia/Dubai", Karachi: "Asia/Karachi",
-  Delhi: "Asia/Kolkata", Dhaka: "Asia/Dhaka", Bangkok: "Asia/Bangkok", "Hong Kong": "Asia/Hong_Kong", Beijing: "Asia/Shanghai", Manila: "Asia/Manila", Singapore: "Asia/Singapore", Perth: "Australia/Perth",
-  Seoul: "Asia/Seoul", Tokyo: "Asia/Tokyo", Sydney: "Australia/Sydney", Auckland: "Pacific/Auckland", Honolulu: "Pacific/Honolulu" };
-const TIMES = /\btimes?\b.{0,30}\b(in|at|over|there)\b|\btime ?zones?\b|\b(heure|hora|uhrzeit|orario)\b/i;
-export function clockNote(timeZone, recentText = "", now = new Date()) {
-  const clock = { weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" };
-  const cities = TIMES.test(recentText)
-    ? " Exact times elsewhere now (for a city not listed, use one that shares its time zone): " +
-      Object.entries(CITIES).map(([city, zone]) => `${city} ${dateIn(zone, { weekday: "short", hour: "numeric", minute: "2-digit" }, now)}`).join("; ") + "."
-    : "";
-  return `The user's clock right now: ${dateIn(timeZone, clock, now)}${timeZone ? "" : " UTC"}. In UTC it is ${dateIn("UTC", clock, now)}. This is exact, so if they ask the time or date, ` +
-    `just say it, without searching or naming a UTC offset, even if earlier replies said something else. Otherwise don't mention the time.${cities}`;
+const CLOCK = { weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" };
+export const clockNote = (timeZone, now = new Date()) =>
+  `The user's clock right now: ${dateIn(timeZone, CLOCK, now)}${timeZone ? "" : " UTC"}. This is exact, so if they ask the time or date, just say it, without searching or naming a UTC offset, ` +
+  "even if earlier replies said something else. For the time anywhere else, call get_time: never work it out yourself. Otherwise don't mention the time.";
+
+// Exact times for the time zones a model asked for (Europe/Rome). Models are good at naming the zone and bad at the arithmetic.
+export function timesIn(args, now = new Date()) {
+  const zones = [...new Set(String(args).match(/[A-Za-z_]+\/[A-Za-z_/+\-0-9]+/g))].slice(0, 12)
+    .filter(zone => { try { return !!new Intl.DateTimeFormat("en-US", { timeZone: zone }); } catch { return false; } });
+  return zones.length ? "Exact times right now: " + zones.map(zone => `${zone.split("/").pop().replace(/_/g, " ")} (${zone}): ${dateIn(zone, CLOCK, now)}`).join("; ") + ". Just say these; don't show the zone names."
+    : "The time there couldn't be looked up. Say so and ask which city they mean.";
 }
 
 // Search engines answer "the last Stanley Cup" with old pages unless the query says when now is, so the date is added:
