@@ -3440,6 +3440,13 @@ function wantsNearbyLocation(text) {
   return WEATHER.test(text) && text.toLowerCase().replace(/\u2019/g, "'").split(/[^\p{L}\p{N}']+/u).every(w => !w || WEATHER_WORDS.has(w) || /^\d+$/.test(w));
 }
 
+// The town itself. The lookup's `city` is the nearest big one (Vancouver for Maple Ridge) and `locality` can be just a
+// neighbourhood, so use the municipality (level 8 on OpenStreetMap) and name both when there isn't one.
+function townName({ city, locality, localityInfo }) {
+  const municipality = localityInfo?.administrative?.find(a => a.adminLevel === 8)?.name;
+  return municipality || (city && locality && city !== locality ? locality + ' (' + city + ' area)' : city || locality);
+}
+
 // The city this device is in, from its own location service (GPS, Wi-Fi), or why there isn't one. Coordinates are rounded
 // to about 1 km and only go to the service that names the city; Orion's server gets the name.
 let devicePlace = null; // { at, label }
@@ -3452,8 +3459,9 @@ async function deviceCity() {
     const res = await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=en&latitude=' + coords.latitude.toFixed(2) + '&longitude=' + coords.longitude.toFixed(2),
       { signal: AbortSignal.timeout(5000) });
     const place = await res.json();
-    const label = [place.city || place.locality, place.principalSubdivision, place.countryCode].filter(Boolean).join(', ');
-    if (!res.ok || !(place.city || place.locality)) throw new Error('no city name (' + res.status + ')');
+    const town = townName(place);
+    const label = [town, place.principalSubdivision, place.countryCode].filter(Boolean).join(', ');
+    if (!res.ok || !town) throw new Error('no city name (' + res.status + ')');
     devicePlace = { at: Date.now(), label };
     return { location: label };
   } catch (err) {

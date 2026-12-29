@@ -805,7 +805,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     if (deviceCity) {
       const asksCurrentLocation = /\b(where am i(?: located)?|what city am i in|which city am i in|what town am i in|which town am i in|what(?:['’]?s| is) my location)\b/i.test(lastText);
       messages.splice(messages.length - 1, 0, { role: "system", content:
-        `The user allowed their device's location for this message: they are in ${deviceCity}. Use it as fact and name the city in your answer. If they want weather, places, events or anything else local, call web_search with the city in the query first: it finds local listings and reviews.` });
+        `The user allowed their device's location for this message: they are in ${deviceCity}. Use it as fact and name the city in your answer, unless they said in this chat that they're somewhere else: then believe them. If they want weather, places, events or anything else local, call web_search with the city in the query first: it finds local listings and reviews.` });
       if (!asksCurrentLocation && req.body.location_asked !== true) { // when the model asked for the city, it searches by itself
         const placeRequest = lastText.replace(/\b(near (me|here)|nearby|around (me|here)|close to me|in my (area|city|town|neighbou?rhood)|closest|nearest)\b/ig, "").trim() || "cafes";
         const query = freshQuery(`${placeRequest} near ${deviceCity}`, req.body?.tz);
