@@ -3,7 +3,7 @@ import cors from "cors";
 import { createClient } from "@supabase/supabase-js";
 import { userDb, buildMemoryContext, extractRememberTags, sseTextCollector } from "./memory.js";
 import { linkNote, wikiSearch, tavilySearch, tavilyFetch } from "./links.js";
-import { isCoding, isHard, dateIn, freshQuery } from "./intent.js";
+import { isCoding, isHard, dateIn, freshQuery, clockNote, asksClock } from "./intent.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -641,6 +641,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
   // Free models sometimes drift into another language (even from a name or place in memory), so say it every time.
   if (messages[messages.length - 1]?.role === "user") {
     messages.splice(messages.length - 1, 0, { role: "system", content: languageNote(req.body?.lang, textOf(messages[messages.length - 1])) });
+    if (!(req.body?.max_tokens <= 300)) messages.splice(messages.length - 1, 0, { role: "system", content: clockNote(req.body?.utc_offset, req.body?.tz) }); // not for chat titles
   }
 
   // Pages the user linked to in their latest message.
@@ -820,7 +821,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     }
     // Questions about things that change get searched straight away: models often think they already know.
     // Bypass the one-hour cache for time-sensitive questions so "today" is searched against the live index.
-    if (!deviceCity && !locationProblem && !tavilyDown && !newImages && !research && !coding && !small && CURRENT_RE.test(lastText)) {
+    if (!deviceCity && !locationProblem && !tavilyDown && !newImages && !research && !coding && !small && CURRENT_RE.test(lastText) && !asksClock(lastText)) {
       let query = freshQuery(await searchQueryFor(messages, lastText), req.body?.tz);
       // "Wordle answer today" often returns yesterday's pages. Search by the explicit date instead.
       if (/\bwordle\b/i.test(lastText) && /\b(today|answer|solution)\b/i.test(lastText)) {

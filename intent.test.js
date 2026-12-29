@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isCoding, isHard, dateIn, freshQuery } from "./intent.js";
+import { isCoding, isHard, dateIn, freshQuery, clockNote, asksClock } from "./intent.js";
 
 test("spots coding requests", () => {
   for (const q of ["Make a snake game in html", "make me a simple budget app", "build a website for my bakery", "write a function that adds two numbers",
@@ -33,4 +33,17 @@ test("tells the search engine when now is", () => {
   assert.equal(freshQuery("Who won the last Stanley Cup?", tz, jan), "Who won the last Stanley Cup? 2026 2027");
   assert.equal(freshQuery("weather in Toronto today", tz, dec), "weather in Toronto today December 26, 2026");
   for (const q of ["who won the 1998 world cup", "who was the first prime minister of Canada", "who invented the telephone"]) assert.equal(freshQuery(q, tz, dec), q);
+});
+
+test("knows the time on the user's own clock", () => {
+  const now = new Date("2026-12-29T19:46:00Z");
+  assert.match(clockNote(-420, "America/Vancouver", now), /Tuesday, December 29, 2026 at 12:46\sPM, UTC-07:00\. In UTC it is Tuesday, December 29, 2026 at 7:46\sPM/);
+  assert.match(clockNote(330, "Asia/Kolkata", now), /Wednesday, December 30, 2026 at 1:16\sAM, UTC\+05:30/);
+  assert.match(clockNote("junk", "America/Toronto", now), /2:46\sPM\. In UTC/);
+  assert.match(clockNote(99999, undefined, now), /7:46\sPM UTC\. In UTC/);
+});
+
+test("answers clock questions without a search", () => {
+  for (const q of ["what time is it", "What time is it right now?", "whats the date today", "what day is it"]) assert.ok(asksClock(q), q);
+  for (const q of ["what time is the game today", "what time is it on in the news", "what's the date of the next election"]) assert.ok(!asksClock(q), q);
 });
