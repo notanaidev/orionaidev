@@ -14,23 +14,33 @@ export const isCoding = text => CODE_WORD.test(text) || BUILD_APP.test(text) || 
 const HARD = /\b(solve|prove|proof|calculate|equation|integral|derivative|probability|riddle|puzzle|logic|step[- ]by[- ]step|think (hard|carefully)|pros and cons|trade-?offs?|how many .{0,60}\b(if|left|each|total)|word problem)\b|\d\s*[-+*\/×÷^]\s*\d.*[-+*\/×÷^=]/i;
 export const isHard = text => HARD.test(text);
 
+// BC and Alberta stopped changing their clocks in 2026. Devices and servers with older time zone data are an hour off there
+// in winter, so their fixed offsets are used (the sign is reversed in these names).
+const FIXED = { "America/Vancouver": "Etc/GMT+7", "America/Edmonton": "Etc/GMT+6" };
 // The date where the user is ("Fri, 25 Dec 2026"); the server's own clock is UTC, which is already tomorrow in a Canadian evening.
 export function dateIn(timeZone, options = { weekday: "short", day: "2-digit", month: "short", year: "numeric" }, now = new Date()) {
-  try { return new Intl.DateTimeFormat("en-US", { ...options, timeZone: timeZone || "UTC" }).format(now); }
+  try { return new Intl.DateTimeFormat("en-US", { ...options, timeZone: FIXED[timeZone] || timeZone || "UTC" }).format(now); }
   catch { return new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(now); } // not a real time zone
 }
 
 // "What time is it right now" is answered from the clock; "what time is the game today" still needs a search.
 export const asksClock = text => /^\W*what(['’]?s| is)? (the )?(current )?(time|date|day)( is it)?( (right )?now| today)?\W*$/i.test(text);
 
-// What the user's clock says. The offset (minutes ahead of UTC) comes from their device: time zone rules change (BC stopped
-// changing its clocks in 2026) and a server's copy of them can be old.
-export function clockNote(offset, timeZone, now = new Date()) {
-  const known = Number.isInteger(offset) && Math.abs(offset) <= 14 * 60;
-  const show = date => new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(date);
-  const local = known ? show(new Date(now.getTime() + offset * 60000)) : dateIn(timeZone, { weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }, now);
-  const utc = known ? `, UTC${offset < 0 ? "-" : "+"}${String(Math.floor(Math.abs(offset) / 60)).padStart(2, "0")}:${String(Math.abs(offset) % 60).padStart(2, "0")}` : "";
-  return `The user's clock right now: ${local}${known || timeZone ? "" : " UTC"}${utc}. In UTC it is ${show(now)}. This is exact, so if they ask the time or date, just say it, without searching or a time zone abbreviation, even if earlier replies said you couldn't. For another city, work it out from UTC. Otherwise don't mention the time.`;
+// Current times in big cities: models get this arithmetic wrong, so it's done for them when a chat turns to times elsewhere.
+const CITIES = { Vancouver: "America/Vancouver", "Los Angeles": "America/Los_Angeles", Edmonton: "America/Edmonton", Denver: "America/Denver", Chicago: "America/Chicago", Winnipeg: "America/Winnipeg",
+  "Mexico City": "America/Mexico_City", Toronto: "America/Toronto", "New York": "America/New_York", Halifax: "America/Halifax", "São Paulo": "America/Sao_Paulo", London: "Europe/London", Lagos: "Africa/Lagos",
+  Paris: "Europe/Paris", Berlin: "Europe/Berlin", Cairo: "Africa/Cairo", Johannesburg: "Africa/Johannesburg", Istanbul: "Europe/Istanbul", Moscow: "Europe/Moscow", Dubai: "Asia/Dubai", Karachi: "Asia/Karachi",
+  Delhi: "Asia/Kolkata", Dhaka: "Asia/Dhaka", Bangkok: "Asia/Bangkok", "Hong Kong": "Asia/Hong_Kong", Beijing: "Asia/Shanghai", Manila: "Asia/Manila", Singapore: "Asia/Singapore", Perth: "Australia/Perth",
+  Seoul: "Asia/Seoul", Tokyo: "Asia/Tokyo", Sydney: "Australia/Sydney", Auckland: "Pacific/Auckland", Honolulu: "Pacific/Honolulu" };
+const TIMES = /\btimes?\b.{0,30}\b(in|at|over|there)\b|\btime ?zones?\b|\b(heure|hora|uhrzeit|orario)\b/i;
+export function clockNote(timeZone, recentText = "", now = new Date()) {
+  const clock = { weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" };
+  const cities = TIMES.test(recentText)
+    ? " Exact times elsewhere now (for a city not listed, use one that shares its time zone): " +
+      Object.entries(CITIES).map(([city, zone]) => `${city} ${dateIn(zone, { weekday: "short", hour: "numeric", minute: "2-digit" }, now)}`).join("; ") + "."
+    : "";
+  return `The user's clock right now: ${dateIn(timeZone, clock, now)}${timeZone ? "" : " UTC"}. In UTC it is ${dateIn("UTC", clock, now)}. This is exact, so if they ask the time or date, ` +
+    `just say it, without searching or naming a UTC offset, even if earlier replies said something else. Otherwise don't mention the time.${cities}`;
 }
 
 // Search engines answer "the last Stanley Cup" with old pages unless the query says when now is, so the date is added:

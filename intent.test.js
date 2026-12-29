@@ -35,12 +35,15 @@ test("tells the search engine when now is", () => {
   for (const q of ["who won the 1998 world cup", "who was the first prime minister of Canada", "who invented the telephone"]) assert.equal(freshQuery(q, tz, dec), q);
 });
 
-test("knows the time on the user's own clock", () => {
+test("knows the time where the user is, and elsewhere when asked", () => {
   const now = new Date("2026-12-29T19:46:00Z");
-  assert.match(clockNote(-420, "America/Vancouver", now), /Tuesday, December 29, 2026 at 12:46\sPM, UTC-07:00\. In UTC it is Tuesday, December 29, 2026 at 7:46\sPM/);
-  assert.match(clockNote(330, "Asia/Kolkata", now), /Wednesday, December 30, 2026 at 1:16\sAM, UTC\+05:30/);
-  assert.match(clockNote("junk", "America/Toronto", now), /2:46\sPM\. In UTC/);
-  assert.match(clockNote(99999, undefined, now), /7:46\sPM UTC\. In UTC/);
+  const bc = clockNote("America/Vancouver", "what time is it", now);
+  assert.match(bc, /Tuesday, December 29, 2026 at 12:46\sPM\. In UTC it is Tuesday, December 29, 2026 at 7:46\sPM/); // BC stays on UTC-7 in winter
+  assert.doesNotMatch(bc, /Tokyo/);
+  assert.match(clockNote("America/Toronto", "", now), /2:46\sPM/);
+  assert.match(clockNote(undefined, "", now), /7:46\sPM UTC\./);
+  const world = clockNote("America/Vancouver", "time in tokyo rn", now);
+  for (const t of [/Tokyo Wed,? 4:46\sAM/, /London Tue,? 7:46\sPM/, /Los Angeles Tue,? 11:46\sAM/, /Edmonton Tue,? 1:46\sPM/]) assert.match(world, t);
 });
 
 test("answers clock questions without a search", () => {

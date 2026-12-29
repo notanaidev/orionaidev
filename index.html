@@ -1992,7 +1992,7 @@ async function stream(messages, onDelta, signal, opts = {}) {
       'Content-Type': 'application/json',
       Authorization: 'Bearer ' + (session?.access_token || guestToken)
     },
-    body: JSON.stringify({ messages, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, utc_offset: -new Date().getTimezoneOffset(), ...(opts.extra || {}) })
+    body: JSON.stringify({ messages, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(opts.extra || {}) })
   });
 
   let res = await request();

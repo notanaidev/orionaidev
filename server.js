@@ -641,7 +641,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
   // Free models sometimes drift into another language (even from a name or place in memory), so say it every time.
   if (messages[messages.length - 1]?.role === "user") {
     messages.splice(messages.length - 1, 0, { role: "system", content: languageNote(req.body?.lang, textOf(messages[messages.length - 1])) });
-    if (!(req.body?.max_tokens <= 300)) messages.splice(messages.length - 1, 0, { role: "system", content: clockNote(req.body?.utc_offset, req.body?.tz) }); // not for chat titles
+    if (!(req.body?.max_tokens <= 300)) messages.splice(messages.length - 1, 0, { role: "system", content: clockNote(req.body?.tz, messages.filter(m => m.role !== "system").slice(-3).map(textOf).join("\n")) }); // not for chat titles
   }
 
   // Pages the user linked to in their latest message.
