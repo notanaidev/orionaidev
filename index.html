@@ -84,14 +84,14 @@ svg{display:block}
 /* icons: Lucide (lucide.dev, ISC), masked so they take the text colour */
 .ti{display:inline-block;width:16px;height:16px;flex-shrink:0;vertical-align:middle;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
 .icon-wrap .ti,.composer-btn .ti,.send-btn .ti,.topbar-btn .ti,.icon-btn .ti{width:18px;height:18px}
-.ab .ti,.row-menu .ti,.ho .ti,.sidebar-search .ti{width:15px;height:15px}
+.ab .ti,.row-menu .ti,.ho .ti{width:15px;height:15px}
 .chev.ti{width:13px;height:13px}
 .loc-mark .ti{width:22px;height:22px}
 .th .ti,.fchip .ti,.study-image-item .ti{width:12px;height:12px}
 .ti-arrow-up{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 7-7 7 7'/%3E %3Cpath d='M12 19V5'/%3E%3C/svg%3E")}
 .ti-brain{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 18V5'/%3E %3Cpath d='M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4'/%3E %3Cpath d='M17.707 6.294A3 3 0 1 0 12 5a3 3 0 1 0-5.707 1.294'/%3E %3Cpath d='M17.996 5.125a4 4 0 0 1 2.526 5.77'/%3E %3Cpath d='M18 18a4 4 0 0 0 2-7.465'/%3E %3Cpath d='M19.967 17.482a4 4 0 1 1-7.967.517 4 4 0 1 1-7.967-.517'/%3E %3Cpath d='M6 18a4 4 0 0 1-2-7.465'/%3E %3Cpath d='M6.004 5.125a4 4 0 0 0-2.526 5.77'/%3E%3C/svg%3E")}
 .ti-chevron-right{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E")}
-.ti-chevrons-up-down{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5'/%3E %3Cpath d='m7 9 5-5 5 5'/%3E%3C/svg%3E")}
+.ti-chevron-down{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
 .ti-circle-user-round{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17.925 20.056a6 6 0 0 0-11.851.001'/%3E %3Ccircle cx='12' cy='11' r='4'/%3E %3Ccircle cx='12' cy='12' r='10'/%3E%3C/svg%3E")}
 .ti-contrast{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E %3Cpath d='M12 18a6 6 0 0 0 0-12z'/%3E%3C/svg%3E")}
 .ti-copy{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='14' height='14' x='8' y='8' rx='2' ry='2'/%3E %3Cpath d='M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2'/%3E%3C/svg%3E")}
@@ -165,43 +165,32 @@ svg{display:block}
   transition:width .25s var(--ease),min-width .25s var(--ease),transform .25s var(--ease);
   overflow:hidden;flex-shrink:0;z-index:6;
 }
-.sidebar-header{display:flex;align-items:center;gap:6px;flex-shrink:0}
-.sidebar-header .sidebar-action{flex:1}
-.sidebar-footer{position:relative;margin-top:auto;padding-top:6px;flex-shrink:0}
+.sidebar-header{display:flex;align-items:center;gap:7px;margin:0 0 8px 3px;flex-shrink:0}
+.sidebar-brand{font-family:var(--serif);font-size:22px;font-weight:500;letter-spacing:-.01em;line-height:1}
+.sidebar-footer{position:relative;margin:auto -10px -10px;padding:6px 10px;border-top:1px solid var(--line);flex-shrink:0}
 .icon-btn{width:32px;height:32px;border:0;border-radius:var(--r-ctl);background:none;color:var(--faint);display:grid;place-items:center;padding:0;flex-shrink:0}
 .icon-btn:hover{background:var(--hover);color:var(--text)}
 .icon-wrap{width:18px;flex:0 0 18px;display:grid;place-items:center}
 
 .sidebar-action{
   display:flex;align-items:center;gap:11px;width:100%;padding:7px 10px;border:0;border-radius:9px;
-  background:none;text-align:left;font-size:14px;font-weight:500;color:var(--muted);white-space:nowrap;flex-shrink:0;
+  background:none;text-align:left;font-size:14.5px;color:var(--text);white-space:nowrap;flex-shrink:0;
 }
-.sidebar-action:hover{background:var(--hover);color:var(--text)}
-#newChat{background:var(--rigel);color:var(--rigel-ink);margin-top:6px;padding:8px 10px}
-#newChat:hover{background:var(--rigel-hover)}
+.sidebar-action:hover{background:var(--hover)}
 /* where you are */
-body[data-view=study] #studyBtn,body.private #privBtn{background:var(--hover-strong);color:var(--text)}
+body[data-view=study] #studyBtn,body[data-view=project] #projBtn,body.private #privBtn{background:var(--hover-strong);color:var(--text)}
 body.private #privBtn .icon-wrap{color:var(--betel)}
-
-.sidebar-search{position:relative;margin:8px 0 0;flex-shrink:0}
-.sidebar-search .ti{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--faint);pointer-events:none}
-.sidebar-search input{width:100%;padding:7px 10px 7px 38px;background:var(--sunken);border:1px solid var(--line);border-radius:9px;font-size:13.5px;outline:none;color:var(--text)}
-.sidebar-search input::placeholder{color:var(--faint)}
-.sidebar-search input:focus{border-color:var(--focus)}
 
 .hist{flex:1;min-height:0;overflow-y:auto;margin:6px -6px 0;padding:0 6px 16px;
   -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent)}
-.hist-label{display:flex;align-items:center;justify-content:space-between;height:26px;margin:16px 0 2px;padding:0 4px 0 10px;font-size:12.5px;font-weight:500;color:var(--faint)}
-.hist-label:first-child{margin-top:10px}
-.hist-add{width:24px;height:24px;border:0;border-radius:var(--r-ctl);background:none;color:var(--faint);display:grid;place-items:center;padding:0}
-.hist-add:hover{background:var(--hover-strong);color:var(--text)}
+.hist-label{margin:18px 0 2px;font-size:13px;font-weight:400}
+.hist-label button{display:flex;align-items:center;gap:6px;width:100%;padding:3px 10px;border:0;background:none;color:var(--faint);text-align:left}
+.hist-label button:hover{color:var(--text)}
+.hist-label .ti{width:13px;height:13px;transition:transform .15s}
+.hist-label [aria-expanded=false] .ti{transform:rotate(-90deg)}
 .hist-empty{margin:2px 0 4px;padding:4px 10px;font-size:13px;line-height:1.45;color:var(--faint)}
-.ho.proj{display:flex;align-items:center;gap:9px}
-.ho.proj .ti{flex:0 0 14px;color:var(--faint)}
-.ho.proj:hover .ti,.ho.proj.sel .ti{color:var(--text)}
-.ho.proj span{overflow:hidden;text-overflow:ellipsis}
 .ho-edit{flex:1;min-width:0;margin:1px 0;padding:6px 9px;border:1px solid var(--focus);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:13.5px;outline:none}
-.row-menu{position:fixed;z-index:60;min-width:200px;max-width:260px;padding:5px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);box-shadow:var(--float);animation:pop .12s var(--ease)}
+.row-menu{position:fixed;z-index:60;min-width:200px;max-width:260px;max-height:calc(100dvh - 16px);overflow-y:auto;padding:5px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);box-shadow:var(--float);animation:pop .12s var(--ease)}
 .row-menu button{display:flex;align-items:center;gap:10px;width:100%;padding:7px 10px;border:0;border-radius:8px;background:none;color:var(--text);font-size:13.5px;text-align:left}
 .row-menu button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row-menu button .ti{flex:0 0 14px;color:var(--muted)}
@@ -210,10 +199,11 @@ body.private #privBtn .icon-wrap{color:var(--betel)}
 .row-menu .menu-label{margin:8px 10px 3px;font-size:11.5px;font-weight:500;color:var(--faint)}
 .row-menu hr{border:0;border-top:1px solid var(--line);margin:5px 4px}
 .hi{position:relative;display:flex}
-.ho{position:relative;flex:1;min-width:0;padding:6px 30px 6px 10px;border:0;border-radius:8px;background:none;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13.5px;line-height:1.45;color:var(--muted)}
-.ho:hover{background:var(--hover);color:var(--text)}
-.ho.sel{background:var(--hover-strong);color:var(--text);font-weight:500}
-body[data-view=study] .ho.sel{background:none;color:var(--muted);font-weight:400}
+.ho{position:relative;flex:1;min-width:0;padding:6px 30px 6px 10px;border:0;border-radius:8px;background:none;text-align:left;white-space:nowrap;overflow:hidden;font-size:14px;line-height:1.45;color:var(--text)}
+.ho span{display:block;overflow:hidden;-webkit-mask-image:linear-gradient(to left,transparent,#000 24px);mask-image:linear-gradient(to left,transparent,#000 24px)}
+.ho:hover{background:var(--hover)}
+.ho.sel{background:var(--hover-strong)}
+body:not([data-view=chat]) .ho.sel{background:none}
 .hd{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;background:none;color:var(--faint);padding:0;display:grid;place-items:center;opacity:0;border-radius:var(--r-ctl)}
 .hi:hover .hd,.hd:focus-visible,.ho.sel+.hd{opacity:1}
 .hd:hover{color:var(--text);background:var(--hover-strong)}
@@ -221,15 +211,16 @@ body[data-view=study] .ho.sel{background:none;color:var(--muted);font-weight:400
 .sidebar-item{display:flex;align-items:center;gap:11px;width:100%;padding:8px 10px;border:0;border-radius:8px;background:none;text-align:left;font-size:13.5px;font-weight:500;color:var(--muted);white-space:nowrap}
 .sidebar-item:hover{background:var(--hover);color:var(--text)}
 .sidebar-item:hover .icon-wrap{color:var(--text)}
-.sidebar-user{width:100%;display:flex;align-items:center;gap:10px;padding:7px 8px;border:0;border-radius:11px;background:none;color:var(--text);text-align:left;white-space:nowrap;overflow:hidden}
+.sidebar-user{width:100%;display:flex;align-items:center;gap:10px;padding:6px 8px;border:0;border-radius:9px;background:none;color:var(--text);text-align:left;white-space:nowrap;overflow:hidden}
 .sidebar-user:hover,.sidebar-user[aria-expanded=true]{background:var(--hover)}
 .sidebar-user > .ti{width:14px;height:14px;color:var(--faint)}
-.acct-text{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.acct-text{min-width:0;display:flex;gap:5px;font-size:14px}
 .av{width:28px;height:28px;border-radius:50%;background:var(--hover-strong);color:var(--text);display:grid;place-items:center;font-weight:600;font-size:12.5px;flex:0 0 28px}
-.sidebar .av{width:34px;height:34px;flex:0 0 34px;border-radius:9px;background:#23404C;color:#fff}
-#who{font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#whoSub{font-size:12px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.acct-menu{position:absolute;left:0;right:0;bottom:100%;padding:5px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);box-shadow:var(--float);animation:pop .12s var(--ease);z-index:5}
+.sidebar .av{background:#23404C;color:#fff}
+#who{overflow:hidden;text-overflow:ellipsis}
+#whoSub{color:var(--faint);flex-shrink:0}
+#whoSub:not(:empty)::before{content:'· '}
+.acct-menu{position:absolute;left:10px;right:10px;bottom:calc(100% + 4px);padding:5px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);box-shadow:var(--float);animation:pop .12s var(--ease);z-index:5}
 .acct-menu hr{border:0;border-top:1px solid var(--line);margin:4px}
 .acct-menu .sidebar-item{color:var(--text);font-weight:400}
 .acct-mail{padding:7px 10px 6px;font-size:12px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -238,10 +229,9 @@ body[data-view=study] .ho.sel{background:none;color:var(--muted);font-weight:400
 /* collapsed on desktop: an icon rail instead of nothing */
 @media (min-width:761px){
   .sidebar.collapsed{width:58px;min-width:58px;overflow:visible}
-  .sidebar.collapsed .sidebar-search,.sidebar.collapsed .hist,.sidebar.collapsed .acct-text,.sidebar.collapsed .sidebar-user > .ti,
+  .sidebar.collapsed .sidebar-brand,.sidebar.collapsed .hist,.sidebar.collapsed .acct-text,.sidebar.collapsed .sidebar-user > .ti,
   .sidebar.collapsed .sidebar-action > span:not(.icon-wrap){display:none}
-  .sidebar.collapsed .sidebar-header{flex-direction:column-reverse}
-  .sidebar.collapsed .sidebar-header .sidebar-action{flex:none}
+  .sidebar.collapsed .sidebar-header{justify-content:center;margin-left:0}
   .sidebar.collapsed .sidebar-action{justify-content:center;padding:9px 0}
   .sidebar.collapsed .sidebar-user{justify-content:center;padding:0}
   .sidebar.collapsed .acct-menu{right:auto;width:240px}
@@ -939,34 +929,28 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
 
   <aside id="sidebar" class="sidebar">
     <div class="sidebar-header">
-      <button class="sidebar-action" id="studyBtn" title="Study">
-        <span class="icon-wrap">
-          <i class="ti ti-graduation-cap" aria-hidden="true"></i>
-        </span>
-        <span>Study</span>
-      </button>
-      <button id="sidebarToggle" class="icon-btn" aria-label="Toggle sidebar">
+      <button id="sidebarToggle" class="icon-btn" aria-label="Toggle sidebar" title="Toggle sidebar">
         <i class="ti ti-panel-left" aria-hidden="true"></i>
       </button>
+      <span class="sidebar-brand">Orion</span>
     </div>
 
-      <button class="sidebar-action" id="privBtn" title="Private chat — not saved or remembered">
-        <span class="icon-wrap">
-          <i class="ti ti-lock" aria-hidden="true"></i>
-        </span>
-        <span>Private chat</span>
-      </button>
-      <button class="sidebar-action" id="newChat" title="New chat">
-        <span class="icon-wrap">
-          <i class="ti ti-plus" aria-hidden="true"></i>
-        </span>
-        <span>New chat</span>
-      </button>
-
-    <div class="sidebar-search">
-      <i class="ti ti-search" aria-hidden="true"></i>
-      <input id="chatSearch" type="search" placeholder="Search chats" aria-label="Search chats" autocomplete="off">
-    </div>
+    <button class="sidebar-action" id="newChat" title="New chat">
+      <span class="icon-wrap"><i class="ti ti-plus" aria-hidden="true"></i></span>
+      <span>New chat</span>
+    </button>
+    <button class="sidebar-action" id="projBtn" title="Projects" aria-haspopup="menu" hidden>
+      <span class="icon-wrap"><i class="ti ti-folder" aria-hidden="true"></i></span>
+      <span>Projects</span>
+    </button>
+    <button class="sidebar-action" id="studyBtn" title="Study">
+      <span class="icon-wrap"><i class="ti ti-graduation-cap" aria-hidden="true"></i></span>
+      <span>Study</span>
+    </button>
+    <button class="sidebar-action" id="privBtn" title="Private chat — not saved or remembered">
+      <span class="icon-wrap"><i class="ti ti-lock" aria-hidden="true"></i></span>
+      <span>Private chat</span>
+    </button>
 
     <div id="hist" class="hist"></div>
 
@@ -981,7 +965,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
       <button class="sidebar-user" id="acct" type="button" aria-haspopup="menu" aria-expanded="false" title="Account">
         <div id="av" class="av">G</div>
         <span class="acct-text"><span id="who">Guest</span><span id="whoSub">Free plan</span></span>
-        <i class="ti ti-chevrons-up-down" aria-hidden="true"></i>
+        <i class="ti ti-chevron-down" aria-hidden="true"></i>
       </button>
     </div>
   </aside>
@@ -1243,7 +1227,6 @@ let guestDraft = false;
 let guestFreeUsed = LS.get('lz_guest_free', false);
 let noteTimer = null;
 let editingIndex = null;
-let searchQuery = '';
 
 let prefs = Object.assign({
   name: '',
@@ -2136,34 +2119,6 @@ async function generateTitle(chat) {
   } catch {}
 }
 
-function filteredChats() {
-  const q = searchQuery.trim().toLowerCase();
-  if (!q) return chats;
-  return chats.filter(chat => {
-    if ((chat.title || '').toLowerCase().includes(q)) return true;
-    return searchHits?.has(chat.id) || chat.messages?.some(m =>
-      typeof m.content === 'string' && m.content.toLowerCase().includes(q)
-    );
-  });
-}
-
-// Messages of chats that aren't open are only on the server, so it searches them.
-let searchHits = new Set(); // chat ids; null while searching
-let searchTimer = 0;
-function searchMessages() {
-  clearTimeout(searchTimer);
-  const q = searchQuery.trim();
-  searchHits = q && !user.guest ? null : new Set();
-  if (searchHits) return;
-  searchTimer = setTimeout(async () => {
-    const pattern = '*' + q.replace(/[\\%_]/g, '\\$&').replace(/\*/g, '_') + '*';
-    const rows = await sb('/rest/v1/message_index?select=chat_id&content=ilike.' + encodeURIComponent(pattern)).then(r => r.ok ? r.json() : []).catch(() => []);
-    if (q !== searchQuery.trim()) return;
-    searchHits = new Set(rows.map(r => r.chat_id));
-    renderList();
-  }, 250);
-}
-
 function paintTitle() {
   const el = $('topTitle');
   if (!el) return;
@@ -2187,13 +2142,6 @@ let projects = [];
 let activeProjectId = null;   // project a brand-new chat will be created in
 
 const projectOf = chat => chat && chat.project_id ? projects.find(p => p.id === chat.project_id) : null;
-
-function dateGroup(iso) {
-  const t = new Date(iso || 0);
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const days = (today - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5;
-  return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : days < 7 ? 'Previous 7 days' : 'Older';
-}
 
 let opening = null; // the chat whose messages are on their way
 async function openChat(chat) {
@@ -2225,7 +2173,8 @@ function chatRow(chat) {
   row.className = 'hi';
   const open = document.createElement('button');
   open.className = 'ho' + ((opening || cur)?.id === chat.id ? ' sel' : '');
-  open.textContent = chat.title || 'New chat';
+  open.innerHTML = '<span></span>';
+  open.firstChild.textContent = chat.title || 'New chat';
   open.title = open.textContent;
   open.onclick = () => openChat(chat);
   const more = document.createElement('button');
@@ -2238,95 +2187,42 @@ function chatRow(chat) {
   return row;
 }
 
-function listLabel(text) {
-  const h = document.createElement('h3');
-  h.className = 'hist-label';
-  h.textContent = text;
-  return h;
+// A heading that folds its chats away; which ones are folded is remembered on this device.
+function listGroup(name, items) {
+  const folded = LS.get('lz_folded', []);
+  const open = !folded.includes(name);
+  const head = document.createElement('h3');
+  head.className = 'hist-label';
+  head.innerHTML = '<button type="button"><span></span>' + icon('chevron-down') + '</button>';
+  const button = head.firstChild;
+  button.firstChild.textContent = name;
+  button.setAttribute('aria-expanded', String(open));
+  button.onclick = () => {
+    LS.set('lz_folded', open ? [...folded, name] : folded.filter(n => n !== name));
+    renderList();
+  };
+  $('hist').append(head, ...(open ? items.map(chatRow) : []));
 }
 
 function renderList() {
   paintTitle();
   const list = $('hist');
   list.replaceChildren();
-
-  const searching = !!searchQuery.trim();
-
-  // Projects (signed-in only)
-  if (!searching && !user.guest) {
-    const head = listLabel('Projects');
-    const add = document.createElement('button');
-    add.className = 'hist-add';
-    add.setAttribute('aria-label', 'New project');
-    add.title = 'New project';
-    add.innerHTML = icon('plus');
-    add.onclick = () => createProject();
-    head.appendChild(add);
-    list.appendChild(head);
-    if (!projects.length) {
-      add.remove();
-      const row = document.createElement('div');
-      row.className = 'hi';
-      const start = document.createElement('button');
-      start.className = 'ho proj';
-      start.title = 'Group chats with shared instructions and files';
-      start.innerHTML = icon('plus') + '<span>New project</span>';
-      start.onclick = () => createProject();
-      row.appendChild(start);
-      list.appendChild(row);
-    }
-    projects.forEach(p => {
-      const row = document.createElement('div');
-      row.className = 'hi';
-      const open = document.createElement('button');
-      open.className = 'ho proj' + (document.body.dataset.view === 'project' && openProjectId === p.id ? ' sel' : '');
-      open.innerHTML = icon('folder') + '<span></span>';
-      open.lastChild.textContent = p.name;
-      open.title = p.name;
-      open.onclick = () => showProject(p.id);
-      const more = document.createElement('button');
-      more.className = 'hd';
-      more.setAttribute('aria-label', 'Options for ' + p.name);
-      more.setAttribute('aria-haspopup', 'menu');
-      more.innerHTML = icon('ellipsis');
-      more.onclick = event => { event.stopPropagation(); openProjectMenu(p, more, open); };
-      row.append(open, more);
-      list.appendChild(row);
-    });
-  }
-
-  const visible = filteredChats().filter(c => searching || !c.project_id);
-  if (!visible.length) {
-    list.appendChild(listLabel(searching ? 'Results' : 'Chats'));
+  const loose = chats.filter(c => !c.project_id); // chats in a project are listed on its page
+  const pinned = loose.filter(c => c.pinned);
+  const recent = loose.filter(c => !c.pinned);
+  if (pinned.length) listGroup('Pinned', pinned);
+  if (recent.length) listGroup('Recents', recent);
+  if (!loose.length) {
     const empty = document.createElement('p');
     empty.className = 'hist-empty';
-    empty.textContent = searching ? (searchHits ? 'No chats match.' : 'Searching…') : 'Your chats will appear here.';
+    empty.textContent = 'Your chats will appear here.';
     list.appendChild(empty);
-    return;
   }
-
-  if (searching) {
-    list.appendChild(listLabel('Results'));
-    visible.forEach(c => list.appendChild(chatRow(c)));
-    return;
-  }
-
-  const pinned = visible.filter(c => c.pinned);
-  if (pinned.length) {
-    list.appendChild(listLabel('Pinned'));
-    pinned.forEach(c => list.appendChild(chatRow(c)));
-  }
-  let group = '';
-  visible.filter(c => !c.pinned).forEach(c => {
-    const g = dateGroup(c.updated_at);
-    if (g !== group) { group = g; list.appendChild(listLabel(g)); }
-    list.appendChild(chatRow(c));
-  });
 }
 
 // ---------- projects ----------
 let openProjectId = null;
-
 async function createProject() {
   if (user.guest) { openAuth(); return; }
   const project = { id: uid(), name: 'Untitled project', instructions: '', files: [] };
@@ -2534,12 +2430,13 @@ function showMenu(anchor) {
   menu.querySelector('button')?.focus();
 }
 
-function openProjectMenu(project, anchor, titleButton) {
+function openProjects(event) {
+  event.stopPropagation();
   $('rowMenu').replaceChildren();
-  menuItem('Rename', 'pencil', () => renameProject(project, titleButton));
-  $('rowMenu').appendChild(document.createElement('hr'));
-  menuItem('Delete', 'trash-2', () => deleteProject(project), 'danger');
-  showMenu(anchor);
+  projects.forEach(p => menuItem(p.name, 'folder', () => showProject(p.id)));
+  if (projects.length) $('rowMenu').appendChild(document.createElement('hr'));
+  menuItem('New project', 'plus', createProject);
+  showMenu($('projBtn'));
 }
 
 function openRowMenu(chat, anchor, titleButton) {
@@ -2583,15 +2480,6 @@ async function moveChat(chat, projectId) {
 function renameChat(chat, titleButton) {
   inlineRename(titleButton, chat.title || '', 'Chat name', async title => {
     if (title !== chat.title) await Store.patch(chat, { title });
-  });
-}
-
-function renameProject(project, titleButton) {
-  inlineRename(titleButton, project.name, 'Project name', async name => {
-    if (name === project.name) return;
-    project.name = name;
-    await Store.saveProject(project);
-    if (document.body.dataset.view === 'project' && openProjectId === project.id) renderProject();
   });
 }
 
@@ -4613,7 +4501,8 @@ function paintUser() {
   $('who').textContent = user.guest ? 'Guest' : name;
   $('av').textContent = (name[0] || 'G').toUpperCase();
   $('outl').textContent = user.guest ? 'Sign in' : 'Sign out';
-  $('whoSub').textContent = user.guest ? 'Not signed in' : (user.email || 'Signed in');
+  $('whoSub').textContent = user.guest ? 'Not signed in' : '';
+  $('projBtn').hidden = user.guest;
   $('acctMail').textContent = user.guest ? '' : (user.email || '');
 }
 
@@ -4801,24 +4690,19 @@ function wire() {
     cur = null;
     activeProjectId = null;
     cancelEdit();
-    searchQuery = '';
-    const search = byId('chatSearch');
-    if (search) search.value = '';
     showView('chat');
     renderThread();
     renderList();
     byId('messageInput')?.focus();
   });
 
+  click('projBtn', openProjects);
   click('studyBtn', () => showView('study'));
 
   click('privBtn', () => {
     if (ctrl) return;
     cancelEdit();
     cur = { id: uid(), title: 'Private chat', messages: [], private: true };
-    searchQuery = '';
-    const search = byId('chatSearch');
-    if (search) search.value = '';
     showView('chat');
     renderThread();
     renderList();
@@ -4853,12 +4737,6 @@ function wire() {
     if (user.guest) { openAuth(); return; }
     await Auth.out();
     location.reload();
-  });
-
-  listen('chatSearch', 'input', event => {
-    searchQuery = event.target.value;
-    searchMessages();
-    renderList();
   });
 
   click('editCancel', cancelEdit);

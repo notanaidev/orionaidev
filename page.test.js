@@ -43,7 +43,6 @@ async function open({ chats = [], share = null, reply = null, failDelete = false
       }
       return json({}, method === "DELETE" && failDelete ? 500 : 201);
     }
-    if (url.pathname.endsWith("/message_index")) return json([{ chat_id: "c2" }]);
     if (url.pathname.endsWith("/api/chat")) return reply ? route.fulfill({ headers: { ...cors, "content-type": "text/event-stream" }, body: `data: ${JSON.stringify({ choices: [{ delta: { content: reply } }] })}\n\ndata: [DONE]\n\n` }) : json({ error: "busy" }, 429);
     if (url.pathname.endsWith("/api/image")) return route.fulfill({ headers: { ...cors, "content-type": "image/png" }, body: "png" });
     if (url.pathname.includes("/object/list/")) return json([]);
@@ -81,13 +80,9 @@ test("a Regenerate that works replaces the answer and saves the chat", { skip },
   assert.deepEqual(saves().at(-1).body.messages.map(m => m.content), ["q1", "new answer"]);
 });
 
-test("the list loads without messages; opening, searching and other devices load them", { skip }, async () => {
+test("the list loads without messages; opening and other devices load them", { skip }, async () => {
   const { page, db } = await open({ chats: two() });
   assert.ok(!db.log.some(l => /messages/.test(l.query)));
-  await page.fill("#chatSearch", "zebra");
-  await page.waitForFunction(() => document.querySelectorAll("#hist .hi").length === 1);
-  assert.match(await page.locator("#hist").innerText(), /Second chat/);
-  await page.fill("#chatSearch", "");
   await openFirst(page);
   db.chats[0] = { ...db.chats[0], messages: [...four(), { role: "user", content: "from my phone" }], updated_at: "2026-12-02T10:00:00+00:00" };
   await page.evaluate(() => syncRows());
@@ -98,6 +93,24 @@ test("the list loads without messages; opening, searching and other devices load
   await page.evaluate(() => syncRows());
   await openFirst(page);
   assert.equal((await contents(page)).length, 4);
+  assert.deepEqual(db.errors, []);
+});
+
+test("Pinned and Recents fold and stay folded; Projects opens a menu", { skip }, async () => {
+  const chats = two(); chats[0].pinned = true;
+  const { page, db } = await open({ chats });
+  const rows = () => page.locator("#hist .ho").allInnerTexts();
+  assert.deepEqual(await rows(), ["First chat", "Second chat"]);
+  await page.locator('#hist button:has-text("Recents")').click();
+  assert.deepEqual(await rows(), ["First chat"]);
+  await page.evaluate(() => renderList());
+  assert.deepEqual(await rows(), ["First chat"]);
+  await page.locator('#hist button:has-text("Recents")').click();
+  assert.deepEqual(await rows(), ["First chat", "Second chat"]);
+  await page.evaluate(() => { projects.push({ id: "p1", name: "Chemistry", instructions: "x", files: [] }); });
+  await page.locator("#projBtn").click();
+  await page.locator('#rowMenu button:has-text("Chemistry")').click();
+  assert.equal(await page.inputValue("#projName"), "Chemistry");
   assert.deepEqual(db.errors, []);
 });
 
