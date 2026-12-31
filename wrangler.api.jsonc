@@ -4,7 +4,7 @@
   "main": "cf-worker.js",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
-  "observability": { "enabled": true }, // error messages and token counts, never chat text
+  "observability": { "enabled": true, "redact_query_string": true }, // error messages and token counts, never chat text or picture descriptions
   "browser": { "binding": "BROWSER" }, // opens pages that need a real browser (links.js)
   "keep_vars": true, // deploys keep variables added in the Cloudflare dashboard
   "vars": {

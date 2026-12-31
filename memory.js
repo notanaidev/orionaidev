@@ -93,8 +93,8 @@ const PLANNER_PROMPT =
   '- forget: only when the user explicitly asks Orion to forget something; give the 1 to 3 words that appear in that one fact, e.g. "forget my sister\'s birthday" → ["sister","birthday"]. A memory is deleted only if it contains every word, so no synonyms.';
 
 // Builds the memory context for one turn. Never throws: memory problems must not block chat.
+// Supabase reports a failure in its answer instead of throwing, so every call here ends in .throwOnError().
 export async function buildMemoryContext({ db, complete, messages, chatId, msgIndex }) {
-  const info = { planned: false, searched: false, terms: [], chats: [], saved: null, forgot: null };
   const lastUser = [...messages].reverse().find(m => m.role === "user");
   const userText = lastUser ? textOf(lastUser).slice(0, 2000) : "";
   const sections = [];
@@ -104,7 +104,7 @@ export async function buildMemoryContext({ db, complete, messages, chatId, msgIn
   const facts = (async () => {
     try {
       const { data } = await db.from("memories").select("category,content,updated_at")
-        .in("category", ["long_term", "project"]).order("updated_at", { ascending: false }).limit(15);
+        .in("category", ["long_term", "project"]).order("updated_at", { ascending: false }).limit(15).throwOnError();
       if (data?.length) return "## Saved facts about this user\n" + data.map(m => `- [${m.category === "project" ? "project" : "fact"}] ${m.content} (saved ${day(m.updated_at)})`).join("\n");
     } catch (e) { console.error("memory load:", e.message); }
     return null;
@@ -118,7 +118,6 @@ export async function buildMemoryContext({ db, complete, messages, chatId, msgIn
     const terms = autoTerms(userText);
     plan = { ...plan, search: terms.length > 0, terms };
   } else if (userText) {
-    info.planned = true;
     const recent = messages.filter(m => m.role !== "system").slice(-5, -1)
       .map(m => `${m.role === "user" ? "User" : "Orion"}: ${clip(textOf(m), 400)}`).join("\n");
     try {
@@ -132,8 +131,7 @@ export async function buildMemoryContext({ db, complete, messages, chatId, msgIn
   // 3. Explicit memory commands.
   if (plan.remember) {
     try {
-      const { data } = await db.rpc("save_memory", { p_content: plan.remember.content, p_category: plan.remember.category, p_chat_id: chatId || null, p_msg_idx: Number.isInteger(msgIndex) ? msgIndex : null });
-      info.saved = data;
+      const { data } = await db.rpc("save_memory", { p_content: plan.remember.content, p_category: plan.remember.category, p_chat_id: chatId || null, p_msg_idx: Number.isInteger(msgIndex) ? msgIndex : null }).throwOnError();
       actions.push(data?.action === "updated"
         ? `- Updated an existing memory to: "${plan.remember.content}" (it previously said "${data.previous}").`
         : `- Saved to memory: "${plan.remember.content}".`);
@@ -141,23 +139,21 @@ export async function buildMemoryContext({ db, complete, messages, chatId, msgIn
   }
   if (plan.forget) {
     try {
-      const { data } = await db.rpc("forget_memories", { p_terms: plan.forget });
+      const { data } = await db.rpc("forget_memories", { p_terms: plan.forget }).throwOnError();
       const gone = data?.deleted || [];
-      info.forgot = gone;
       actions.push(gone.length ? `- Deleted these memories: ${gone.map(g => `"${g}"`).join(", ")}.` : `- Nothing in saved memory matched "${plan.forget.join(" ")}", so nothing was deleted.`);
     } catch (e) { actions.push("- Tried to delete a memory but it failed. Tell the user."); console.error("forget_memories:", e.message); }
   }
 
   // 4. Targeted search of past conversations.
   if (plan.search) {
-    info.searched = !auto;
-    info.terms = plan.terms;
+    let found = false;
     try {
-      const memories = plan.terms.length ? db.rpc("search_memories", { p_terms: plan.terms, p_limit: 5 }).then(r => r) : null; // .then sends it now
+      const memories = plan.terms.length ? db.rpc("search_memories", { p_terms: plan.terms, p_limit: 5 }).throwOnError().then(r => r) : null; // .then sends it now
       memories?.catch(() => {}); // handled where it is awaited
       let picked = [];
       if (plan.terms.length) {
-        const { data: hits } = await db.rpc("search_history", { p_terms: plan.terms, p_exclude_chat: chatId || null, p_limit: 20 });
+        const { data: hits } = await db.rpc("search_history", { p_terms: plan.terms, p_exclude_chat: chatId || null, p_limit: 20 }).throwOnError();
         const byChat = new Map();
         for (const h of hits || []) {
           if (h.score < (auto ? AUTO_MIN_SCORE : MIN_SCORE)) continue;
@@ -172,12 +168,12 @@ export async function buildMemoryContext({ db, complete, messages, chatId, msgIn
         picked = ranked.filter(c => c.best >= ranked[0]?.best * RELATIVE_FLOOR).slice(0, auto ? 1 : MAX_CHATS); // automatic recall: one chat, to save tokens
       } else {
         // Vague reference ("continue what we were doing"): use the most recent other conversation.
-        const { data } = await db.from("chats").select("id").neq("id", chatId || "").order("updated_at", { ascending: false }).limit(1);
+        const { data } = await db.from("chats").select("id").neq("id", chatId || "").order("updated_at", { ascending: false }).limit(1).throwOnError();
         if (data?.[0]) picked = [{ id: data[0].id, best: null, idx: [] }];
       }
 
       if (picked.length) {
-        const { data: rows } = await db.from("chats").select("id,title,messages,updated_at").in("id", picked.map(p => p.id));
+        const { data: rows } = await db.from("chats").select("id,title,messages,updated_at").in("id", picked.map(p => p.id)).throwOnError();
         for (const p of picked) {
           const chat = rows?.find(r => r.id === p.id);
           if (!chat || !Array.isArray(chat.messages)) continue;
@@ -195,7 +191,7 @@ export async function buildMemoryContext({ db, complete, messages, chatId, msgIn
           }
           if (!lines.length) continue;
           const idxs = [...keep].sort((a, b) => a - b);
-          info.chats.push({ id: chat.id, title: chat.title, score: p.best, messages: idxs });
+          found = true;
           sections.push(`## ${auto ? "Possibly related past conversation (use only if it helps with the current message; don't mention it otherwise)" : "Past conversation"}: "${chat.title || "Untitled"}" (${day(chat.updated_at)}, messages ${idxs[0]}–${idxs[idxs.length - 1]})\n${lines.join("\n")}`);
         }
       }
@@ -207,8 +203,7 @@ export async function buildMemoryContext({ db, complete, messages, chatId, msgIn
         if (extra.length) sections.push("## Related saved memories\n" + extra.map(m => `- ${m.content} (saved ${day(m.updated_at)})`).join("\n"));
       }
 
-      if (auto) info.searched = info.chats.length > 0;
-      if (!info.chats.length && !auto) {
+      if (!found && !auto) {
         sections.push(`## Search result\nSearched this user's past conversations for: ${plan.terms.join(", ") || "(recent activity)"}. No matching conversation was found. Say so plainly and ask for a detail that would help; do not guess or invent what was said.`);
       }
     } catch (e) {
@@ -232,7 +227,7 @@ export async function buildMemoryContext({ db, complete, messages, chatId, msgIn
     'ongoing projects) that is not already in the saved facts above, end your reply with a line like <remember category="long_term">short third-person fact</remember> ' +
     '(category "project" for project details; at most 2 per reply). Don\'t save one-off questions or small talk, never save passwords, keys or other secrets, and never mention the tag.';
 
-  return { system: [rules, ...sections].join("\n\n"), info };
+  return [rules, ...sections].join("\n\n");
 }
 
 // Reads the text out of an OpenAI-style SSE stream as it passes through the server.

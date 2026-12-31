@@ -811,7 +811,6 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
     <div id="ggis" hidden></div>
     </div>
     <div class="or">or</div>
-    <label class="fl" for="un"><span>Username</span><input id="un" placeholder="How others see you" maxlength="30" autocomplete="username" hidden></label>
     <label class="fl" for="em"><span>Email</span><input id="em" type="email" placeholder="you@example.com" autocomplete="email" required></label>
     <label class="fl" for="pw"><span>Password</span><input id="pw" type="password" placeholder="At least 6 characters" minlength="6" autocomplete="current-password" required></label>
     <div id="err" role="alert"></div>
@@ -1387,22 +1386,12 @@ async function sb(path, options = {}, retry = true) {
 }
 
 const Auth = {
-  async login(email, password, create, username) {
-    if (create) {
-      if (!/^[a-zA-Z0-9_.-]{2,30}$/.test(username || '')) {
-        throw new Error('Username must be 2–30 characters: letters, numbers, dots, underscores or hyphens.');
-      }
-    }
-    // No username pre-check: it blamed the username when the email already had an account.
-    // A taken username still fails below, as a database error from the profiles trigger.
-
+  async login(email, password, create) {
     const res = await sb(
       create ? '/auth/v1/signup' : '/auth/v1/token?grant_type=password',
       {
         method: 'POST',
-        body: JSON.stringify(
-          create ? { email, password, data: { username } } : { email, password }
-        )
+        body: JSON.stringify({ email, password })
       },
       false
     );
@@ -1412,7 +1401,7 @@ const Auth = {
 
     if (!res.ok) {
       if (/already (registered|exists)/i.test(message)) throw new Error('That email already has an account. Sign in instead.');
-      throw new Error(/database error/i.test(message) ? 'That username is already taken.' : (message || 'Something went wrong'));
+      throw new Error(message || 'Something went wrong');
     }
     if (!data.access_token) {
       throw new Error('Check your email to confirm your account, then sign in.');
@@ -1541,13 +1530,19 @@ const Store = {
   async load(filter = '') {
     if (user.guest) return LS.get('lz_chats_guest', []);
 
-    const res = await sb('/rest/v1/chats?select=id,title,messages,updated_at,pinned,project_id&order=updated_at.desc' + filter);
+    // Without the messages: they can be megabytes, so each chat gets its own when it is opened (loadMessages).
+    const res = await sb('/rest/v1/chats?select=id,title,updated_at,pinned,project_id&order=updated_at.desc' + filter);
     if (!res.ok) throw new Error('Could not load chats (' + res.status + ').');
 
     const data = await res.json();
-    return Array.isArray(data)
-      ? data.filter(c => c && typeof c.id === 'string' && Array.isArray(c.messages))
-      : [];
+    return Array.isArray(data) ? data : [];
+  },
+
+  async loadMessages(chat) {
+    const res = await sb('/rest/v1/chats?select=messages,updated_at&id=eq.' + encodeURIComponent(chat.id));
+    const [row] = res.ok ? await res.json() : [];
+    if (!Array.isArray(row?.messages)) throw new Error(res.ok ? 'This chat was deleted.' : 'Could not open the chat (' + res.status + ').');
+    return row;
   },
 
   async save(chat) {
@@ -1616,7 +1611,20 @@ const Store = {
       LS.set('lz_chats_guest', chats);
       return;
     }
-    await sb('/rest/v1/chats?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+    const res = await sb('/rest/v1/chats?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+    if (!res.ok) throw new Error('Could not delete the chat (' + res.status + ').');
+    this.dropPictures(id).catch(console.error);
+  },
+
+  // Pictures Orion drew are files named <user>/<chat>_<random>.<type>, so a chat's are found by its id; no id means all.
+  async dropPictures(chatId = '') {
+    for (;;) {
+      const list = await sb('/storage/v1/object/list/pictures', { method: 'POST', body: JSON.stringify({ prefix: user.id, search: chatId, limit: 100 }) });
+      const files = list.ok ? await list.json() : [];
+      if (!files.length) return;
+      const res = await sb('/storage/v1/object/pictures', { method: 'DELETE', body: JSON.stringify({ prefixes: files.map(f => user.id + '/' + f.name) }) });
+      if (!res.ok || !(await res.json()).length) return;
+    }
   }
 };
 
@@ -1724,18 +1732,50 @@ async function fetchImage(prompt, [w, h] = [1024, 1024]) {
   return asImage(await fetch(imageUrl(prompt, [w, h])));
 }
 
+const PICTURES = '/storage/v1/object/public/pictures/';
+// Shared chats are written by other people, so only our own picture files are ever loaded from a message.
+const savedPicture = path => /^[\w-]+\/[\w-]+\.(jpeg|png|webp)$/.test(path || '') ? CFG.SB_URL + PICTURES + path : '';
+const uploads = new Map(); // chat|blob URL -> Promise<path>, so drawing the chat again doesn't upload twice
+
+// Keeps a finished picture with its message (msg.pics, in the order they appear), so it is drawn only once.
+async function keepPicture(chat, msg, i, url) {
+  if (!chat || !msg || !user || user.guest || chat.private || msg.pics?.[i]) return;
+  const key = chat.id + '|' + url;
+  if (!uploads.has(key)) uploads.set(key, (async () => {
+    const blob = await (await fetch(url)).blob();
+    const path = user.id + '/' + chat.id + '_' + uid() + '.' + blob.type.split('/')[1];
+    if (!savedPicture(path)) throw new Error('Unexpected picture type ' + blob.type);
+    const res = await sb('/storage/v1/object/pictures/' + path, { method: 'POST', headers: { 'Content-Type': blob.type }, body: blob });
+    if (!res.ok) throw new Error('Could not save the picture (' + res.status + ').');
+    return path;
+  })());
+  let path;
+  try { path = await uploads.get(key); } catch (err) { uploads.delete(key); throw err; }
+  // Live sync may have replaced the messages while the picture was being drawn.
+  const live = chat.messages?.find(m => m === msg || (m.role === 'assistant' && m.content === msg.content));
+  if (!live || live.pics?.[i] || !chats.includes(chat)) return;
+  live.pics = Object.assign([], live.pics, { [i]: path });
+  if (chatBusy(chat)) return; // saved with the reply being written
+  if (chat.unsaved) await Store.save(chat); else await Store.patch(chat, { messages: chat.messages });
+}
+
 function loadImages(root) {
   root.querySelectorAll('.gen-img[data-prompt]').forEach(fig => {
     if (fig._started) return;
     fig._started = true;
+    const own = fig.closest('.t');
+    const i = own ? [...own.querySelectorAll('.gen-img[data-prompt]')].indexOf(fig) : -1;
+    const chat = own?._chat, msg = own?._msg;
+    const saved = savedPicture(msg?.pics?.[i]);
     const prompt = fig.dataset.prompt;
     const size = (fig.dataset.size || '1024x1024').split('x').map(Number);
     const key = prompt + '|' + size.join('x');
-    if (!imageCache.has(key)) imageCache.set(key, fetchImage(prompt, size).catch(err => { imageCache.delete(key); throw err; }));
-    imageCache.get(key).then(url => {
+    if (!saved && !imageCache.has(key)) imageCache.set(key, fetchImage(prompt, size).catch(err => { imageCache.delete(key); throw err; }));
+    (saved ? Promise.resolve(saved) : imageCache.get(key)).then(url => {
       fig.querySelector('img').src = url;
       fig.querySelector('a').href = url;
       fig.className = 'gen-img';
+      if (!saved) keepPicture(chat, msg, i, url).catch(console.error);
     }, err => {
       fig.querySelector('.gen-img-err').textContent = err.message;
       fig.className = 'gen-img failed';
@@ -1748,6 +1788,8 @@ let mdSlots = [];
 let mdFinal = true;
 
 if (window.DOMPurify) {
+  // Slots are filled in after cleaning, so one inside an attribute (a link's title) would let its HTML break out of it.
+  DOMPurify.addHook('uponSanitizeAttribute', (node, data) => { data.attrValue = data.attrValue.replace(/ORION(SLOT|MATH)\d+X/g, ''); });
   DOMPurify.addHook('afterSanitizeAttributes', node => {
     if (node.tagName === 'A' && node.getAttribute('href') === '#ask') node.classList.add('ask'); // follow-up: click sends it
     else if (node.tagName === 'A') { node.setAttribute('target', '_blank'); node.setAttribute('rel', 'noopener noreferrer'); }
@@ -1929,6 +1971,7 @@ function showSources(target, urls) {
   const seen = new Set();
   for (const u of urls) {
     let host;
+    if (!/^https?:/i.test(u)) continue;
     try { host = new URL(u).hostname.replace(/^www\./, ''); } catch { continue; }
     if (seen.has(host)) continue; // one chip per site
     seen.add(host);
@@ -2015,7 +2058,6 @@ async function stream(messages, onDelta, signal, opts = {}) {
     throw new Error(reason || 'Chat request failed (' + res.status + ')');
   }
   if (!res.body) throw new Error('The server did not return a response stream.');
-  opts.onResponse?.(res);
 
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
@@ -2099,9 +2141,8 @@ async function generateTitle(chat) {
       .slice(0, 60)
       .trim();
     if (!title || !chats.includes(chat)) return;
-    chat.title = title;
+    Store.patch(chat, { title }).catch(() => {});
     renderList();
-    Store.save(chat).catch(() => {});
   } catch {}
 }
 
@@ -2110,10 +2151,27 @@ function filteredChats() {
   if (!q) return chats;
   return chats.filter(chat => {
     if ((chat.title || '').toLowerCase().includes(q)) return true;
-    return chat.messages.some(m =>
+    return searchHits?.has(chat.id) || chat.messages?.some(m =>
       typeof m.content === 'string' && m.content.toLowerCase().includes(q)
     );
   });
+}
+
+// Messages of chats that aren't open are only on the server, so it searches them.
+let searchHits = new Set(); // chat ids; null while searching
+let searchTimer = 0;
+function searchMessages() {
+  clearTimeout(searchTimer);
+  const q = searchQuery.trim();
+  searchHits = q && !user.guest ? null : new Set();
+  if (searchHits) return;
+  searchTimer = setTimeout(async () => {
+    const pattern = '*' + q.replace(/[\\%_]/g, '\\$&').replace(/\*/g, '_') + '*';
+    const rows = await sb('/rest/v1/message_index?select=chat_id&content=ilike.' + encodeURIComponent(pattern)).then(r => r.ok ? r.json() : []).catch(() => []);
+    if (q !== searchQuery.trim()) return;
+    searchHits = new Set(rows.map(r => r.chat_id));
+    renderList();
+  }, 250);
 }
 
 function paintTitle() {
@@ -2147,8 +2205,22 @@ function dateGroup(iso) {
   return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : days < 7 ? 'Previous 7 days' : 'Older';
 }
 
-function openChat(chat) {
+let opening = null; // the chat whose messages are on their way
+async function openChat(chat) {
   if (ctrl) return;
+  opening = chat;
+  if (!chat.messages) {
+    renderList(); // highlights it straight away
+    try {
+      const row = await Store.loadMessages(chat);
+      if (!chat.messages) Object.assign(chat, row);
+    } catch (err) {
+      if (opening === chat) { opening = null; renderList(); alert(err.message); }
+      return;
+    }
+    if (opening !== chat || ctrl || !chats.includes(chat)) return; // something else was opened meanwhile
+  }
+  opening = null;
   cur = chat;
   activeProjectId = chat.project_id || null;
   cancelEdit();
@@ -2162,7 +2234,7 @@ function chatRow(chat) {
   const row = document.createElement('div');
   row.className = 'hi';
   const open = document.createElement('button');
-  open.className = 'ho' + (cur && cur.id === chat.id ? ' sel' : '');
+  open.className = 'ho' + ((opening || cur)?.id === chat.id ? ' sel' : '');
   open.textContent = chat.title || 'New chat';
   open.title = open.textContent;
   open.onclick = () => openChat(chat);
@@ -2248,7 +2320,7 @@ function renderList() {
     list.appendChild(listLabel(searching ? 'Results' : 'Chats'));
     const empty = document.createElement('p');
     empty.className = 'hist-empty';
-    empty.textContent = searching ? 'No chats match.' : 'Your chats will appear here.';
+    empty.textContent = searching ? (searchHits ? 'No chats match.' : 'Searching…') : 'Your chats will appear here.';
     list.appendChild(empty);
     return;
   }
@@ -2403,7 +2475,7 @@ async function openShare() {
     const res = await sb('/rest/v1/shares?on_conflict=chat_id', {
       method: 'POST',
       headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
-      body: JSON.stringify({ chat_id: cur.id, title: cur.title || 'Shared chat', messages: cur.messages.map(({ role, content, images, files, sources }) => ({ role, content, ...(images ? { images } : {}), ...(files ? { files: files.map(f => ({ name: f.name, text: '' })) } : {}), ...(sources ? { sources } : {}) })) })
+      body: JSON.stringify({ chat_id: cur.id, title: cur.title || 'Shared chat', messages: cur.messages.map(({ role, content, images, files, sources, pics }) => ({ role, content, ...(images ? { images } : {}), ...(files ? { files: files.map(f => ({ name: f.name, text: '' })) } : {}), ...(sources ? { sources } : {}), ...(pics ? { pics } : {}) })) })
     });
     if (!res.ok) throw new Error('Could not create the link (' + res.status + ').');
     const [row] = await res.json();
@@ -2425,6 +2497,7 @@ async function stopSharing() {
 // Read-only view of a shared chat (?share=<id>). No sign-in needed.
 async function openShared(id) {
   document.body.classList.add('shared');
+  imageViaBackend = false; // a picture shared before pictures were saved is drawn free, without making the reader a guest account
   user = GUEST;
   chats = [];
   showView('chat');
@@ -2460,12 +2533,12 @@ function closeRowMenu() {
   if (menu) menu.hidden = true;
 }
 
-function menuItem(label, path, fn, cls = '') {
+function menuItem(label, iconName, fn, cls = '') {
   const b = document.createElement('button');
   b.type = 'button';
   b.setAttribute('role', 'menuitem');
   b.className = cls;
-  b.innerHTML = icon(path) + '<span></span>';
+  b.innerHTML = icon(iconName) + '<span></span>';
   b.lastChild.textContent = label;
   b.onclick = () => { closeRowMenu(); fn(); };
   $('rowMenu').appendChild(b);
@@ -2483,9 +2556,9 @@ function showMenu(anchor) {
 
 function openProjectMenu(project, anchor, titleButton) {
   $('rowMenu').replaceChildren();
-  menuItem('Rename', '<path d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.68,147.31,64l24-24L216,84.68Z"/>', () => renameProject(project, titleButton));
+  menuItem('Rename', 'pencil', () => renameProject(project, titleButton));
   $('rowMenu').appendChild(document.createElement('hr'));
-  menuItem('Delete', '<path d="M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM96,40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8v8H96Zm96,168H64V64H192ZM112,104v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm48,0v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Z"/>', () => deleteProject(project), 'danger');
+  menuItem('Delete', 'trash', () => deleteProject(project), 'danger');
   showMenu(anchor);
 }
 
@@ -2493,10 +2566,10 @@ function openRowMenu(chat, anchor, titleButton) {
   const menu = $('rowMenu');
   menu.replaceChildren();
   const item = menuItem;
-  item(chat.pinned ? 'Unpin' : 'Pin', '<path d="M235.32,81.37,174.63,20.69a16,16,0,0,0-22.63,0L98.37,74.49c-10.66-3.34-35-7.37-60.4,13.14a16,16,0,0,0-1.29,23.78L85,159.71,42.34,202.34a8,8,0,0,0,11.32,11.32L96.29,171l48.29,48.29A16,16,0,0,0,155.9,224c.38,0,.75,0,1.13,0a15.93,15.93,0,0,0,11.64-6.33c19.64-26.1,17.75-47.32,13.19-60L235.33,104A16,16,0,0,0,235.32,81.37ZM224,92.69h0l-57.27,57.46a8,8,0,0,0-1.49,9.22c9.46,18.93-1.8,38.59-9.34,48.62L48,100.08c12.08-9.74,23.64-12.31,32.48-12.31A40.13,40.13,0,0,1,96.81,91a8,8,0,0,0,9.25-1.51L163.32,32,224,92.68Z"/>', () => togglePin(chat));
-  item('Rename', '<path d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.68,147.31,64l24-24L216,84.68Z"/>', () => renameChat(chat, titleButton));
+  item(chat.pinned ? 'Unpin' : 'Pin', chat.pinned ? 'pinned-off' : 'pin', () => togglePin(chat));
+  item('Rename', 'pencil', () => renameChat(chat, titleButton));
   if (!user.guest) {
-    item('Share', '<path d="M216,112v96a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V112A16,16,0,0,1,56,96H80a8,8,0,0,1,0,16H56v96H200V112H176a8,8,0,0,1,0-16h24A16,16,0,0,1,216,112ZM93.66,69.66,120,43.31V136a8,8,0,0,0,16,0V43.31l26.34,26.35a8,8,0,0,0,11.32-11.32l-40-40a8,8,0,0,0-11.32,0l-40,40A8,8,0,0,0,93.66,69.66Z"/>', () => { if (cur !== chat) openChat(chat); openShare(); });
+    item('Share', 'share', async () => { if (cur !== chat) await openChat(chat); if (cur === chat) openShare(); });
     if (projects.length) {
       const sep = document.createElement('p');
       sep.className = 'menu-label';
@@ -2504,14 +2577,14 @@ function openRowMenu(chat, anchor, titleButton) {
       menu.appendChild(sep);
       projects.forEach(p => {
         if (p.id === chat.project_id) return;
-        item(p.name, '<path d="M216,72H131.31L104,44.69A15.86,15.86,0,0,0,92.69,40H40A16,16,0,0,0,24,56V200.62A15.4,15.4,0,0,0,39.38,216H216.89A15.13,15.13,0,0,0,232,200.89V88A16,16,0,0,0,216,72ZM40,56H92.69l16,16H40ZM216,200H40V88H216Z"/>', () => moveChat(chat, p.id));
+        item(p.name, 'folder', () => moveChat(chat, p.id));
       });
-      if (chat.project_id) item('Remove from project', '<path d="M9 13h6"/><path d="M216,72H131.31L104,44.69A15.86,15.86,0,0,0,92.69,40H40A16,16,0,0,0,24,56V200.62A15.4,15.4,0,0,0,39.38,216H216.89A15.13,15.13,0,0,0,232,200.89V88A16,16,0,0,0,216,72ZM40,56H92.69l16,16H40ZM216,200H40V88H216Z"/>', () => moveChat(chat, null));
+      if (chat.project_id) item('Remove from project', 'folder-minus', () => moveChat(chat, null));
     }
   }
   const hr = document.createElement('hr');
   menu.appendChild(hr);
-  item('Delete', '<path d="M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM96,40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8v8H96Zm96,168H64V64H192ZM112,104v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm48,0v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Z"/>', () => deleteChat(chat), 'danger');
+  item('Delete', 'trash', () => deleteChat(chat), 'danger');
   showMenu(anchor);
 }
 
@@ -2741,7 +2814,7 @@ function showModel(act, label) {
   act.appendChild(tag);
 }
 
-function bubble(role, text, images, index = null, files = null, sources = null, thinking = null, model = '') {
+function bubble(role, text, images, index = null, files = null, sources = null, thinking = null, model = '', msg = null) {
   const message = document.createElement('div');
   message.className = 'message ' + (role === 'user' ? 'user' : 'ai');
 
@@ -2791,6 +2864,8 @@ function bubble(role, text, images, index = null, files = null, sources = null, 
 
   const target = message.querySelector('.t');
   target._raw = text;
+  target._chat = cur;
+  target._msg = msg;
   target._act = message.querySelector('.act');
 
   target.innerHTML = text ? md(text) : '';
@@ -2846,7 +2921,7 @@ function renderThread() {
   }
 
   cur.messages.forEach((m, i) => {
-    const el = bubble(m.role === 'user' ? 'user' : 'ai', m.content, m.images, i, m.files, m.sources, m.thinking, m.model);
+    const el = bubble(m.role === 'user' ? 'user' : 'ai', m.content, m.images, i, m.files, m.sources, m.thinking, m.model, m);
     if (m.role !== 'user' && el && el._act) {
       const regen = el._act.querySelector('.regen');
       if (regen) regen.dataset.index = i;
@@ -3330,8 +3405,8 @@ async function addFiles(files) {
 
 // Long chats: the backend folds older messages into a running summary and sends it back (orion_summary);
 // it is kept on the last message it covers, so editing an earlier message drops it automatically.
-function summaryStart() {
-  for (let i = cur.messages.length - 1; i >= 0; i--) if (cur.messages[i].summary) return { at: i + 1, text: cur.messages[i].summary };
+function summaryStart(chat) {
+  for (let i = chat.messages.length - 1; i >= 0; i--) if (chat.messages[i].summary) return { at: i + 1, text: chat.messages[i].summary };
   return { at: 0, text: '' };
 }
 
@@ -3362,8 +3437,17 @@ async function tilePhotos(photos, sheets) {
   return out;
 }
 
-async function apiMessages() {
-  const recent = cur.messages.slice(summaryStart().at).slice(-LIMITS.historyTurns);
+async function photoParts(text, photos, budget) {
+  const used = await tilePhotos(photos, budget);
+  return [
+    { type: 'text', text: text + (used.length < photos.length ? '\n\n[The ' + photos.length + ' photos are tiled into ' + used.length + ' picture(s). The number in the corner of each tile is its photo number.]' : '') },
+    ...used.map(src => ({ type: 'image_url', image_url: { url: src } }))
+  ];
+}
+
+async function apiMessages(chat) {
+  const system = sysPrompt(); // before any waiting: it reads the open chat's project
+  const recent = chat.messages.slice(summaryStart(chat).at).slice(-LIMITS.historyTurns);
   const imageCutoff = Math.max(0, recent.length - LIMITS.imageTurnWindow);
 
   let imageBudget = LIMITS.imageBudget;
@@ -3378,17 +3462,9 @@ async function apiMessages() {
       imageBudget > 0;
 
     if (canAttachImages) {
-      const used = await tilePhotos(message.images, imageBudget);
-      imageBudget -= used.length;
-
-      collected.push({
-        role: 'user',
-        content: [
-          { type: 'text', text: (withFiles(message) || (message.images.length > 1 ? 'What is in these images?' : 'What is in this image?')) +
-            (used.length < message.images.length ? '\n\n[The ' + message.images.length + ' photos are tiled into ' + used.length + ' picture(s). The number in the corner of each tile is its photo number.]' : '') },
-          ...used.map(src => ({ type: 'image_url', image_url: { url: src } }))
-        ]
-      });
+      const content = await photoParts(withFiles(message) || (message.images.length > 1 ? 'What is in these images?' : 'What is in this image?'), message.images, imageBudget);
+      imageBudget -= content.length - 1;
+      collected.push({ role: 'user', content });
     } else {
       collected.push({
         role: message.role,
@@ -3397,7 +3473,7 @@ async function apiMessages() {
     }
   }
 
-  return [{ role: 'system', content: sysPrompt() }, ...collected.reverse()];
+  return [{ role: 'system', content: system }, ...collected.reverse()];
 }
 
 // Wrap text that arrived in the last ~450ms in fading spans. Each re-render rebuilds the DOM,
@@ -3530,31 +3606,34 @@ async function send(regenIndex = null) {
     cur = { id: uid(), title: 'New chat', messages: [], ...(activeProjectId ? { project_id: activeProjectId } : {}) };
     chats.unshift(cur);
   }
+  const chat = cur; // `cur` can change while the reply is written (sign-in, deleting all chats)
+  const before = chat.messages; // what a Regenerate or Edit goes back to if no answer comes
+  const editedAt = editingIndex;
 
   let maybeAutoTitle = false;
 
   if (isRegen) {
     const valid = regenIndex >= 0 &&
-                  regenIndex < cur.messages.length &&
-                  cur.messages[regenIndex].role === 'assistant';
+                  regenIndex < chat.messages.length &&
+                  chat.messages[regenIndex].role === 'assistant';
     if (!valid) return;
-    cur.messages = cur.messages.slice(0, regenIndex);
+    chat.messages = chat.messages.slice(0, regenIndex);
   } else {
     if (isEdit) {
       const i = editingIndex;
-      if (i < 0 || i >= cur.messages.length || cur.messages[i].role !== 'user') {
+      if (i < 0 || i >= chat.messages.length || chat.messages[i].role !== 'user') {
         cancelEdit();
         return;
       }
-      cur.messages = cur.messages.slice(0, i);
+      chat.messages = chat.messages.slice(0, i);
       editingIndex = null;
       updateEditBanner();
-    } else if (!cur.messages.length) {
-      cur.title = cur.private ? 'Private chat' : makeTitle(text || pendFiles[0]?.name || 'New chat');
-      maybeAutoTitle = !cur.private;
+    } else if (!chat.messages.length) {
+      chat.title = chat.private ? 'Private chat' : makeTitle(text || pendFiles[0]?.name || 'New chat');
+      maybeAutoTitle = !chat.private;
     }
 
-    cur.messages.push({
+    chat.messages.push({
       role: 'user',
       content: text,
       ...(pend.length ? { images: [...pend] } : {}),
@@ -3570,13 +3649,15 @@ async function send(regenIndex = null) {
 
   const wasGuest = user.guest;
 
+  const edited = chat.messages.at(-1);
+
   renderThread();
   renderList();
 
   const target = bubble('ai', '');
   const msgEl = target.closest('.message');
   msgEl.classList.add('gen');
-  const lastUser = [...cur.messages].reverse().find(m => m.role === 'user');
+  const lastUser = [...chat.messages].reverse().find(m => m.role === 'user');
   const status = msgEl.querySelector('.lg');
   const panel = msgEl.querySelector('.steps');
   const thinking = { secs: 0, steps: [] };
@@ -3646,161 +3727,189 @@ async function send(regenIndex = null) {
   ctrl = new AbortController();
   setBusy(true);
 
-  const earlier = summaryStart();
-  const sent = await apiMessages();
   const research = researchOn && !user.guest;
   if (researchOn) { researchOn = false; paintImage(); } // one report per click: each uses a lot of the free limits
-  const firstSent = cur.messages.length - (sent.length - 1); // index in cur.messages of the first message sent
   const findPlace = async () => await requestLocationConsent() ? deviceCity() : { location_problem: 'off' };
-  // Obvious questions send the city straight away. For the rest (typos, "try again", other languages) the model can ask for it.
-  let place = wantsNearbyLocation(cur.messages.at(-1)?.content) ? await findPlace() : { can_locate: true };
   let needPlace = false;
+  let failure = '';
+  let restored = false;
 
   try {
-    const answer = () => stream(
-      sent,
-      delta => {
-        if (live) {
-          live = false;
-          thinking.secs = Math.max(1, Math.round((performance.now() - started) / 1000));
-          redraw();
-        }
-        accumulated += delta;
-        target._raw = accumulated;
-        if (!frame) frame = requestAnimationFrame(paint); // at most one render per screen frame
-      },
-      ctrl.signal,
-      {
-        extra: {
-          chat_id: cur.private ? null : cur.id,
-          msg_index: cur.messages.length - 1,
-          memory: !user.guest && !cur.private && prefs.memory !== false, // memory for signed-in chats, unless switched off
-          summary: earlier.text || undefined,
-          read_links: true,
-          lang: navigator.language || undefined,
-          research: research || undefined,
-          ...place
-        },
-        onNeedLocation: () => { needPlace = true; },
-        onModel: provider => { answeredBy = modelName(provider); },
-        onSummary: (text, count) => {
-          const m = count > 0 && cur.messages[firstSent + count - 1];
-          if (m) m.summary = text; // saved with the chat when the reply finishes
-        },
-        // Live status: the model's latest line of reasoning, or the browser step it is on.
-        // Labels can arrive late, so each goes after the browser step it followed (`at` = steps before it).
-        onStep: (text, at) => {
-          let index = 0, seen = 0;
-          while (index < thinking.steps.length && (seen < at || thinking.steps[index].t === 'note')) {
-            if (thinking.steps[index].t !== 'note') seen++;
-            index++;
-          }
-          thinking.steps.splice(index, 0, { t: 'note', text: text.slice(0, 60) });
-          if (index === thinking.steps.length - 1) setStatus(text); // only if it is still the latest thing
-          redraw();
-        },
-        onTools: tools => {
-          for (const tool of tools) {
-            let args = {};
-            try { args = JSON.parse(tool.arguments || '{}'); } catch {}
-            const results = tool.search_results?.results; // null while the step runs, filled when it finishes
-            const kind = { 'browser.search': 'search', 'browser.open': 'open', 'browser.find': 'find' }[tool.name];
-            if (!kind) continue;
-            // Each step arrives twice: once when it starts, again when it finishes.
-            let step = thinking.steps.at(-1);
-            if (!(step?.t === kind && step.running)) thinking.steps.push(step = { t: kind, running: true });
-            if (kind === 'search') {
-              step.q = args.query || '';
-              if (results) step.results = results.slice(0, 10).map(r => ({ title: String(r.title || '').slice(0, 200), url: String(r.url || '') }));
-              setStatus(results ? 'Found ' + results.length + ' results' : step.q ? 'Searching ' + shortQuery(step.q) : 'Searching the web');
-            } else if (kind === 'open') {
-              const page = results?.[0];
-              if (page) {
-                step.url = String(page.url || '');
-                // The page's title is the line right after its address (which line that is varies).
-                const lines = String(page.content || '').split('\n').map(l => l.replace(/^L\d+: ?/, ''));
-                const at = lines.findIndex(l => step.url && l.includes(step.url));
-                step.title = at < 0 ? '' : (lines[at + 1] || '').replace(/\\+\|/g, '|').replace(/^#+\s*/, '').trim().slice(0, 200);
-              }
-              let host = '';
-              try { host = new URL(step.url).hostname.replace(/^www\./, ''); } catch {}
-              setStatus(host === 'exa.ai' ? 'Viewing the search results' : host ? 'Viewing ' + host : 'Opening a page');
-            } else {
-              step.q = args.pattern || '';
-              setStatus(/[a-z0-9]/i.test(step.q) ? 'Looking for ' + shortQuery(step.q) + ' on the page' : 'Looking through the page');
-            }
-            if (results) delete step.running;
+    try {
+      const earlier = summaryStart(chat);
+      const sent = await apiMessages(chat);
+      const firstSent = chat.messages.length - (sent.length - 1); // index in chat.messages of the first message sent
+      // Obvious questions send the city straight away. For the rest (typos, "try again", other languages) the model can ask for it.
+      let place = wantsNearbyLocation(chat.messages.at(-1)?.content) ? await findPlace() : { can_locate: true };
+      const answer = () => stream(
+        sent,
+        delta => {
+          if (live) {
+            live = false;
+            thinking.secs = Math.max(1, Math.round((performance.now() - started) / 1000));
             redraw();
           }
+          accumulated += delta;
+          target._raw = accumulated;
+          if (!frame) frame = requestAnimationFrame(paint); // at most one render per screen frame
         },
-        onSources: urls => {
-          for (const u of urls) {
-            if (/^https?:\/\/(www\.)?exa\.ai\//.test(u)) continue; // the search engine's own results page
-            if (!sources.includes(u) && sources.length < 6) sources.push(u);
+        ctrl.signal,
+        {
+          extra: {
+            chat_id: chat.private ? null : chat.id,
+            msg_index: chat.messages.length - 1,
+            memory: !user.guest && !chat.private && prefs.memory !== false, // memory for signed-in chats, unless switched off
+            summary: earlier.text || undefined,
+            read_links: true,
+            lang: navigator.language || undefined,
+            research: research || undefined,
+            ...place
+          },
+          onNeedLocation: () => { needPlace = true; },
+          onModel: provider => { answeredBy = modelName(provider); },
+          onSummary: (text, count) => {
+            const m = count > 0 && chat.messages[firstSent + count - 1];
+            if (m) m.summary = text; // saved with the chat when the reply finishes
+          },
+          // Live status: the model's latest line of reasoning, or the browser step it is on.
+          // Labels can arrive late, so each goes after the browser step it followed (`at` = steps before it).
+          onStep: (text, at) => {
+            let index = 0, seen = 0;
+            while (index < thinking.steps.length && (seen < at || thinking.steps[index].t === 'note')) {
+              if (thinking.steps[index].t !== 'note') seen++;
+              index++;
+            }
+            thinking.steps.splice(index, 0, { t: 'note', text: text.slice(0, 60) });
+            if (index === thinking.steps.length - 1) setStatus(text); // only if it is still the latest thing
+            redraw();
+          },
+          onTools: tools => {
+            for (const tool of tools) {
+              let args = {};
+              try { args = JSON.parse(tool.arguments || '{}'); } catch {}
+              const results = tool.search_results?.results; // null while the step runs, filled when it finishes
+              const kind = { 'browser.search': 'search', 'browser.open': 'open', 'browser.find': 'find' }[tool.name];
+              if (!kind) continue;
+              // Each step arrives twice: once when it starts, again when it finishes.
+              let step = thinking.steps.at(-1);
+              if (!(step?.t === kind && step.running)) thinking.steps.push(step = { t: kind, running: true });
+              if (kind === 'search') {
+                step.q = args.query || '';
+                if (results) step.results = results.slice(0, 10).map(r => ({ title: String(r.title || '').slice(0, 200), url: String(r.url || '') }));
+                setStatus(results ? 'Found ' + results.length + ' results' : step.q ? 'Searching ' + shortQuery(step.q) : 'Searching the web');
+              } else if (kind === 'open') {
+                const page = results?.[0];
+                if (page) {
+                  step.url = String(page.url || '');
+                  // The page's title is the line right after its address (which line that is varies).
+                  const lines = String(page.content || '').split('\n').map(l => l.replace(/^L\d+: ?/, ''));
+                  const at = lines.findIndex(l => step.url && l.includes(step.url));
+                  step.title = at < 0 ? '' : (lines[at + 1] || '').replace(/\\+\|/g, '|').replace(/^#+\s*/, '').trim().slice(0, 200);
+                }
+                let host = '';
+                try { host = new URL(step.url).hostname.replace(/^www\./, ''); } catch {}
+                setStatus(host === 'exa.ai' ? 'Viewing the search results' : host ? 'Viewing ' + host : 'Opening a page');
+              } else {
+                step.q = args.pattern || '';
+                setStatus(/[a-z0-9]/i.test(step.q) ? 'Looking for ' + shortQuery(step.q) + ' on the page' : 'Looking through the page');
+              }
+              if (results) delete step.running;
+              redraw();
+            }
+          },
+          onSources: urls => {
+            for (const u of urls) {
+              if (/^https?:\/\/(www\.)?exa\.ai\//.test(u)) continue; // the search engine's own results page
+              if (!sources.includes(u) && sources.length < 6) sources.push(u);
+            }
           }
         }
-      }
-    );
-    await answer();
-    if (needPlace) {
-      place = { ...await findPlace(), location_asked: true };
+      );
       await answer();
+      if (needPlace) {
+        place = { ...await findPlace(), location_asked: true };
+        await answer();
+      }
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        failure = 'Request failed: ' + (err.message || 'Unknown error');
+      }
     }
-  } catch (err) {
-    if (err.name !== 'AbortError') {
-      target.dataset.failed = '1';
+
+    // Let the smooth reveal finish (at most a second) before the final render.
+    if (frame && revealed < accumulated.length) await Promise.race([new Promise(r => { revealDone = r; }), new Promise(r => setTimeout(r, 1000))]);
+    cancelAnimationFrame(frame);
+    pagePreview(accumulated, true);
+    accumulated = stripMemoryTags(accumulated);
+
+    restored = (isRegen || isEdit) && (!accumulated || !!failure);
+    if (restored) {
+      chat.messages = before;
+    } else if (!accumulated) {
+      if (!failure) target.innerHTML = '<p style="color:var(--muted)">Stopped.</p>';
+    } else {
+      if (wasGuest) {
+        guestFreeUsed = true;
+        LS.set('lz_guest_free', true);
+      }
+      target._raw = accumulated;
+      target.innerHTML = md(accumulated);
+      target._act.hidden = false;
+      showSources(target, sources);
+      if (live) { live = false; thinking.secs = Math.max(1, Math.round((performance.now() - started) / 1000)); redraw(); }
+      thinking.steps.forEach(s => delete s.running);
+      thinking.steps = visibleSteps(thinking.steps); // save only what the panel can show
+      redraw();
+      const searched = thinking.steps.some(st => st.t === 'search');
+      const model = answeredBy && answeredBy + (research ? ' · researched' : searched ? ' · searched' : '');
+      showModel(target._act, model);
+      const reply = { role: 'assistant', content: accumulated, ...(sources.length ? { sources } : {}), ...(thinking.steps.length ? { thinking } : {}), ...(model ? { model } : {}) };
+      chat.messages.push(reply);
+      target._chat = chat;
+      target._msg = reply;
+      enhance(target); // pictures are kept with the message, so it has to exist first
+      target._act.querySelector('.regen').dataset.index = chat.messages.length - 1;
+    }
+  } finally { // whatever went wrong above, Orion must be able to send again
+    clearInterval(ticker);
+    cancelAnimationFrame(frame);
+    msgEl.classList.remove('gen');
+    ctrl = null;
+    setBusy(false);
+  }
+
+  if (cur === chat) {
+    if (restored) {
+      renderThread();
+      if (isEdit && !input.value.trim() && !pend.length && !pendFiles.length) {
+        startEdit(editedAt);
+        input.value = text;
+        pend = edited.images || [];
+        pendFiles = edited.files || [];
+        renderThumbs();
+        growInput();
+      }
+    }
+    if (failure) {
       const note = document.createElement('p');
       note.className = 'err-note';
-      note.textContent = 'Request failed: ' + (err.message || 'Unknown error');
-      target.appendChild(note);
+      note.setAttribute('role', 'alert');
+      note.textContent = failure + (restored ? ' Your earlier answer is still here.' : '');
+      (restored ? $('messages') : target).append(note);
+      note.scrollIntoView({ block: 'nearest' });
     }
   }
-
-  // Let the smooth reveal finish (at most a second) before the final render.
-  if (frame && revealed < accumulated.length) await Promise.race([new Promise(r => { revealDone = r; }), new Promise(r => setTimeout(r, 1000))]);
-  cancelAnimationFrame(frame);
-  pagePreview(accumulated, true);
-  accumulated = stripMemoryTags(accumulated);
-
-  if (!accumulated) {
-    if (!target.dataset.failed) {
-      target.innerHTML = '<p style="color:var(--muted)">Stopped.</p>';
-    }
-  } else {
-    if (wasGuest) {
-      guestFreeUsed = true;
-      LS.set('lz_guest_free', true);
-    }
-    target._raw = accumulated;
-    target.innerHTML = md(accumulated);
-    enhance(target);
-    target._act.hidden = false;
-    showSources(target, sources);
-    if (live) { live = false; thinking.secs = Math.max(1, Math.round((performance.now() - started) / 1000)); redraw(); }
-    thinking.steps.forEach(s => delete s.running);
-    thinking.steps = visibleSteps(thinking.steps); // save only what the panel can show
-    redraw();
-    const searched = thinking.steps.some(st => st.t === 'search');
-    const model = answeredBy && answeredBy + (research ? ' · researched' : searched ? ' · searched' : '');
-    showModel(target._act, model);
-    cur.messages.push({ role: 'assistant', content: accumulated, ...(sources.length ? { sources } : {}), ...(thinking.steps.length ? { thinking } : {}), ...(model ? { model } : {}) });
-    target._act.querySelector('.regen').dataset.index = cur.messages.length - 1;
-  }
-
-  clearInterval(ticker);
-  msgEl.classList.remove('gen');
-  ctrl = null;
-  setBusy(false);
   renderList();
+  if (restored) return;
 
   try {
-    if (!cur.private) await Store.save(cur);
+    if (!chat.private && chats.includes(chat)) await Store.save(chat); // not if it was deleted, or belongs to another account
   } catch (err) {
     console.error(err);
-    paintUnsaved();
+    if (cur === chat) paintUnsaved();
   }
 
-  if (maybeAutoTitle && accumulated && !wasGuest) generateTitle(cur);
+  if (maybeAutoTitle && accumulated && !wasGuest) generateTitle(chat);
 
   if (wasGuest && guestFreeUsed) {
     setTimeout(() => { if (user.guest) openAuth(); }, 600);
@@ -4008,14 +4117,7 @@ if (studyImageInput && studyImageButton && studyImagePreview) {
       }
 
       try {
-        const dataUrl = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = () => reject(new Error('Could not read that image.'));
-          reader.readAsDataURL(file);
-        });
-
-        studyImages.push({ name: file.name, dataUrl });
+        studyImages.push({ name: file.name, dataUrl: await shrinkImage(file) });
       } catch (error) {
         $('sStat').textContent = error.message;
       }
@@ -4091,16 +4193,7 @@ async function studyGo() {
 
   try {
     const userContent = studyImages.length
-      ? [
-          {
-            type: 'text',
-            text: topic || 'Read the uploaded homework images and help me understand the questions step by step.'
-          },
-          ...studyImages.map(image => ({
-            type: 'image_url',
-            image_url: { url: image.dataUrl }
-          }))
-        ]
+      ? await photoParts(topic || 'Read the uploaded homework images and help me understand the questions step by step.', studyImages.map(image => image.dataUrl), LIMITS.imageBudget)
       : topic;
 
     await stream(
@@ -4357,7 +4450,7 @@ function wireDragDrop() {
     depth = 0;
     overlay.hidden = true;
     if ($('chatView').hidden) return;
-    const files = Array.from(e.dataTransfer.files || []).filter(f => f.type.startsWith('image/'));
+    const files = Array.from(e.dataTransfer.files || []);
     if (files.length) addFiles(files);
   });
 
@@ -4501,8 +4594,14 @@ async function loadMemories() {
   }
 }
 
-function exportChats() {
-  const data = { exported_at: new Date().toISOString(), chats: chats.map(c => ({ id: c.id, title: c.title, updated_at: c.updated_at, messages: c.messages })) };
+async function exportChats() {
+  let all = chats;
+  if (!user.guest) {
+    const res = await sb('/rest/v1/chats?select=id,title,updated_at,messages&order=updated_at.desc').catch(() => null);
+    if (!res?.ok) { alert('Could not download your chats. Try again.'); return; }
+    all = await res.json();
+  }
+  const data = { exported_at: new Date().toISOString(), chats: all.map(c => ({ id: c.id, title: c.title, updated_at: c.updated_at, messages: c.messages })) };
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   a.download = 'orion-chats-' + new Date().toISOString().slice(0, 10) + '.json';
@@ -4519,7 +4618,9 @@ async function deleteAllChats() {
     if (!user.guest) {
       const res = await sb('/rest/v1/chats?user_id=eq.' + encodeURIComponent(user.id), { method: 'DELETE' });
       if (!res.ok) throw new Error('Could not delete chats (' + res.status + ').');
+      Store.dropPictures().catch(console.error);
     }
+    ctrl?.abort(); // a reply still being written belongs to a chat that is gone
     chats.length = 0;
     if (user.guest) LS.set('lz_chats_guest', chats);
     if (cur && !cur.private) { cur = null; showView('chat'); renderThread(); }
@@ -4545,8 +4646,6 @@ function openAuth() {
 function setSignup(enabled) {
   signup = enabled;
 
-  $('un').hidden = !enabled;
-  $('un').required = enabled;
   $('at').textContent = enabled
     ? 'Create your free account'
     : 'Sign in to continue';
@@ -4563,6 +4662,7 @@ async function enter(account) {
     return;
   }
 
+  ctrl?.abort();
   user = account;
   $('auth').hidden = true;
   paintUser();
@@ -4668,17 +4768,6 @@ function wire() {
     if (event.key === 'Escape' && !$('rowMenu').hidden) closeRowMenu();
     else if (event.key === 'Escape' && !$('previewPanel').hidden && !event.target.closest?.('input, textarea')) closePreview();
   });
-  // Render's free server sleeps after 15 quiet minutes and takes about a minute to wake: start waking it
-  // as soon as Orion opens (or comes back into view), so it's ready by the time the first message is sent.
-  let lastWake = 0;
-  const wakeBackend = () => {
-    if (Date.now() - lastWake < 10 * 60 * 1000) return;
-    lastWake = Date.now();
-    fetch(CFG.API.replace(/\/chat$/, '/health'), { cache: 'no-store' }).catch(() => {});
-  };
-  wakeBackend();
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) wakeBackend(); });
-  listen('messageInput', 'focus', wakeBackend);
   click('previewClose', closePreview);
   click('previewReload', () => { $('previewFrame').srcdoc = ''; requestAnimationFrame(() => { $('previewFrame').srcdoc = STORAGE_SHIM + previewCode; }); });
   click('previewDownload', () => {
@@ -4789,6 +4878,7 @@ function wire() {
 
   listen('chatSearch', 'input', event => {
     searchQuery = event.target.value;
+    searchMessages();
     renderList();
   });
 
@@ -4984,12 +5074,10 @@ function wire() {
       try {
         const email = byId('em');
         const password = byId('pw');
-        const username = byId('un');
         const account = await Auth.login(
           email ? email.value.trim() : '',
           password ? password.value : '',
-          signup,
-          username ? username.value.trim() : ''
+          signup
         );
         await enter(account);
       } catch (err) {
@@ -5101,10 +5189,20 @@ async function syncRows(table, id, deleted) {
   try {
     if (table !== 'projects') {
       const rows = deleted ? [] : await Store.load(filter);
+      const newer = (row, chat) => chat?.messages && !chat.unsaved && Date.parse(row.updated_at) > Date.parse(chat.updated_at || 0);
+      const open = rows.find(r => r.id === cur?.id && !cur.private && !chatBusy(cur) && newer(r, cur));
+      if (open) Object.assign(open, await Store.loadMessages(open));
       const keep = id ? (c => c.id !== id || c === cur || c.unsaved || rows.length) : (c => c === cur || c.unsaved || rows.some(r => r.id === c.id));
       const before = chats.length;
       chats = chats.filter(keep); // removed elsewhere (the open chat stays until you leave it)
-      for (const row of rows) changed = mergeRows(chats, row, chatBusy) || changed;
+      for (const row of rows) {
+        const local = chats.find(c => c.id === row.id);
+        if (!row.messages && newer(row, local)) {
+          if (local === cur) continue; // just opened: the next sync brings it up to date
+          delete local.messages; // changed on another device: loaded again when opened
+        }
+        changed = mergeRows(chats, row, chatBusy) || changed;
+      }
       chats.sort(byNewest);
       changed ||= chats.length !== before;
     }

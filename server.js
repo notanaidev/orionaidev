@@ -8,7 +8,7 @@ import { isCoding, isHard, dateIn, freshQuery, clockNote, asksClock, timesIn } f
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-app.use(cors({ exposedHeaders: ["X-Orion-Provider", "X-Orion-Memory"], maxAge: 7200 }));
+app.use(cors({ maxAge: 7200 }));
 app.use(express.json({ limit: "10mb" }));
 
 const supabaseUrl = process.env.SUPABASE_URL;
@@ -29,9 +29,11 @@ const speechifyVoice = process.env.SPEECHIFY_VOICE || "chase"; // young American
 
 // Auren is Qwen; the gpt-oss models back it up when it's out of free use. OpenRouter's free models come last: they can take 10+ seconds to start.
 // `small` is for short jobs (titles, search wording, memory): a small model, so they don't use up Auren's daily requests.
-function providers(hasImages, small = false) {
+// `long` is for code, essays and reports: Groq's free plan stops Auren after 1,000 tokens (about 750 words) a minute, so gpt-oss-120b writes those.
+function providers(hasImages, small = false, long = false) {
   const groqModels = small ? ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
     : hasImages ? ["qwen/qwen3.8-27b"] // the only Groq model that reads images
+    : long ? ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
     : ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"];
   // gpt-oss searches with Groq's built-in browser_search; Qwen can't, so it gets the hand-off tool like OpenRouter.
   const list = !groqApiKey ? [] : groqModels.map(model => {
@@ -259,7 +261,7 @@ async function foldHistory(rest, summary) {
   return { text: text.trim().slice(0, 3000), count };
 }
 
-// ---- Coding: Qwen 3.8 is by far the strongest coder available, so code requests go to it first (see providers) ----
+// ---- Coding and long answers go to gpt-oss-120b first: Auren's per-minute output limit is too small for them (see providers) ----
 // Asks for something long (an essay, story, report, "1500 words"): give the reply the big budget so it isn't cut off mid-sentence.
 const LONG_RE = /\b(essays?|articles?|stor(y|ies)|reports?|chapters?|in[- ]depth|detailed|thorough|comprehensive|long (?:story|essay|answer|explanation|article|post|letter|list)|\d{3,5}[- ]?words?)\b/i;
 const CODE_NOTE = "This is a coding request. Write complete, working code with no placeholders, TODOs or \"rest stays the same\" gaps, and check it for bugs before answering. " +
@@ -267,33 +269,43 @@ const CODE_NOTE = "This is a coding request. Write complete, working code with n
   "and for games a start screen, score, game over with restart, and both keyboard and touch controls. Explain briefly after the code (a few bullet points, no tables).";
 
 // Daily caps (pictures, read-aloud characters, Deep Research) are counted in Supabase (usage_daily), so restarts and
-// extra Render instances don't reset them. Only successful uses are added. If the count can't be read, the request goes ahead.
-async function quotaUsed(req, kind) {
-  const { data, error } = await userDb(supabaseUrl, supabaseKey, req.token).rpc("quota_used", { p_kind: kind });
-  if (error) console.error("quota_used:", error.message);
-  return error ? 0 : Number(data) || 0;
-}
+// extra servers don't reset them. If the count can't be read, the request goes ahead.
 const addQuota = (req, kind, amount) => userDb(supabaseUrl, supabaseKey, req.token).rpc("add_quota", { p_kind: kind, p_amount: amount })
   .then(({ data, error }) => { if (error) console.error("add_quota:", error.message); return Number(data) || 0; }); // today's total
 
+// Holds a use before the work starts, in one database step, so requests sent together can't all pass. addQuota makes it
+// count once the work succeeds; after a failure the hold runs out by itself (`secs`), so failures don't use up the day.
+// Answers 0 when it may go ahead, -1 when today's limit is reached, or the seconds to wait when `alone` and one is held.
+async function holdQuota(req, kind, amount, secs, alone = false) {
+  const { data, error } = await userDb(supabaseUrl, supabaseKey, req.token)
+    .rpc("hold_quota", { p_kind: kind, p_amount: amount, p_limit: dailyLimit(req, kind), p_secs: secs, p_alone: alone });
+  if (error) { // shortcut: the plain daily count, only until migration 20261231220002 is live; then answer 0 here
+    console.error("hold_quota:", error.message);
+    const used = await userDb(supabaseUrl, supabaseKey, req.token).rpc("quota_used", { p_kind: kind });
+    return Number(used.data) + amount > dailyLimit(req, kind) || await guestsFull(req, kind) ? -1 : 0;
+  }
+  if (data === 0 && await guestsFull(req, kind, true)) return -1;
+  return data;
+}
+
 // Per person per day, and for all guests together: a guest can start over by clearing the browser, so a limit per guest isn't enough.
-const DAILY = { image: { user: 40, guest: 5, guests: 15 }, speech: { user: 50000, guest: 5000, guests: 20000 }, chat: { user: 150, guest: 3, guests: 30 } };
-async function guestsFull(req, kind) {
+const DAILY = { image: { user: 40, guest: 5, guests: 15 }, speech: { user: 50000, guest: 5000, guests: 20000 }, chat: { user: 150, guest: 3, guests: 30 },
+  title: { user: 150, guest: 3, guests: 30 }, research: { user: 3, guest: 0, guests: 0 } };
+async function guestsFull(req, kind, held = false) { // held: this request is already in the total
   if (!req.user.is_anonymous) return false;
   const { data, error } = await userDb(supabaseUrl, supabaseKey, req.token).rpc("guests_used", { p_kind: kind, p_each: DAILY[kind].guest });
   if (error) console.error("guests_used:", error.message);
-  return Number(data) >= DAILY[kind].guests;
+  return Number(data) >= DAILY[kind].guests + (held ? 1 : 0);
 }
 const dailyLimit = (req, kind) => DAILY[kind][req.user.is_anonymous ? "guest" : "user"];
 // Counts this chat request; false when today's limit is reached.
-async function takeChat(req) {
-  const [total, full] = await Promise.all([addQuota(req, "chat", 1), guestsFull(req, "chat")]);
-  return total <= dailyLimit(req, "chat") && !full;
+async function takeChat(req, kind) {
+  const [total, full] = await Promise.all([addQuota(req, kind, 1), guestsFull(req, kind)]);
+  return total <= dailyLimit(req, kind) && !full;
 }
 
 // ---- Deep Research: plan a few searches, run them one by one (paced for the free plan), then write a report ----
-const RESEARCH_PER_DAY = 3;
-const researching = new Set(); // user ids with a report in progress, so two at once can't both pass the count
+const researching = new Set(); // user ids with a report in progress on this server
 const PLAN_PROMPT = "You plan web research. Given the user's question, reply with ONLY a JSON array of 3 or 4 short, specific web search queries that together cover it from different angles (key facts, latest news, numbers, expert views). No other text.";
 // Fixed guidance sent first to every model. It is the same for every message and every user, and
 // long enough for Groq to cache (about 1,000+ tokens): after the first use it no longer counts toward the daily limit.
@@ -502,8 +514,6 @@ async function requireUser(req, res, next) {
 
 // Pictures for <image> tags, drawn with the Pollinations secret key (no watermark, no per-IP limit).
 // Without POLLINATIONS_API_KEY the page uses free Pollinations directly instead (501 tells it to).
-const lastImage = new Map(); // user id -> when their last picture started
-const IMAGE_GAP_MS = 60000;  // one picture per person per minute
 // The MAI image models refuse any side under 768px, so small sizes (even from an old cached page) are scaled up, keeping the shape.
 function imageDims(width, height) {
   const w = Number.parseInt(width, 10) || 1024, h = Number.parseInt(height, 10) || 1024;
@@ -515,16 +525,13 @@ app.get("/api/image", requireUser, async (req, res) => {
   if (!pollinationsKey) return res.status(501).json({ error: "Image key not set." });
   const prompt = String(req.query.prompt || "").trim().slice(0, 1800);
   if (!prompt) return res.status(400).json({ error: "Missing prompt." });
-  if (await quotaUsed(req, "image") >= dailyLimit(req, "image") || await guestsFull(req, "image")) return res.status(429).json({ error: "You've reached today's picture limit. Try again tomorrow." });
-  const previous = lastImage.get(req.user.id) || 0;
-  const waitSecs = Math.ceil((previous + IMAGE_GAP_MS - Date.now()) / 1000);
-  if (waitSecs > 0) {
-    res.set("Retry-After", String(waitSecs));
-    return res.status(429).json({ error: `You can make one picture a minute. Try again in ${waitSecs}s.` });
+  const wait = await holdQuota(req, "image", 1, 60, true); // one picture per person per minute
+  if (wait < 0) return res.status(429).json({ error: "You've reached today's picture limit. Try again tomorrow." });
+  if (wait > 0) {
+    res.set("Retry-After", String(wait));
+    return res.status(429).json({ error: `You can make one picture a minute. Try again in ${wait}s.` });
   }
   const dims = imageDims(req.query.width, req.query.height);
-  lastImage.set(req.user.id, Date.now()); // claimed up front so two requests at once can't both pass
-  const release = () => lastImage.set(req.user.id, previous); // failed pictures don't use up the minute
   try {
     const r = await fetch(`https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}?` + new URLSearchParams({
       model: imageModel, width: String(dims[0]), height: String(dims[1]), seed: String(Number.parseInt(req.query.seed, 10) || 0), nologo: "true"
@@ -532,17 +539,15 @@ app.get("/api/image", requireUser, async (req, res) => {
     const type = r.headers.get("content-type") || "";
     if (!r.ok || !type.startsWith("image/")) {
       console.error("image error", r.status, (await r.text()).slice(0, 200));
-      release();
       // Out of credit or bad key: 501 sends the page to free Pollinations (watermarked) instead of failing.
       if ([401, 402, 403].includes(r.status)) return res.status(501).json({ error: "Image key can't pay." });
       return res.status(503).json({ error: "The image server is busy." });
     }
-    addQuota(req, "image", 1);
+    const [picture] = await Promise.all([r.arrayBuffer(), addQuota(req, "image", 1)]); // counted before the reply ends: Cloudflare stops all work after that
     res.set({ "Content-Type": type, "Cache-Control": "private, max-age=86400" });
-    res.send(Buffer.from(await r.arrayBuffer()));
+    res.send(Buffer.from(picture));
   } catch (e) {
     console.error("image failed:", e.message);
-    release();
     res.status(503).json({ error: "The image server is busy." });
   }
 });
@@ -552,7 +557,7 @@ app.post("/api/speech", requireUser, async (req, res) => {
   if (!speechifyKey) return res.status(501).json({ error: "Speech key not set." });
   const text = String(req.body?.text || "").trim().slice(0, 5000);
   if (!text) return res.status(400).json({ error: "Nothing to read." });
-  if (await quotaUsed(req, "speech") + text.length > dailyLimit(req, "speech") || await guestsFull(req, "speech")) {
+  if (await holdQuota(req, "speech", text.length, 90) < 0) {
     return res.status(429).json({ error: "You've reached today's read-aloud limit." });
   }
   try {
@@ -567,7 +572,7 @@ app.post("/api/speech", requireUser, async (req, res) => {
       console.error("speech error", r.status, (await r.text()).slice(0, 200));
       return res.status(503).json({ error: "Read aloud isn't available right now." });
     }
-    addQuota(req, "speech", text.length);
+    await addQuota(req, "speech", text.length);
     res.set({ "Content-Type": "audio/mpeg", "Cache-Control": "no-store" });
     for await (const chunk of r.body) {
       if (res.destroyed) break;
@@ -653,8 +658,9 @@ app.post("/api/chat", requireUser, async (req, res) => {
     return res.status(400).json({ error: "No valid messages were provided." });
   }
 
-  // Chats are counted before anything is sent to a model.
-  if (!await takeChat(req).catch(e => { console.error("takeChat:", e.message); return true; })) {
+  // Chats are counted before anything is sent to a model. The page's own chat titles have their own count, so they don't use up messages.
+  const title = req.body?.max_tokens <= 300 && messages.reduce((n, m) => n + textOf(m).length, 0) <= 2000 && !messages.some(m => Array.isArray(m.content));
+  if (!await takeChat(req, title ? "title" : "chat").catch(e => { console.error("takeChat:", e.message); return true; })) {
     return res.status(429).json({ error: req.user.is_anonymous ? "Create a free account to keep chatting with Orion." : "You've reached today's message limit. Try again tomorrow." });
   }
 
@@ -732,8 +738,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     messages.splice(messages.length - 1, 0, { role: "system", content: links.content });
     for (const host of links.hosts) events.push({ orion_step: "Reading " + host, at: 0 });
   }
-  const memoryInfo = memory?.info || null;
-  if (memory) messages.splice(messages.length - 1, 0, { role: "system", content: memory.system }); // last, so the start of the request stays cacheable
+  if (memory) messages.splice(messages.length - 1, 0, { role: "system", content: memory }); // last, so the start of the request stays cacheable
 
   // Streams can start early (Deep Research shows its progress before the report is written).
   const startStream = () => {
@@ -757,7 +762,8 @@ app.post("/api/chat", requireUser, async (req, res) => {
   // Groq's free plan refuses a request whose words, photos (2,048 each) and reply budget add up to more than 8k tokens.
   const photos = messages.reduce((n, m) => n + (Array.isArray(m.content) ? m.content.filter(part => part.type === "image_url").length : 0), 0);
   const room = 7600 - photos * 2048 - Math.ceil((messages.reduce((n, m) => n + textOf(m).length, 0) + ORION_GUIDE.length) / 3.8);
-  if (coding || hard || (!research && !plain && LONG_RE.test(lastText))) maxTokens = Math.min(6000, room);
+  const long = coding || research || (!small && !plain && LONG_RE.test(lastText));
+  if (coding || hard || (long && !research)) maxTokens = Math.min(6000, room);
   maxTokens = Math.max(small ? maxTokens : 1000, Math.min(maxTokens, room));
   if (research) {
     if (req.user.is_anonymous) return res.status(403).json({ error: "Sign in to use Deep Research." });
@@ -765,7 +771,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     if (researching.has(req.user.id)) return res.status(429).json({ error: "A Deep Research report is already being written. Wait for it to finish." });
     researching.add(req.user.id);
     res.on("close", () => researching.delete(req.user.id));
-    if (await quotaUsed(req, "research") >= RESEARCH_PER_DAY) return res.status(429).json({ error: `You've used today's ${RESEARCH_PER_DAY} Deep Research reports. Try again tomorrow.` });
+    if (await holdQuota(req, "research", 1, 600) < 0) return res.status(429).json({ error: `You've used today's ${DAILY.research.user} Deep Research reports. Try again tomorrow.` });
 
     startStream();
     for (const event of events.splice(0)) sendEvent(event);
@@ -901,7 +907,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
       else if (waitMs) { await sleep(waitMs); waitMs = 0; }
       else break;
     }
-    for (const p of providers(hasImages, small)) {
+    for (const p of providers(hasImages, small, long)) {
       if (mustSearch && !p.web) continue;
       const asTool = p.handoff || (!tavilyDown && p.web); // gets Orion's web_search tool instead of Groq's browser
       if (p.name === "Groq" && cooling(p.model)) { // out of free use for now
@@ -1027,18 +1033,9 @@ app.post("/api/chat", requireUser, async (req, res) => {
         error: "The AI service could not complete the request. Try again in a moment."
       });
     }
-    if (research) addQuota(req, "research", 1);
+    if (research) await addQuota(req, "research", 1);
 
     // Forward the provider's SSE stream (both use the same format).
-    if (!res.headersSent) res.setHeader("X-Orion-Provider", `${provider.name} ${provider.model}`);
-    if (memoryInfo && !res.headersSent) {
-      res.setHeader("X-Orion-Memory", encodeURIComponent(JSON.stringify({
-        searched: memoryInfo.searched,
-        chats: memoryInfo.chats.map(c => ({ id: c.id, title: c.title })),
-        saved: memoryInfo.saved?.action || null,
-        forgot: memoryInfo.forgot?.length || 0
-      })));
-    }
     startStream();
     console.log(`timing ${provider.model}: gathered ${gatheredMs} ms, first words ${Date.now() - startedAt} ms${searchNote ? ", searched" : ""}${hasImages ? ", photo" : ""}`);
     for (const event of events) sendEvent(event);
