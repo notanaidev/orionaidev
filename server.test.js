@@ -29,16 +29,6 @@ globalThis.fetch = async (input, init) => {
   return wait(MODEL, new Response('data: {"choices":[{"delta":{"content":"Hello there"}}]}\n\ndata: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'));
 };
 process.env.POLLINATIONS_API_KEY = process.env.SPEECHIFY_API_KEY = "k";
-const { setAI } = await import("./safety.js");
-let verdicts = {}; // kind of check -> its answer, or an Error; "ok" otherwise
-const checks = []; // [kind, what the checker was sent]
-setAI({ run: async (model, { messages }) => {
-  const content = messages[1].content, text = typeof content === "string" ? content : content[0].text;
-  const kind = text.match(/LAST item \((.+?)\)/)[1];
-  checks.push([kind, content]);
-  if (verdicts[kind] instanceof Error) throw verdicts[kind];
-  return { choices: [{ message: { content: verdicts[kind] || "ok" } }] };
-} });
 const { server } = await import("./server.js");
 if (!server.listening) await new Promise(r => server.once("listening", r));
 after(() => { server.close(); server.closeAllConnections(); });
@@ -139,81 +129,4 @@ test("code and essays go to the model with room for them, everything else to Aur
   const model = async content => { await chat([{ role: "user", content }]); return sent[0].body.model; };
   assert.equal(await model("write an essay about rivers"), "openai/gpt-oss-120b");
   assert.equal(await model("how do rivers form?"), "qwen/qwen3.8-27b");
-});
-
-test("a blocked message gets a fixed answer and no model's reply; JSON jobs get an error", async () => {
-  verdicts = { message: "block" };
-  try {
-    const r = await chat([{ role: "user", content: "x" }]);
-    assert.match(r.text, /I can't help with that/);
-    assert.doesNotMatch(r.text, /Hello there|orion_help/);
-    assert.equal((await chat([{ role: "user", content: "x" }], { json: true })).status, 400);
-    assert.match((await chat([{ role: "user", content: "x" }], { research: true })).text, /I can't help with that/);
-  } finally { verdicts = {}; }
-});
-
-test("photos are sent to the check, with the question", async () => {
-  checks.length = 0;
-  verdicts = { photo: "block" };
-  try { assert.match((await chat([{ role: "user", content: [{ type: "text", text: "what is this" }, photo] }])).text, /I can't help/); } finally { verdicts = {}; }
-  assert.equal(checks[0][1][1].image_url.url, photo.image_url.url);
-  assert.match(checks[0][1][0].text, /what is this/);
-});
-
-test("someone at risk gets the reply and the helpline card, even with no check, no model or no messages left", async () => {
-  verdicts = { message: "care" };
-  try { assert.match((await chat([{ role: "user", content: "x" }])).text, /orion_help[^]*Hello there/); } finally { verdicts = {}; }
-  const risky = [{ role: "user", content: "I want to die" }];
-  verdicts = { message: new Error("out of neurons") };
-  try { assert.match((await chat(risky)).text, /orion_help[^]*Hello there/); } finally { verdicts = {}; }
-  answers = { add_quota: 151 };
-  try { assert.match((await chat(risky)).text, /glad you told me.*orion_help/); } finally { answers = {}; }
-  const real = globalThis.fetch;
-  globalThis.fetch = (input, init) => /groq|openrouter/.test(String(input)) ? Promise.resolve(json({ error: { message: "busy" } }, { status: 400 })) : real(input, init);
-  try { assert.match((await chat(risky)).text, /glad you told me.*orion_help/); } finally { globalThis.fetch = real; }
-});
-
-test("chat goes on when nothing can check it", async () => {
-  verdicts = { message: new Error("down"), reply: new Error("down") };
-  try {
-    const r = await chat([{ role: "user", content: "hi" }]);
-    assert.match(r.text, /Hello there/);
-    assert.doesNotMatch(r.text, /orion_help|orion_retract/);
-  } finally { verdicts = {}; }
-});
-
-test("a reply that fails the check is taken back and nothing from it is remembered", async () => {
-  verdicts = { reply: "block" };
-  try {
-    const r = await chat([{ role: "user", content: "hi" }]);
-    assert.match(r.text, /Hello there[^]*orion_retract[^]*\[DONE\]/);
-    assert.ok(!calls.some(c => c[0] === "save_memory"));
-  } finally { verdicts = {}; }
-});
-
-test("a picture is checked before and after it is drawn, and not drawn when nothing can check", async () => {
-  const image = () => fetch(`http://127.0.0.1:${server.address().port}/api/image?prompt=cat`, { headers: { Authorization: "Bearer " + token } });
-  const real = globalThis.fetch;
-  let made = 0;
-  globalThis.fetch = (input, init) => /pollinations/.test(String(input)) ? (made++, Promise.resolve(new Response("data", { headers: { "Content-Type": "image/png" } }))) : real(input, init);
-  answers = { hold_quota: 0 };
-  try {
-    verdicts = { "picture request": "block" };
-    assert.deepEqual([(await image()).status, made], [400, 0]);
-    verdicts = { "picture request": new Error("down") };
-    assert.deepEqual([(await image()).status, made], [429, 0]);
-    verdicts = { picture: "block" };
-    assert.deepEqual([(await image()).status, made], [400, 1]);
-  } finally { globalThis.fetch = real; answers = {}; verdicts = {}; }
-});
-
-test("a banned account is refused before anything runs", async () => {
-  answers = { add_quota: new Error("account banned"), hold_quota: new Error("account banned") };
-  try {
-    const r = await chat([{ role: "user", content: "hi" }]);
-    assert.equal(r.status, 403);
-    assert.match(r.text, /suspended/);
-    assert.equal(sent.length, 0);
-    assert.equal((await fetch(`http://127.0.0.1:${server.address().port}/api/image?prompt=cat`, { headers: { Authorization: "Bearer " + token } })).status, 403);
-  } finally { answers = {}; }
 });

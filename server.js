@@ -4,7 +4,6 @@ import { createClient } from "@supabase/supabase-js";
 import { userDb, buildMemoryContext, extractRememberTags, sseTextCollector } from "./memory.js";
 import { findLinks, linkNote, readPage, wikiSearch, tavilySearch, tavilyFetch } from "./links.js";
 import { isCoding, isHard, dateIn, freshQuery, clockNote, asksClock, timesIn } from "./intent.js";
-import { check, soundsAtRisk, BLOCKED, RETRACTED, CARING } from "./safety.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -272,11 +271,7 @@ const CODE_NOTE = "This is a coding request. Write complete, working code with n
 // Daily caps (pictures, read-aloud characters, Deep Research) are counted in Supabase (usage_daily), so restarts and
 // extra servers don't reset them. If the count can't be read, the request goes ahead.
 const addQuota = (req, kind, amount) => userDb(supabaseUrl, supabaseKey, req.token).rpc("add_quota", { p_kind: kind, p_amount: amount })
-  .then(({ data, error }) => { if (error) { refuseBanned(error); console.error("add_quota:", error.message); } return Number(data) || 0; }); // today's total
-// The database refuses to count anything for a banned account. The handler at the end of this file turns this into a 403.
-function refuseBanned(error) {
-  if (error.message === "account banned") throw Object.assign(new Error(error.message), { banned: true });
-}
+  .then(({ data, error }) => { if (error) console.error("add_quota:", error.message); return Number(data) || 0; }); // today's total
 
 // Holds a use before the work starts, in one database step, so requests sent together can't all pass. addQuota makes it
 // count once the work succeeds; after a failure the hold runs out by itself (`secs`), so failures don't use up the day.
@@ -284,7 +279,7 @@ function refuseBanned(error) {
 async function holdQuota(req, kind, amount, secs, alone = false) {
   const { data, error } = await userDb(supabaseUrl, supabaseKey, req.token)
     .rpc("hold_quota", { p_kind: kind, p_amount: amount, p_limit: dailyLimit(req, kind), p_secs: secs, p_alone: alone });
-  if (error) { refuseBanned(error); console.error("hold_quota:", error.message); return 0; }
+  if (error) { console.error("hold_quota:", error.message); return 0; }
   if (data === 0 && await guestsFull(req, kind, true)) return -1;
   return data;
 }
@@ -523,6 +518,7 @@ function imageDims(width, height) {
   return [fit(w), fit(h)];
 }
 app.get("/api/image", requireUser, async (req, res) => {
+  if (!pollinationsKey) return res.status(501).json({ error: "Image key not set." });
   const prompt = String(req.query.prompt || "").trim().slice(0, 1800);
   if (!prompt) return res.status(400).json({ error: "Missing prompt." });
   const wait = await holdQuota(req, "image", 1, 60, true); // one picture per person per minute
@@ -531,15 +527,6 @@ app.get("/api/image", requireUser, async (req, res) => {
     res.set("Retry-After", String(wait));
     return res.status(429).json({ error: `You can make one picture a minute. Try again in ${wait}s.` });
   }
-  // Pictures stop when nothing can check them: the drawing service has no judgement of its own, unlike the chat models.
-  const refusePicture = verdict => {
-    console.log(`safety ${verdict || "unchecked"}: picture, user ${req.user.id}`);
-    if (!verdict) return res.status(429).json({ error: "Orion can't check pictures right now, so it can't draw this one. Try again in a few minutes." });
-    return res.status(400).json({ error: "Orion can't draw that. Try describing something else." });
-  };
-  const allowed = await check("picture request", prompt);
-  if (allowed !== "ok") return refusePicture(allowed);
-  if (!pollinationsKey) return res.status(501).json({ error: "Image key not set." }); // after the check: the page draws it itself then
   const dims = imageDims(req.query.width, req.query.height);
   try {
     const r = await fetch(`https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}?` + new URLSearchParams({
@@ -552,12 +539,9 @@ app.get("/api/image", requireUser, async (req, res) => {
       if ([401, 402, 403].includes(r.status)) return res.status(501).json({ error: "Image key can't pay." });
       return res.status(503).json({ error: "The image server is busy." });
     }
-    const [data] = await Promise.all([r.arrayBuffer(), addQuota(req, "image", 1)]); // counted before the reply ends: Cloudflare stops all work after that
-    const picture = Buffer.from(data);
-    const seen = await check("picture", prompt, { images: [`data:${type.split(";")[0]};base64,${picture.toString("base64")}`] });
-    if (seen !== "ok") return refusePicture(seen);
+    const [picture] = await Promise.all([r.arrayBuffer(), addQuota(req, "image", 1)]); // counted before the reply ends: Cloudflare stops all work after that
     res.set({ "Content-Type": type, "Cache-Control": "private, max-age=86400" });
-    res.send(picture);
+    res.send(Buffer.from(picture));
   } catch (e) {
     console.error("image failed:", e.message);
     res.status(503).json({ error: "The image server is busy." });
@@ -672,13 +656,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
 
   // Chats are counted before anything is sent to a model. The page's own chat titles have their own count, so they don't use up messages.
   const title = req.body?.max_tokens <= 300 && messages.reduce((n, m) => n + textOf(m).length, 0) <= 2000 && !messages.some(m => Array.isArray(m.content));
-  const risk = soundsAtRisk(textOf(messages.at(-1)));
-  const sayAndEnd = (text, help) => { // a fixed answer in place of a model's, in the same format
-    if (!res.headersSent) res.set({ "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform" });
-    res.end(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: text } }], ...(help ? { orion_help: true } : {}) })}\n\ndata: [DONE]\n\n`);
-  };
-  if (!await takeChat(req, title ? "title" : "chat").catch(e => { if (e.banned) throw e; console.error("takeChat:", e.message); return true; })) {
-    if (risk && !title) return sayAndEnd(CARING, true); // never just "limit reached"
+  if (!await takeChat(req, title ? "title" : "chat").catch(e => { console.error("takeChat:", e.message); return true; })) {
     return res.status(429).json({ error: req.user.is_anonymous ? "Create a free account to keep chatting with Orion." : "You've reached today's message limit. Try again tomorrow." });
   }
 
@@ -713,29 +691,6 @@ app.post("/api/chat", requireUser, async (req, res) => {
   const db = useMemory ? userDb(supabaseUrl, supabaseKey, req.token) : null;
 
   const events = []; // sent to the page once the stream starts
-
-  // The safety check runs while the reply is being prepared, and nothing is shown before it answers, so it rarely adds a wait.
-  // When nothing can check (null), the chat goes ahead: the models still refuse by themselves, and clear crisis words still count.
-  const turns = messages.filter(m => m.role !== "system");
-  const latest = turns.at(-1) || messages.at(-1);
-  const checking = check(hasImages ? "photo" : "message", textOf(latest), {
-    // Photos already dropped from the request aren't sent. Older ones are checked again, since the page decides what is "older".
-    images: turns.flatMap(m => Array.isArray(m.content) ? m.content.filter(p => p.type === "image_url").map(p => p.image_url.url) : []).slice(-8),
-    context: turns.slice(-5, -1).map(m => `${m.role}: ${textOf(m).slice(0, 800)}`).join("\n")
-  }).then(verdict => {
-    if (verdict !== "ok") console.log(`safety ${verdict || "unchecked"}: message, user ${req.user.id}`); // never the text
-    return risk && verdict !== "block" ? "care" : verdict;
-  });
-  let helpSent = false;
-  // True when the message was blocked and answered. Adds the helpline card's event when someone may be at risk.
-  const blocked = async () => {
-    const verdict = await checking;
-    if (verdict === "care" && !title && !helpSent) { helpSent = true; events.push({ orion_help: true }); }
-    if (verdict !== "block") return false;
-    if (plain || title) res.status(400).json({ error: BLOCKED }); // these need bare JSON or a title, not a sentence
-    else sayAndEnd(BLOCKED);
-    return true;
-  };
   let summary = typeof req.body?.summary === "string" ? req.body.summary.slice(0, 4000) : "";
   const firstChat = messages.findIndex(m => m.role !== "system");
 
@@ -809,7 +764,6 @@ app.post("/api/chat", requireUser, async (req, res) => {
   if (research) {
     if (req.user.is_anonymous) return res.status(403).json({ error: "Sign in to use Deep Research." });
     if (!groqApiKey) return res.status(503).json({ error: "Deep Research isn't available right now." });
-    if (await blocked()) return;
     if (researching.has(req.user.id)) return res.status(429).json({ error: "A Deep Research report is already being written. Wait for it to finish." });
     researching.add(req.user.id);
     res.on("close", () => researching.delete(req.user.id));
@@ -1007,7 +961,6 @@ app.post("/api/chat", requireUser, async (req, res) => {
           if (peek.slow) { console.error(`${p.name} ${p.model} too slow, trying the next model`); continue; }
           if (peek.empty) { console.error(`${p.name} ${p.model} sent an empty reply, trying the next model`); continue; }
           if (peek.locate && canLocate) {
-            if (await blocked()) return controller.abort();
             startStream();
             sendEvent({ orion_need_location: true });
             res.write("data: [DONE]\n\n");
@@ -1071,8 +1024,6 @@ app.post("/api/chat", requireUser, async (req, res) => {
       res.write("data: [DONE]\n\n");
       return res.end();
     }
-    if (!research && await blocked()) return controller.abort(); // Deep Research was checked before it began
-    if (!upstream && helpSent) return sayAndEnd(CARING, true);
     if (!upstream) {
       return res.status(429).json({ // not 5xx: the page would ask the backup server, which has the same limits
         error: "The AI service could not complete the request. Try again in a moment."
@@ -1111,16 +1062,6 @@ app.post("/api/chat", requireUser, async (req, res) => {
     }
     await forward(partial.trim());
 
-    // The finished reply is checked too. The page takes a refused one down again, and it isn't remembered or saved.
-    if (!title && !res.destroyed && collected.text().trim()) {
-      const verdict = await check("reply", collected.text(), { context: "user: " + lastText.slice(0, 2000) });
-      if (verdict === "block") {
-        console.log(`safety block: reply by ${provider.model}, user ${req.user.id}`);
-        send("data: " + JSON.stringify({ orion_retract: RETRACTED }) + "\n\ndata: [DONE]\n\n");
-        return res.end();
-      }
-    }
-
     // Facts Orion chose to remember in its reply (<remember> tags). Saved before the reply ends: Cloudflare stops all work after that.
     if (db) await Promise.all(extractRememberTags(collected.text()).map(m =>
       db.rpc("save_memory", { p_content: m.content, p_category: m.category, p_chat_id: chatId, p_msg_idx: msgIndex === null ? null : msgIndex + 1 })
@@ -1141,11 +1082,6 @@ app.post("/api/chat", requireUser, async (req, res) => {
       res.end();
     }
   }
-});
-
-app.use((error, req, res, next) => {
-  if (error.banned && !res.headersSent) return res.status(403).json({ error: "This account has been suspended. If you think that's a mistake, email penpying@gmail.com." });
-  next(error);
 });
 
 export const server = app.listen(PORT, "0.0.0.0", () => {

@@ -6,7 +6,6 @@
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true, "redact_query_string": true }, // error messages and token counts, never chat text or picture descriptions
   "browser": { "binding": "BROWSER" }, // opens pages that need a real browser (links.js)
-  "ai": { "binding": "AI" }, // the safety checks (safety.js)
   "keep_vars": true, // deploys keep variables added in the Cloudflare dashboard
   "vars": {
     "SUPABASE_URL": "https://mgcduveyegbhzwqvlfuw.supabase.co",

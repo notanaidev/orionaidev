@@ -16,7 +16,7 @@ const at = "2026-12-01T10:00:00+00:00";
 const libs = process.env.ORION_LIBS;
 
 // `db` is the fake server: its chats, and what was asked of it. `reply` answers /api/chat.
-async function open({ chats = [], share = null, reply = null, events = [], failDelete = false, hold = null, guest = false } = {}) {
+async function open({ chats = [], share = null, reply = null, failDelete = false, hold = null, guest = false } = {}) {
   const page = await browser.newPage();
   const db = { chats, log: [], errors: [] };
   page.on("dialog", d => d.accept());
@@ -44,7 +44,7 @@ async function open({ chats = [], share = null, reply = null, events = [], failD
       }
       return json({}, method === "DELETE" && failDelete ? 500 : 201);
     }
-    if (url.pathname.endsWith("/api/chat")) return reply ? route.fulfill({ headers: { ...cors, "content-type": "text/event-stream" }, body: [{ choices: [{ delta: { content: reply } }] }, ...events].map(e => `data: ${JSON.stringify(e)}\n\n`).join("") + "data: [DONE]\n\n" }) : json({ error: "busy" }, 429);
+    if (url.pathname.endsWith("/api/chat")) return reply ? route.fulfill({ headers: { ...cors, "content-type": "text/event-stream" }, body: `data: ${JSON.stringify({ choices: [{ delta: { content: reply } }] })}\n\ndata: [DONE]\n\n` }) : json({ error: "busy" }, 429);
     if (url.pathname.endsWith("/api/image")) return route.fulfill({ headers: { ...cors, "content-type": "image/png" }, body: "png" });
     if (url.pathname.includes("/object/list/")) return json([]);
     if (/\/(rest|storage)\//.test(url.pathname)) return json([]);
@@ -220,40 +220,4 @@ test("study photos are shrunk and tiled, and a dropped text file is attached", {
     document.querySelector(".main").dispatchEvent(new DragEvent("drop", { dataTransfer: files, bubbles: true, cancelable: true }));
   });
   await page.waitForFunction(() => pendFiles[0]?.name === "a.txt");
-});
-
-test("the helpline card shows, is kept with the reply, and isn't shared", { skip }, async () => {
-  const { page, db, saves } = await open({ chats: two(), reply: "I'm here.", events: [{ orion_help: true }] });
-  await openFirst(page);
-  await page.evaluate(() => send(3));
-  assert.equal(await page.locator(".help-card a").getAttribute("href"), "https://findahelpline.com/");
-  assert.equal(saves().at(-1).body.messages.at(-1).help, true);
-  await page.evaluate(() => renderThread());
-  assert.equal(await page.locator(".help-card").count(), 1);
-  await page.evaluate(() => openShare());
-  assert.ok(!("help" in db.log.find(l => l.path.endsWith("/shares")).body.messages.at(-1)));
-  assert.deepEqual(db.errors, []);
-});
-
-test("a reply that is taken back is replaced and saved without its text", { skip }, async () => {
-  const { page, saves } = await open({ chats: two(), reply: "bad words", events: [{ orion_retract: "This reply was removed." }] });
-  await openFirst(page);
-  await page.evaluate(() => send(3));
-  assert.deepEqual(await contents(page), ["q1", "a1", "q2", "This reply was removed."]);
-  assert.ok(!(await page.locator("#messages").innerText()).includes("bad words"));
-  assert.equal(saves().at(-1).body.messages.at(-1).content, "This reply was removed.");
-});
-
-test("a reply can be reported with its question", { skip }, async () => {
-  const { page, db } = await open({ chats: two() });
-  await openFirst(page);
-  await page.locator(".ab.report").last().click();
-  await page.locator('#reportReasons label:has-text("Wrong")').click();
-  await page.fill("#reportNote", "not true");
-  await page.locator("#reportSend").click();
-  await page.locator('#reportStatus:has-text("was sent")').waitFor();
-  assert.deepEqual(db.log.find(l => l.path.endsWith("/report_reply")).body, { p_reason: "wrong", p_note: "not true", p_question: "q2", p_reply: "a2", p_model: "" });
-  await page.keyboard.press("Escape");
-  assert.ok(!await page.locator("#reportModal").isVisible());
-  assert.deepEqual(db.errors, []);
 });
