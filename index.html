@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#262624">
-<link rel="manifest" href="manifest.webmanifest?v=2">
-<link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon-180.png?v=2">
+<meta name="theme-color" content="#0A0A0A">
+<link rel="manifest" href="manifest.webmanifest?v=3">
+<link rel="icon" href="icon.svg?v=3" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png?v=3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Orion">
@@ -20,54 +20,53 @@
 <link rel="preconnect" href="https://orion-api.penpying.workers.dev" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.57.0/dist/tabler-icons-300.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap">
 
 <style>
 /* =====================================================================
    Orion design system
-   Concept: "Orion writes." Replies are set in a reading serif (Newsreader),
-   everything you type and every control in a crisp sans (Instrument Sans).
-   Color comes from two stars of Orion: Rigel (blue-white) = action,
-   Betelgeuse (red-orange) = live states (recording, private).
+   A near-black canvas with panels floating on it. The interface is quiet and
+   grey; colour comes from photographs of the nebulae in the constellation Orion.
+   Controls are set in Host Grotesk; page titles and Orion's replies in Newsreader.
+   Green means one thing: something is live or private.
    ===================================================================== */
 :root{
   color-scheme: dark;
   /* surfaces */
-  --bg:#262624; --side:#1F1E1D; --surface:#30302E; --raised:#3A3937; --sunken:#1F1E1D;
-  --hover:#2B2A28; --hover-strong:#353432;
+  --bg:#0A0A0A; --side:#151515; --surface:#1B1B1B; --raised:#262626; --sunken:#111111;
+  --hover:#212121; --hover-strong:#2C2C2C;
   /* lines */
-  --line:#383734; --line-strong:#4A4945; --focus:#77756E;
+  --line:#262626; --line-strong:#363636; --focus:#6E6E6E;
   /* text */
-  --text:#F1F0EB; --muted:#BAB7AE; --faint:#9A978E;
-  /* action: plain off-white, no brand hue */
-  --rigel:#ECEAE3; --rigel-hover:#FFFFFF; --rigel-ink:#1F1E1D; --rigel-soft:rgba(236,234,227,.07); --rigel-ring:rgba(236,234,227,.2);
-  --betel:#34D399; --betel-soft:rgba(52,211,153,.12);
-  --ok:#8BD3A8; --ok-soft:rgba(139,211,168,.12);
+  --text:#F3F3F3; --muted:#B0B0B0; --faint:#8C8C8C;
+  /* action: white */
+  --rigel:#FFFFFF; --rigel-hover:#DEDEDE; --rigel-ink:#0A0A0A; --rigel-soft:rgba(255,255,255,.07);
+  --betel:#6FD68A; --betel-soft:rgba(111,214,138,.12);
+  --ok:#6FD68A; --ok-soft:rgba(111,214,138,.12);
   --err:#FF8A80; --err-soft:rgba(255,138,128,.12);
   /* type */
-  --sans:"Instrument Sans",ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  --sans:"Host Grotesk",ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
   --serif:"Newsreader","Iowan Old Style","Palatino Linotype",Georgia,serif;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   /* shape (by role) */
-  --r-ctl:6px; --r-field:10px; --r-panel:14px; --r-composer:22px;
+  --r-ctl:7px; --r-field:10px; --r-panel:14px; --r-composer:18px;
   /* elevation: only floating layers */
-  --float:0 20px 60px rgba(0,0,0,.45),0 2px 8px rgba(0,0,0,.3);
+  --float:0 20px 60px rgba(0,0,0,.6),0 2px 8px rgba(0,0,0,.4);
   --ease:cubic-bezier(.2,.7,.2,1);
-  --logo:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='3 3 94 94'%3E%3Cpath fill='none' stroke='%23D9D6CC' stroke-width='17' d='M85.21 42.52A36 36 0 1 1 57.48 14.79'/%3E%3Ccircle fill='%23D9D6CC' cx='78.46' cy='21.54' r='11.5'/%3E%3C/svg%3E");
+  --logo:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='3 3 94 94'%3E%3Cpath fill='none' stroke='%23F3F3F3' stroke-width='17' d='M85.21 42.52A36 36 0 1 1 57.48 14.79'/%3E%3Ccircle fill='%23F3F3F3' cx='78.46' cy='21.54' r='11.5'/%3E%3C/svg%3E");
 }
 :root[data-theme=light]{
   color-scheme: light;
-  --bg:#F9F8F6; --side:#F1F0EC; --surface:#FFFFFF; --raised:#EFEEEA; --sunken:#F1F0EC;
-  --hover:#EAE9E4; --hover-strong:#E2E1DB;
-  --line:#E4E2DC; --line-strong:#D2D0C8; --focus:#A4A199;
-  --text:#1F1E1D; --muted:#5C5A54; --faint:#6E6C65;
-  --rigel:#1F1E1D; --rigel-hover:#000000; --rigel-ink:#FFFFFF; --rigel-soft:rgba(31,30,29,.05); --rigel-ring:rgba(31,30,29,.18);
-  --betel:#047857; --betel-soft:rgba(4,120,87,.10);
-  --ok:#23855A; --ok-soft:rgba(35,133,90,.09);
+  --bg:#FFFFFF; --side:#F6F6F6; --surface:#FFFFFF; --raised:#EDEDED; --sunken:#F6F6F6;
+  --hover:#EFEFEF; --hover-strong:#E6E6E6;
+  --line:#E6E6E6; --line-strong:#D2D2D2; --focus:#949494;
+  --text:#141414; --muted:#555555; --faint:#6B6B6B;
+  --rigel:#141414; --rigel-hover:#333333; --rigel-ink:#FFFFFF; --rigel-soft:rgba(0,0,0,.05);
+  --betel:#1B7A3A; --betel-soft:rgba(27,122,58,.10);
+  --ok:#1B7A3A; --ok-soft:rgba(27,122,58,.09);
   --err:#C8423A; --err-soft:rgba(200,66,58,.08);
-  --float:0 20px 60px rgba(31,30,29,.12),0 2px 8px rgba(31,30,29,.06);
-  --logo:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='3 3 94 94'%3E%3Cpath fill='none' stroke='%233D3B36' stroke-width='17' d='M85.21 42.52A36 36 0 1 1 57.48 14.79'/%3E%3Ccircle fill='%233D3B36' cx='78.46' cy='21.54' r='11.5'/%3E%3C/svg%3E");
+  --float:0 20px 60px rgba(0,0,0,.14),0 2px 8px rgba(0,0,0,.07);
+  --logo:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='3 3 94 94'%3E%3Cpath fill='none' stroke='%23141414' stroke-width='17' d='M85.21 42.52A36 36 0 1 1 57.48 14.79'/%3E%3Ccircle fill='%23141414' cx='78.46' cy='21.54' r='11.5'/%3E%3C/svg%3E");
 }
 
 /* ---------- base ---------- */
@@ -82,15 +81,51 @@ button{cursor:pointer;transition:background .15s var(--ease),color .15s var(--ea
 ::-webkit-scrollbar{width:9px;height:9px}
 ::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:99px;border:2px solid transparent;background-clip:padding-box}
 svg{display:block}
-.ti{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;font-style:normal;line-height:1;vertical-align:middle}
-.ab .ti{width:15px;height:15px;font-size:15px}
-.chev.ti{font-size:12px;width:12px;height:12px}
-.tick.ti{font-size:16px;width:16px;height:16px}
-.study-black-btn .ti{font-size:16px;width:16px;height:16px}
-.set-nav button .ti{font-size:17px}
-.loc-mark .ti{font-size:22px;width:22px;height:22px}
+/* icons: Lucide (lucide.dev, ISC), masked so they take the text colour */
+.ti{display:inline-block;width:16px;height:16px;flex-shrink:0;vertical-align:middle;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+.icon-wrap .ti,.composer-btn .ti,.send-btn .ti,.topbar-btn .ti,.icon-btn .ti{width:18px;height:18px}
+.ab .ti,.row-menu .ti,.ho .ti,.sidebar-search .ti{width:15px;height:15px}
+.chev.ti{width:13px;height:13px}
+.loc-mark .ti{width:22px;height:22px}
+.th .ti,.fchip .ti,.study-image-item .ti{width:12px;height:12px}
+.ti-arrow-up{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 7-7 7 7'/%3E %3Cpath d='M12 19V5'/%3E%3C/svg%3E")}
+.ti-brain{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 18V5'/%3E %3Cpath d='M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4'/%3E %3Cpath d='M17.707 6.294A3 3 0 1 0 12 5a3 3 0 1 0-5.707 1.294'/%3E %3Cpath d='M17.996 5.125a4 4 0 0 1 2.526 5.77'/%3E %3Cpath d='M18 18a4 4 0 0 0 2-7.465'/%3E %3Cpath d='M19.967 17.482a4 4 0 1 1-7.967.517 4 4 0 1 1-7.967-.517'/%3E %3Cpath d='M6 18a4 4 0 0 1-2-7.465'/%3E %3Cpath d='M6.004 5.125a4 4 0 0 0-2.526 5.77'/%3E%3C/svg%3E")}
+.ti-chevron-right{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E")}
+.ti-chevrons-up-down{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5'/%3E %3Cpath d='m7 9 5-5 5 5'/%3E%3C/svg%3E")}
+.ti-circle-user-round{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17.925 20.056a6 6 0 0 0-11.851.001'/%3E %3Ccircle cx='12' cy='11' r='4'/%3E %3Ccircle cx='12' cy='12' r='10'/%3E%3C/svg%3E")}
+.ti-contrast{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E %3Cpath d='M12 18a6 6 0 0 0 0-12z'/%3E%3C/svg%3E")}
+.ti-copy{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='14' height='14' x='8' y='8' rx='2' ry='2'/%3E %3Cpath d='M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2'/%3E%3C/svg%3E")}
+.ti-download{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V3'/%3E %3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E %3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E")}
+.ti-ellipsis{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='1'/%3E %3Ccircle cx='19' cy='12' r='1'/%3E %3Ccircle cx='5' cy='12' r='1'/%3E%3C/svg%3E")}
+.ti-folder{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'/%3E%3C/svg%3E")}
+.ti-folder-minus{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 13h6'/%3E %3Cpath d='M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'/%3E%3C/svg%3E")}
+.ti-globe{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E %3Cpath d='M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20'/%3E %3Cpath d='M2 12h20'/%3E%3C/svg%3E")}
+.ti-graduation-cap{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z'/%3E %3Cpath d='M22 10v6'/%3E %3Cpath d='M6 12.5V16a6 3 0 0 0 12 0v-3.5'/%3E%3C/svg%3E")}
+.ti-image{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='18' x='3' y='3' rx='2' ry='2'/%3E %3Ccircle cx='9' cy='9' r='2'/%3E %3Cpath d='m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21'/%3E%3C/svg%3E")}
+.ti-layout-grid{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='7' height='7' x='3' y='3' rx='1'/%3E %3Crect width='7' height='7' x='14' y='3' rx='1'/%3E %3Crect width='7' height='7' x='14' y='14' rx='1'/%3E %3Crect width='7' height='7' x='3' y='14' rx='1'/%3E%3C/svg%3E")}
+.ti-lock{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='11' x='3' y='11' rx='2' ry='2'/%3E %3Cpath d='M7 11V7a5 5 0 0 1 10 0v4'/%3E%3C/svg%3E")}
+.ti-log-out{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m16 17 5-5-5-5'/%3E %3Cpath d='M21 12H9'/%3E %3Cpath d='M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4'/%3E%3C/svg%3E")}
+.ti-map-pin{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0'/%3E %3Ccircle cx='12' cy='10' r='3'/%3E%3C/svg%3E")}
+.ti-menu{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h16'/%3E %3Cpath d='M4 12h16'/%3E %3Cpath d='M4 19h16'/%3E%3C/svg%3E")}
+.ti-mic{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19v3'/%3E %3Cpath d='M19 10v2a7 7 0 0 1-14 0v-2'/%3E %3Crect x='9' y='2' width='6' height='13' rx='3'/%3E%3C/svg%3E")}
+.ti-palette{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z'/%3E %3Ccircle cx='13.5' cy='6.5' r='.5' fill='currentColor'/%3E %3Ccircle cx='17.5' cy='10.5' r='.5' fill='currentColor'/%3E %3Ccircle cx='6.5' cy='12.5' r='.5' fill='currentColor'/%3E %3Ccircle cx='8.5' cy='7.5' r='.5' fill='currentColor'/%3E%3C/svg%3E")}
+.ti-panel-left{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E %3Cpath d='M9 3v18'/%3E%3C/svg%3E")}
+.ti-paperclip{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551'/%3E%3C/svg%3E")}
+.ti-pencil{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z'/%3E %3Cpath d='m15 5 4 4'/%3E%3C/svg%3E")}
+.ti-pin{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 17v5'/%3E %3Cpath d='M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z'/%3E%3C/svg%3E")}
+.ti-pin-off{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 17v5'/%3E %3Cpath d='M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89'/%3E %3Cpath d='m2 2 20 20'/%3E %3Cpath d='M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11'/%3E%3C/svg%3E")}
+.ti-plus{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E %3Cpath d='M12 5v14'/%3E%3C/svg%3E")}
+.ti-refresh-cw{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8'/%3E %3Cpath d='M21 3v5h-5'/%3E %3Cpath d='M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16'/%3E %3Cpath d='M8 16H3v5'/%3E%3C/svg%3E")}
+.ti-search{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21 21-4.34-4.34'/%3E %3Ccircle cx='11' cy='11' r='8'/%3E%3C/svg%3E")}
+.ti-settings{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915'/%3E %3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E")}
+.ti-share{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2v13'/%3E %3Cpath d='m16 6-4-4-4 4'/%3E %3Cpath d='M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8'/%3E%3C/svg%3E")}
+.ti-shield-check{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z'/%3E %3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E")}
+.ti-sparkles{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z'/%3E %3Cpath d='M20 2v4'/%3E %3Cpath d='M22 4h-4'/%3E %3Ccircle cx='4' cy='20' r='2'/%3E%3C/svg%3E")}
+.ti-square{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E%3C/svg%3E")}
+.ti-trash-2{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 11v6'/%3E %3Cpath d='M14 11v6'/%3E %3Cpath d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/%3E %3Cpath d='M3 6h18'/%3E %3Cpath d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/%3E%3C/svg%3E")}
+.ti-volume-2{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z'/%3E %3Cpath d='M16 9a5 5 0 0 1 0 6'/%3E %3Cpath d='M19.364 18.364a9 9 0 0 0 0-12.728'/%3E%3C/svg%3E")}
+.ti-x{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18'/%3E %3Cpath d='m6 6 12 12'/%3E%3C/svg%3E")}
 .sr-only{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.lz-logo{background:var(--logo) center/contain no-repeat;flex-shrink:0}
 .app{display:flex;height:100dvh}
 
 /* ---------- shared controls ---------- */
@@ -123,55 +158,42 @@ svg{display:block}
 .x{width:32px;height:32px;display:grid;place-items:center;background:none;border:0;color:var(--muted);font-size:15px;border-radius:var(--r-ctl);line-height:1}
 .x:hover{background:var(--hover);color:var(--text)}
 
-/* ---------- sidebar ---------- */
+/* ---------- sidebar: a panel floating on the canvas ---------- */
 .sidebar{
-  width:272px;min-width:272px;display:flex;flex-direction:column;gap:2px;
-  padding:10px 10px 8px;background:var(--side);border-right:1px solid var(--line);
-  transition:width .25s var(--ease),min-width .25s var(--ease),transform .25s var(--ease),padding .25s;
-  overflow:hidden;flex-shrink:0;
+  position:relative;width:264px;min-width:264px;margin:10px 0 10px 10px;display:flex;flex-direction:column;gap:2px;
+  padding:10px;background:var(--side);border:1px solid var(--line);border-radius:18px;
+  transition:width .25s var(--ease),min-width .25s var(--ease),transform .25s var(--ease);
+  overflow:hidden;flex-shrink:0;z-index:6;
 }
-.sidebar-header{display:flex;align-items:center;gap:9px;height:44px;padding:0 2px 0 8px;margin-bottom:6px;flex-shrink:0}
-.sidebar-brand-logo{width:21px;height:21px;flex:0 0 21px}
-.sidebar-brand{font-family:var(--serif);font-size:21px;font-weight:500;letter-spacing:-.01em;white-space:nowrap;flex:1}
-.icon-btn{width:32px;height:32px;border:0;border-radius:var(--r-ctl);background:none;color:var(--faint);display:grid;place-items:center;padding:0;flex-shrink:0;order:3}
+.sidebar-header{position:relative;display:flex;align-items:center;gap:4px;margin-bottom:10px;flex-shrink:0}
+.icon-btn{width:32px;height:32px;border:0;border-radius:var(--r-ctl);background:none;color:var(--faint);display:grid;place-items:center;padding:0;flex-shrink:0}
 .icon-btn:hover{background:var(--hover);color:var(--text)}
-.icon-wrap{width:18px;flex:0 0 18px;display:grid;place-items:center;color:var(--faint)}
-.icon-wrap .ti{width:17px;height:17px;font-size:17px}
+.icon-wrap{width:18px;flex:0 0 18px;display:grid;place-items:center}
 
 .sidebar-action{
   display:flex;align-items:center;gap:11px;width:100%;padding:7px 10px;border:0;border-radius:9px;
   background:none;text-align:left;font-size:14px;font-weight:500;color:var(--muted);white-space:nowrap;flex-shrink:0;
 }
 .sidebar-action:hover{background:var(--hover);color:var(--text)}
-.sidebar-action:hover .icon-wrap{color:var(--text)}
-/* primary action: a solid dot, not a boxed button */
-#newChat{color:var(--text);padding:6px 8px;gap:10px}
-#newChat .icon-wrap{width:26px;height:26px;flex-basis:26px;border-radius:50%;background:var(--rigel);color:var(--rigel-ink);transition:transform .15s var(--ease)}
-#newChat .icon-wrap .ti{width:15px;height:15px;font-size:15px}
-#newChat:hover .icon-wrap{color:var(--rigel-ink);transform:rotate(90deg)}
-/* modes: two tiles side by side */
-.sidebar-modes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 2px;flex-shrink:0}
-.sidebar-modes .sidebar-action{gap:8px;padding:7px 10px;border:1px solid var(--line);font-size:13.5px}
-.sidebar-modes .sidebar-action:hover{border-color:var(--line-strong)}
+#newChat{background:var(--rigel);color:var(--rigel-ink);margin-bottom:8px;padding:8px 10px}
+#newChat:hover{background:var(--rigel-hover)}
 /* where you are */
-body[data-view=study] #studyBtn,body.private #privBtn{background:var(--hover-strong);border-color:var(--line-strong);color:var(--text)}
-body[data-view=study] #studyBtn .icon-wrap{color:var(--text)}
-body.private #privBtn .icon-wrap,#privBtn:hover .icon-wrap{color:var(--betel)}
+body[data-view=study] #studyBtn,body.private #privBtn{background:var(--hover-strong);color:var(--text)}
+body.private #privBtn .icon-wrap{color:var(--betel)}
 
-.sidebar-search{position:relative;margin:6px 0 0;flex-shrink:0}
-.sidebar-search .ti{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:var(--faint);pointer-events:none}
-.sidebar-search input{width:100%;padding:7px 10px 7px 37px;background:none;border:1px solid transparent;border-radius:9px;font-size:13.5px;outline:none;color:var(--text)}
+.sidebar-search{position:relative;margin:8px 0 0;flex-shrink:0}
+.sidebar-search .ti{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--faint);pointer-events:none}
+.sidebar-search input{width:100%;padding:7px 10px 7px 38px;background:var(--sunken);border:1px solid var(--line);border-radius:9px;font-size:13.5px;outline:none;color:var(--text)}
 .sidebar-search input::placeholder{color:var(--faint)}
-.sidebar-search input:hover{background:var(--hover)}
-.sidebar-search input:focus{background:var(--hover);border-color:var(--focus)}
+.sidebar-search input:focus{border-color:var(--focus)}
 
-.hist{flex:1;min-height:0;overflow-y:auto;margin:4px -6px 0;padding:0 6px 16px;border-top:1px solid var(--line);
+.hist{flex:1;min-height:0;overflow-y:auto;margin:6px -6px 0;padding:0 6px 16px;
   -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent)}
-.hist-label{display:flex;align-items:center;justify-content:space-between;height:26px;margin:16px 0 2px;padding:0 4px 0 10px;font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--faint)}
+.hist-label{display:flex;align-items:center;justify-content:space-between;height:26px;margin:16px 0 2px;padding:0 4px 0 10px;font-size:12.5px;font-weight:500;color:var(--faint)}
 .hist-label:first-child{margin-top:10px}
 .hist-add{width:24px;height:24px;border:0;border-radius:var(--r-ctl);background:none;color:var(--faint);display:grid;place-items:center;padding:0}
 .hist-add:hover{background:var(--hover-strong);color:var(--text)}
-.hist-empty{margin:2px 0 4px;padding:4px 10px;font-size:13px;line-height:1.45;color:var(--faint);font-family:var(--serif);font-style:italic}
+.hist-empty{margin:2px 0 4px;padding:4px 10px;font-size:13px;line-height:1.45;color:var(--faint)}
 .ho.proj{display:flex;align-items:center;gap:9px}
 .ho.proj .ti{flex:0 0 14px;color:var(--faint)}
 .ho.proj:hover .ti,.ho.proj.sel .ti{color:var(--text)}
@@ -190,25 +212,22 @@ body.private #privBtn .icon-wrap,#privBtn:hover .icon-wrap{color:var(--betel)}
 .ho:hover{background:var(--hover);color:var(--text)}
 .ho.sel{background:var(--hover-strong);color:var(--text);font-weight:500}
 body[data-view=study] .ho.sel{background:none;color:var(--muted);font-weight:400}
-.ho.priv{display:flex;align-items:center;gap:8px;color:var(--betel)}
-.ho.priv .ti{flex:0 0 14px}
 .hd{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;background:none;color:var(--faint);padding:0;display:grid;place-items:center;opacity:0;border-radius:var(--r-ctl)}
 .hi:hover .hd,.hd:focus-visible,.ho.sel+.hd{opacity:1}
 .hd:hover{color:var(--text);background:var(--hover-strong)}
 
-.sidebar-footer{position:relative;border-top:1px solid var(--line);padding:8px 0 0;margin-top:auto;flex-shrink:0}
 .sidebar-item{display:flex;align-items:center;gap:11px;width:100%;padding:8px 10px;border:0;border-radius:8px;background:none;text-align:left;font-size:13.5px;font-weight:500;color:var(--muted);white-space:nowrap}
 .sidebar-item:hover{background:var(--hover);color:var(--text)}
 .sidebar-item:hover .icon-wrap{color:var(--text)}
-.sidebar-user{width:100%;display:flex;align-items:center;gap:10px;padding:7px 8px;border:1px solid transparent;border-radius:11px;background:none;color:var(--text);text-align:left;white-space:nowrap;overflow:hidden}
-.sidebar-user:hover,.sidebar-user[aria-expanded=true]{background:var(--hover);border-color:var(--line)}
-.sidebar-user > .ti{width:15px;height:15px;flex:0 0 15px;color:var(--faint)}
+.sidebar-user{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:7px 8px;border:0;border-radius:11px;background:none;color:var(--text);text-align:left;white-space:nowrap;overflow:hidden}
+.sidebar-user:hover,.sidebar-user[aria-expanded=true]{background:var(--hover)}
+.sidebar-user > .ti{width:14px;height:14px;color:var(--faint)}
 .acct-text{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
 .av{width:28px;height:28px;border-radius:50%;background:var(--hover-strong);color:var(--text);display:grid;place-items:center;font-weight:600;font-size:12.5px;flex:0 0 28px}
-.sidebar .av{width:30px;height:30px;flex:0 0 30px;background:var(--raised);border:1px solid var(--line-strong)}
+.sidebar .av{width:34px;height:34px;flex:0 0 34px;border-radius:9px;background:#23404C;color:#fff}
 #who{font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #whoSub{font-size:12px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.acct-menu{position:absolute;left:0;right:0;bottom:calc(100% + 4px);padding:5px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);box-shadow:var(--float);animation:pop .12s var(--ease);z-index:5}
+.acct-menu{position:absolute;left:0;right:0;top:calc(100% + 4px);padding:5px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);box-shadow:var(--float);animation:pop .12s var(--ease);z-index:5}
 .acct-menu hr{border:0;border-top:1px solid var(--line);margin:4px}
 .acct-menu .sidebar-item{color:var(--text);font-weight:400}
 .acct-mail{padding:7px 10px 6px;font-size:12px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -216,16 +235,12 @@ body[data-view=study] .ho.sel{background:none;color:var(--muted);font-weight:400
 
 /* collapsed on desktop: an icon rail instead of nothing */
 @media (min-width:761px){
-  .sidebar.collapsed{width:60px;min-width:60px;padding:10px 8px 8px;overflow:visible}
-  .sidebar.collapsed .sidebar-brand,.sidebar.collapsed .sidebar-brand-logo,.sidebar.collapsed .sidebar-search,
-  .sidebar.collapsed .hist,.sidebar.collapsed .acct-text,.sidebar.collapsed .sidebar-user > .ti,
+  .sidebar.collapsed{width:58px;min-width:58px;overflow:visible}
+  .sidebar.collapsed .sidebar-search,.sidebar.collapsed .hist,.sidebar.collapsed .acct-text,.sidebar.collapsed .sidebar-user > .ti,
   .sidebar.collapsed .sidebar-action > span:not(.icon-wrap){display:none}
-  .sidebar.collapsed .sidebar-header{justify-content:center;padding:0}
-  .sidebar.collapsed .sidebar-action{justify-content:center;padding:8px 0}
-  .sidebar.collapsed #newChat{padding:5px 0}
-  .sidebar.collapsed .sidebar-modes{grid-template-columns:1fr;gap:2px}
-  .sidebar.collapsed .sidebar-modes .sidebar-action{border-color:transparent}
-  .sidebar.collapsed .sidebar-user{justify-content:center;padding:6px 0}
+  .sidebar.collapsed .sidebar-header{flex-direction:column}
+  .sidebar.collapsed .sidebar-action{justify-content:center;padding:9px 0}
+  .sidebar.collapsed .sidebar-user{flex:none;padding:0}
   .sidebar.collapsed .acct-menu{right:auto;width:240px}
 }
 .scrim{display:none}
@@ -233,6 +248,8 @@ body[data-view=study] .ho.sel{background:none;color:var(--muted);font-weight:400
 /* ---------- main + top bar ---------- */
 .main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative;background:var(--bg);padding-top:56px;height:100dvh}
 .topbar{position:absolute;top:0;left:0;right:0;height:56px;display:flex;align-items:center;gap:8px;padding:0 20px;z-index:5;background:linear-gradient(var(--bg) 70%,transparent)}
+.main.empty .topbar{background:none}
+.top-logo{width:19px;height:19px;margin-right:4px;flex:none;background:var(--logo) center/contain no-repeat}
 .topbar-btn{width:34px;height:34px;border-radius:var(--r-ctl);border:0;background:none;color:var(--muted);display:none;place-items:center;padding:0}
 .topbar-btn:hover{background:var(--hover);color:var(--text)}
 .top-share{margin-left:auto;display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border:1px solid var(--line-strong);border-radius:var(--r-field);background:var(--bg);color:var(--text);font-size:13.5px;font-weight:500}
@@ -280,18 +297,33 @@ body.private .top-title{color:var(--betel)}
 .main.empty .chat{flex:0 0 auto;overflow:visible;padding:0}
 .main.empty .cw{padding-top:0}
 
-.welcome{display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 20px 32px}
-.welcome-logo{flex:0 0 auto;width:.82em;height:.82em;background:var(--logo) center/contain no-repeat;animation:rise 1s var(--ease) both}
-@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-.welcome h1{display:flex;align-items:center;justify-content:center;gap:.4em;margin:0;font-family:var(--serif);font-size:40px;font-weight:400;letter-spacing:-.015em;line-height:1.15;max-width:24ch;text-wrap:balance}
-.welcome-sub{margin:10px 0 0;font-size:14px;color:var(--faint)}
+.welcome{display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 20px 28px}
+.welcome-logo{width:38px;height:38px;margin-bottom:18px;background:var(--logo) center/contain no-repeat}
+.welcome h1{margin:0;font-family:var(--serif);font-size:42px;font-weight:400;letter-spacing:-.02em;line-height:1.1;max-width:24ch;text-wrap:balance}
+.welcome-sub{margin:10px 0 0;font-size:15px;color:var(--muted)}
+
+/* photographs of Orion's nebulae, pinned around the prompt where there is room */
+.sky{display:none}
+@media (min-width:1180px) and (min-height:720px){
+  body:not(.private,.shared) .main.empty .sky{display:block;position:absolute;inset:0;overflow:hidden;pointer-events:none}
+  .main.empty>:is(.chat,.cw){position:relative}
+  .sky img{position:absolute;display:block;object-fit:cover;border-radius:5px;box-shadow:0 14px 40px rgba(0,0,0,.45);animation:develop .9s var(--ease) both}
+  .sky img:nth-child(1){left:3%;top:10%;width:23%;aspect-ratio:3/2}
+  .sky img:nth-child(2){left:22.5%;top:21%;width:9%;aspect-ratio:1;animation-delay:.08s}
+  .sky img:nth-child(3){right:3%;top:9%;width:17%;aspect-ratio:4/5;animation-delay:.16s}
+  .sky img:nth-child(4){right:17.5%;top:7%;width:10%;aspect-ratio:5/4;animation-delay:.24s}
+  .sky img:nth-child(5){left:8%;bottom:-5%;width:17%;aspect-ratio:1;animation-delay:.12s}
+  .sky img:nth-child(6){right:9%;bottom:6%;width:21%;aspect-ratio:5/4;animation-delay:.2s}
+  .sky p{position:absolute;right:16px;bottom:12px;margin:0;font-size:12px;color:var(--faint)}
+}
+@keyframes develop{from{opacity:0;filter:brightness(2.2) blur(6px)}}
 
 .message{display:flex;margin-bottom:22px;animation:enter .2s var(--ease)}
 @keyframes enter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 .message.user{justify-content:flex-end;margin-bottom:14px}
 .message.ai{margin-bottom:14px}
 .message.user .uwrap{max-width:80%;display:flex;flex-direction:column;align-items:flex-end}
-.message.user .mc{padding:9px 15px;border-radius:var(--r-panel) var(--r-panel) 4px var(--r-panel);background:var(--raised);border:1px solid var(--line);white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.55}
+.message.user .mc{padding:9px 15px;border-radius:var(--r-panel) var(--r-panel) 4px var(--r-panel);background:var(--raised);white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.55}
 .message.user .act{margin:2px -6px 0 0}
 /* Orion writes in serif */
 .message.ai .mc{flex:1;min-width:0;font-family:var(--reply-font);font-size:var(--reply-size);line-height:1.7;color:var(--text)}
@@ -355,7 +387,6 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 .act .mlabel{margin-left:6px;padding-left:10px;border-left:1px solid var(--line);font-family:var(--sans);font-size:12px;font-weight:500;line-height:14px;color:var(--faint);white-space:nowrap}
 .message:hover .act,.message:last-child .act,.act:focus-within{opacity:1}
 .ab{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:30px;height:30px;background:none;border:0;color:var(--faint);font-family:var(--sans);padding:0 8px;border-radius:var(--r-ctl);font-size:12.5px;font-weight:500}
-.ab .ti{width:15px;height:15px}
 .ab span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .ab.say span{position:static;width:auto;height:auto;clip-path:none}
 .ab:hover,.ab.on{background:var(--hover);color:var(--text)}
@@ -384,11 +415,23 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 .composer-left,.composer-right{display:flex;align-items:center;gap:4px}
 .composer-btn{width:34px;height:34px;border-radius:50%;border:0;background:none;color:var(--muted);display:grid;place-items:center;padding:0}
 .tool-label{display:none}
+.composer-btn[aria-pressed=true]{background:var(--hover-strong);color:var(--text)}
 #researchBtn[aria-pressed=true]{width:auto;display:inline-flex;align-items:center;gap:6px;padding:0 12px 0 9px;border-radius:999px;font-size:13.5px;font-weight:500}
 #researchBtn[aria-pressed=true] .tool-label{display:inline}
 .composer-btn:hover{background:var(--hover-strong);color:var(--text)}
-.composer-btn.on{background:var(--betel);color:#1A0E05}
-#imgBtn[aria-pressed=true],#researchBtn[aria-pressed=true]{background:var(--hover-strong);color:var(--text)}
+.composer-btn.on{background:var(--betel);color:var(--bg)}
+/* a new chat: the tools stand beside the prompt as tiles */
+.main.empty .composer{width:min(780px,100%);display:grid;grid-template-columns:auto 1fr;gap:8px;padding:0;border:0;background:none;box-shadow:none}
+.main.empty .composer-bottom{display:contents}
+.main.empty .composer-left{grid-area:1/1;align-items:stretch;gap:8px}
+.main.empty #messageInput{grid-area:1/2;min-height:116px;padding:16px 18px 56px;border:1px solid var(--line);border-radius:var(--r-panel);background:var(--surface)}
+.main.empty #messageInput:focus{border-color:var(--focus)}
+.private .main.empty #messageInput{border-color:var(--betel)}
+.main.empty .composer-right{grid-area:1/2;place-self:end;padding:10px}
+.main.empty .composer-left .composer-btn{width:92px;height:auto;padding:13px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;border:1px dashed var(--line-strong);border-radius:var(--r-panel);background:var(--side);font-size:13.5px;font-weight:500}
+.main.empty .composer-left .composer-btn:hover{border-color:var(--focus);color:var(--text)}
+.main.empty .composer-left .composer-btn[aria-pressed=true]{border:1px solid var(--text);background:var(--raised);color:var(--text)}
+.main.empty .tool-label{display:inline}
 .fchip{display:inline-flex;align-items:center;gap:8px;max-width:240px;height:40px;padding:0 10px 0 12px;border:1px solid var(--line);border-radius:var(--r-field);background:var(--surface);font-size:13px;color:var(--text)}
 .fchip b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fchip small{color:var(--faint);flex-shrink:0}
@@ -405,7 +448,7 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 .preview-panel iframe[hidden],.preview-code[hidden]{display:none}
 .preview-code{flex:1;margin:0;padding:16px 18px;overflow:auto;font:12.5px/1.55 var(--mono, ui-monospace, monospace);color:var(--muted);white-space:pre-wrap;word-break:break-word}
 @media (max-width:900px){.preview-panel{position:fixed;inset:0;z-index:60;min-width:0}}
-.send-btn{width:34px;height:34px;border-radius:50%;border:0;background:var(--hover-strong);color:var(--faint);display:grid;place-items:center;padding:0}
+.send-btn{width:34px;height:34px;border-radius:50%;border:0;background:var(--raised);color:var(--faint);display:grid;place-items:center;padding:0}
 .send-btn.ready{background:var(--rigel);color:var(--rigel-ink)}
 .send-btn.ready:hover{background:var(--rigel-hover)}
 .cw .note.over{color:#f87171}
@@ -414,7 +457,7 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 .drop-overlay::before{content:'';width:44px;height:44px;background:var(--logo) center/contain no-repeat}
 
 /* ---------- overlays ---------- */
-.modal{position:fixed;inset:0;background:rgba(10,10,9,.6);display:grid;place-items:center;z-index:50;padding:20px;backdrop-filter:blur(3px)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.65);display:grid;place-items:center;z-index:50;padding:20px;backdrop-filter:blur(3px)}
 :root[data-theme=light] .modal{background:rgba(31,30,29,.25)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-panel);width:100%;max-width:480px;max-height:90vh;overflow:auto;display:flex;flex-direction:column;box-shadow:var(--float);animation:pop .18s var(--ease)}
 @keyframes pop{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:none}}
@@ -480,7 +523,6 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 .study-image-item button{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;border:0;background:var(--text);color:var(--bg);font-size:11px;padding:0}
 .study-black-btn{display:inline-flex;align-items:center;gap:7px;background:none;border:0;border-radius:var(--r-ctl);padding:7px 8px;color:var(--muted);font-size:13.5px;font-weight:500}
 .study-black-btn:hover{color:var(--text);background:var(--hover)}
-.study-black-btn .ti{width:16px;height:16px;fill:currentColor}
 .sprim{border:0;border-radius:999px;background:var(--rigel);color:var(--rigel-ink);padding:9px 18px;font-weight:600;font-size:14px}
 .sprim:hover:not(:disabled){background:var(--rigel-hover)}
 .sprim:disabled{opacity:.5;cursor:default}
@@ -523,7 +565,7 @@ a.ask::before { content: ''; display: inline-block; width: .8em; height: .8em; m
 .study-chat-messages:empty{display:none}
 .study-chat-message{overflow-wrap:anywhere}
 .study-chat-message p{margin:0 0 .8em}.study-chat-message p:last-child{margin:0}
-.study-chat-message.user{align-self:flex-end;max-width:80%;padding:9px 15px;border-radius:var(--r-panel) var(--r-panel) 4px var(--r-panel);background:var(--raised);border:1px solid var(--line);font-size:15px}
+.study-chat-message.user{align-self:flex-end;max-width:80%;padding:9px 15px;border-radius:var(--r-panel) var(--r-panel) 4px var(--r-panel);background:var(--raised);font-size:15px}
 .study-chat-message.ai{font-family:var(--serif);font-size:17px;line-height:1.7}
 .study-chat-form{display:flex;align-items:flex-end;gap:8px;padding:8px 8px 8px 16px;border:1px solid var(--line-strong);border-radius:var(--r-composer);background:var(--surface)}
 .study-chat-form:focus-within{border-color:var(--focus);box-shadow:none}
@@ -656,18 +698,21 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
   .top-share{padding:0 10px}
 }
 @media (max-width:1024px){
-  .welcome h1{font-size:34px}
+  .welcome h1{font-size:36px}
 }
 @media (max-width:760px){
-  .sidebar{position:fixed;inset:0 auto 0 0;width:288px;min-width:288px;transform:translateX(-100%);z-index:30}
-  .sidebar.open{transform:none;box-shadow:var(--float)}
-  .sidebar.collapsed{width:288px;min-width:288px;padding:12px}
-  .sidebar.open~.scrim{display:block;position:fixed;inset:0;z-index:25;background:rgba(10,10,9,.5)}
+  .sidebar{position:fixed;inset:8px auto 8px 8px;margin:0;width:288px;min-width:288px;transform:translateX(calc(-100% - 8px));visibility:hidden;transition:transform .25s var(--ease),visibility .25s;z-index:30}
+  .sidebar.open{transform:none;visibility:visible;box-shadow:var(--float)}
+  .sidebar.open~.scrim{display:block;position:fixed;inset:0;z-index:25;background:rgba(0,0,0,.6)}
   .topbar-btn{display:grid}
   .topbar{padding:0 10px}
   .chat{padding:4px 16px 12px}
   .cw{padding:4px 10px calc(10px + env(safe-area-inset-bottom))}
-  .welcome h1{font-size:30px}
+  .welcome h1{font-size:32px}
+  .main.empty .composer{grid-template-columns:1fr}
+  .main.empty :is(#messageInput,.composer-right){grid-area:1/1}
+  .main.empty .composer-left{grid-area:2/1}
+  .main.empty .composer-left .composer-btn{flex:1;width:auto;height:46px;padding:0 12px;flex-direction:row;align-items:center;justify-content:center;gap:8px}
   .message.user .uwrap{max-width:88%}
   .message.ai .mc{font-size:17px}
   #studyView{padding:8px 16px 32px}
@@ -701,7 +746,6 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
 .set-nav{width:220px;flex:0 0 220px;padding:12px 10px;border-right:1px solid var(--line);overflow-y:auto;display:flex;flex-direction:column;gap:2px}
 .set-nav hr{border:0;border-top:1px solid var(--line);margin:8px 6px}
 .set-nav button{display:flex;align-items:center;gap:11px;width:100%;padding:8px 10px;border:0;border-radius:8px;background:none;color:var(--muted);font-size:14px;font-weight:500;text-align:left}
-.set-nav button .ti{width:17px;height:17px;flex:0 0 17px}
 .set-nav button:hover{background:var(--hover);color:var(--text)}
 .set-nav button.on{background:var(--hover-strong);color:var(--text)}
 .set-find{position:relative;display:block;margin:0 0 8px}
@@ -731,7 +775,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
 .tog{position:relative;width:38px;height:22px;flex:0 0 38px;border:0;border-radius:11px;background:var(--line-strong);padding:0;transition:background .15s}
 .tog::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--text);transition:transform .15s var(--ease)}
 .tog[aria-checked=true]{background:var(--ok)}
-.tog[aria-checked=true]::after{transform:translateX(16px);background:#1F1E1D}
+.tog[aria-checked=true]::after{transform:translateX(16px);background:#0A0A0A}
 .tog:disabled{opacity:.45}
 .av-lg{width:44px;height:44px;flex-basis:44px;font-size:17px}
 #pwErr{font-size:13px;min-height:0;color:var(--err)}
@@ -759,7 +803,6 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
 .location-card{width:min(100%,440px);padding:28px}
 .loc-head{display:flex;align-items:center;gap:13px;margin-bottom:14px}
 .loc-mark{width:42px;height:42px;display:grid;place-items:center;flex:0 0 42px;border-radius:13px;background:var(--hover);color:var(--text)}
-.loc-mark .ti{width:22px;height:22px}
 .location-card h2{margin:0;font:600 21px var(--sans);letter-spacing:-.02em}
 .location-card p{margin:12px 0;color:var(--muted);font:14px/1.55 var(--sans)}
 .loc-details{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--sunken);color:var(--muted);font:13px/1.5 var(--sans)}
@@ -767,26 +810,6 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
 .loc-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
 .loc-actions button{width:auto;margin:0;padding-inline:16px}
 @media(max-width:480px){.location-card{padding:22px}.loc-actions{flex-direction:column-reverse}.loc-actions button{width:100%}}
-/* Consistent, quiet icon rhythm */
-.ti{
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  width:16px!important;
-  height:16px!important;
-  font-size:16px!important;
-  line-height:1!important;
-  font-weight:300!important;
-  flex-shrink:0;
-  vertical-align:middle;
-}
-.icon-wrap{width:18px;flex:0 0 18px;display:inline-flex;align-items:center;justify-content:center}
-.icon-wrap .ti{width:18px!important;height:18px!important;font-size:18px!important}
-.ab .ti,.row-menu button .ti,.ho.proj .ti,.ho.priv .ti{width:15px!important;height:15px!important;font-size:15px!important}
-.chev.ti{width:13px!important;height:13px!important;font-size:13px!important}
-.loc-mark .ti{width:22px!important;height:22px!important;font-size:22px!important}
-.send-btn .ti{width:17px!important;height:17px!important;font-size:17px!important}
-.sidebar-search .ti{width:15px!important;height:15px!important;font-size:15px!important}
 
 </style>
 </head>
@@ -827,19 +850,19 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
   <div class="card set-card" role="dialog" aria-modal="true" aria-labelledby="setTitle">
     <div class="hdr">
       <h2 id="setTitle">Settings</h2>
-      <button class="x" id="sx" aria-label="Close settings">✕</button>
+      <button class="x" id="sx" aria-label="Close settings"><i class="ti ti-x" aria-hidden="true"></i></button>
     </div>
     <div class="set-body">
       <nav class="set-nav" id="setNav" aria-label="Settings sections">
-        <label class="set-find"><i class="ti ti-search" aria-hidden="true" style="font-size:18px"></i><input id="setFind" type="search" placeholder="Search" aria-label="Search settings" autocomplete="off"></label>
-        <button type="button" data-pane="account"><i class="ti ti-user-round" aria-hidden="true" style="font-size:18px"></i><span>Account</span></button>
+        <label class="set-find"><i class="ti ti-search" aria-hidden="true"></i><input id="setFind" type="search" placeholder="Search" aria-label="Search settings" autocomplete="off"></label>
+        <button type="button" data-pane="account"><i class="ti ti-circle-user-round" aria-hidden="true"></i><span>Account</span></button>
         <hr>
-        <button type="button" data-pane="appearance"><i class="ti ti-palette" aria-hidden="true" style="font-size:18px"></i><span>Appearance</span></button>
-        <button type="button" data-pane="orion"><i class="ti ti-sparkles" aria-hidden="true" style="font-size:18px"></i><span>Your Orion</span></button>
-        <button type="button" data-pane="features"><i class="ti ti-layout-grid" aria-hidden="true" style="font-size:18px"></i><span>Features</span></button>
-        <button type="button" data-pane="memory"><i class="ti ti-brain" aria-hidden="true" style="font-size:18px"></i><span>Memory</span></button>
+        <button type="button" data-pane="appearance"><i class="ti ti-palette" aria-hidden="true"></i><span>Appearance</span></button>
+        <button type="button" data-pane="orion"><i class="ti ti-sparkles" aria-hidden="true"></i><span>Your Orion</span></button>
+        <button type="button" data-pane="features"><i class="ti ti-layout-grid" aria-hidden="true"></i><span>Features</span></button>
+        <button type="button" data-pane="memory"><i class="ti ti-brain" aria-hidden="true"></i><span>Memory</span></button>
         <hr>
-        <button type="button" data-pane="data"><i class="ti ti-shield-check" aria-hidden="true" style="font-size:18px"></i><span>Data &amp; privacy</span></button>
+        <button type="button" data-pane="data"><i class="ti ti-shield-check" aria-hidden="true"></i><span>Data &amp; privacy</span></button>
       </nav>
       <div class="set-main" id="setMain">
         <section class="set-pane" data-pane="account">
@@ -910,7 +933,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
   <div class="card share-card" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
     <div class="hdr">
       <h2 id="shareTitle">Share chat</h2>
-      <button class="x" id="shareClose" type="button" aria-label="Close">✕</button>
+      <button class="x" id="shareClose" type="button" aria-label="Close"><i class="ti ti-x" aria-hidden="true"></i></button>
     </div>
     <div class="share-body">
       <p id="shareNote">Anyone with the link can read this chat. Messages you send later won’t show until you share again.</p>
@@ -927,7 +950,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
 <div id="locationConsentModal" class="modal" hidden>
   <div class="card location-card" role="dialog" aria-modal="true" aria-labelledby="locationConsentTitle" aria-describedby="locationConsentExplain">
     <div class="loc-head">
-      <span class="loc-mark" aria-hidden="true"><i class="ti ti-map-pin" aria-hidden="true" style="font-size:18px"></i></span>
+      <span class="loc-mark" aria-hidden="true"><i class="ti ti-map-pin" aria-hidden="true"></i></span>
       <h2 id="locationConsentTitle">Use your location?</h2>
     </div>
     <p id="locationConsentExplain">When you ask about the weather, places nearby or where you are, Orion can look up the city you’re in. Your browser will ask you too.</p>
@@ -945,56 +968,49 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
 
   <aside id="sidebar" class="sidebar">
     <div class="sidebar-header">
-      <button id="sidebarToggle" class="icon-btn" aria-label="Toggle sidebar">
-        <i class="ti ti-layout-sidebar-left-collapse" aria-hidden="true" style="font-size:18px"></i>
+      <div class="acct-menu" id="acctMenu" role="menu" hidden>
+        <div class="acct-mail" id="acctMail"></div>
+        <button class="sidebar-item" id="gear" role="menuitem"><span class="icon-wrap"><i class="ti ti-settings" aria-hidden="true"></i></span><span>Settings</span></button>
+        <button class="sidebar-item" id="themeQuick" role="menuitem"><span class="icon-wrap"><i class="ti ti-contrast" aria-hidden="true"></i></span><span id="themeQuickL">Theme</span></button>
+        <hr>
+        <button class="sidebar-item" id="out" role="menuitem"><span class="icon-wrap"><i class="ti ti-log-out" aria-hidden="true"></i></span><span id="outl">Sign out</span></button>
+      </div>
+      <button class="sidebar-user" id="acct" type="button" aria-haspopup="menu" aria-expanded="false" title="Account">
+        <div id="av" class="av">G</div>
+        <span class="acct-text"><span id="who">Guest</span><span id="whoSub">Free plan</span></span>
+        <i class="ti ti-chevrons-up-down" aria-hidden="true"></i>
       </button>
-      <span class="sidebar-brand-logo lz-logo" aria-hidden="true"></span>
-      <span class="sidebar-brand">Orion</span>
+      <button id="sidebarToggle" class="icon-btn" aria-label="Toggle sidebar">
+        <i class="ti ti-panel-left" aria-hidden="true"></i>
+      </button>
     </div>
 
     <button class="sidebar-action" id="newChat" title="New chat">
       <span class="icon-wrap">
-        <i class="ti ti-plus" aria-hidden="true" style="font-size:18px"></i>
+        <i class="ti ti-plus" aria-hidden="true"></i>
       </span>
       <span>New chat</span>
     </button>
 
-    <div class="sidebar-modes">
       <button class="sidebar-action" id="studyBtn" title="Study">
         <span class="icon-wrap">
-          <i class="ti ti-school" aria-hidden="true" style="font-size:18px"></i>
+          <i class="ti ti-graduation-cap" aria-hidden="true"></i>
         </span>
         <span>Study</span>
       </button>
       <button class="sidebar-action" id="privBtn" title="Private chat — not saved or remembered">
         <span class="icon-wrap">
-          <i class="ti ti-lock" aria-hidden="true" style="font-size:18px"></i>
+          <i class="ti ti-lock" aria-hidden="true"></i>
         </span>
-        <span>Private</span>
+        <span>Private chat</span>
       </button>
-    </div>
 
     <div class="sidebar-search">
-      <i class="ti ti-search" aria-hidden="true" style="font-size:18px"></i>
-      <input id="chatSearch" type="search" placeholder="Search" aria-label="Search chats" autocomplete="off">
+      <i class="ti ti-search" aria-hidden="true"></i>
+      <input id="chatSearch" type="search" placeholder="Search chats" aria-label="Search chats" autocomplete="off">
     </div>
 
     <div id="hist" class="hist"></div>
-
-    <div class="sidebar-footer">
-      <div class="acct-menu" id="acctMenu" role="menu" hidden>
-        <div class="acct-mail" id="acctMail"></div>
-        <button class="sidebar-item" id="gear" role="menuitem"><span class="icon-wrap"><i class="ti ti-settings" aria-hidden="true" style="font-size:18px"></i></span><span>Settings</span></button>
-        <button class="sidebar-item" id="themeQuick" role="menuitem"><span class="icon-wrap"><i class="ti ti-contrast" aria-hidden="true" style="font-size:18px"></i></span><span id="themeQuickL">Theme</span></button>
-        <hr>
-        <button class="sidebar-item" id="out" role="menuitem"><span class="icon-wrap"><i class="ti ti-logout" aria-hidden="true" style="font-size:18px"></i></span><span id="outl">Sign out</span></button>
-      </div>
-      <button class="sidebar-user" id="acct" type="button" aria-haspopup="menu" aria-expanded="false" title="Account">
-        <div id="av" class="av">G</div>
-        <span class="acct-text"><span id="who">Guest</span><span id="whoSub">Free plan</span></span>
-        <i class="ti ti-chevron-up-down" aria-hidden="true" style="font-size:18px"></i>
-      </button>
-    </div>
   </aside>
   <div class="scrim" id="scrim" aria-hidden="true"></div>
   <div class="row-menu" id="rowMenu" role="menu" hidden></div>
@@ -1002,14 +1018,25 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
   <main class="main">
     <header class="topbar">
       <button class="topbar-btn" id="menu" aria-label="Open sidebar">
-        <i class="ti ti-menu-2" aria-hidden="true" style="font-size:20px"></i>
+        <i class="ti ti-menu" aria-hidden="true"></i>
       </button>
+      <span class="top-logo" aria-hidden="true"></span>
       <h1 id="topTitle" class="top-title">New chat</h1>
       <button class="top-share" id="shareBtn" type="button" hidden>
-        <i class="ti ti-share" aria-hidden="true" style="font-size:15px"></i>
+        <i class="ti ti-share" aria-hidden="true"></i>
         Share
       </button>
     </header>
+
+    <div class="sky" aria-hidden="true">
+      <img src="sky/flame-nebula.webp" alt="" loading="lazy">
+      <img src="sky/m78.webp" alt="" loading="lazy">
+      <img src="sky/witch-head.webp" alt="" loading="lazy">
+      <img src="sky/monkey-head.webp" alt="" loading="lazy">
+      <img src="sky/barnard-30.webp" alt="" loading="lazy">
+      <img src="sky/orion-nebula.webp" alt="" loading="lazy">
+      <p>Nebulae in Orion. NASA/JPL-Caltech/UCLA</p>
+    </div>
 
     <section id="chatView" class="chat">
       <div id="messages" class="msgs"></div>
@@ -1019,7 +1046,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
       <div class="project-inner">
         <input id="projName" class="project-name" maxlength="80" aria-label="Project name" autocomplete="off">
         <button class="go" id="projNewChat" type="button">
-          <i class="ti ti-plus" aria-hidden="true" style="font-size:15px"></i>
+          <i class="ti ti-plus" aria-hidden="true"></i>
           New chat in project
         </button>
 
@@ -1061,23 +1088,25 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
           <div class="composer-left">
             <input type="file" id="file" accept="image/*,.pdf,.txt,.md,.csv,.json,.html,.htm,.css,.js,.ts,.jsx,.tsx,.py,.java,.c,.cpp,.cs,.go,.rs,.rb,.php,.sql,.xml,.yml,.yaml,.log" multiple hidden>
             <button type="button" class="composer-btn" id="att" aria-label="Attach photo or file">
-              <i class="ti ti-paperclip" aria-hidden="true" style="font-size:18px"></i>
+              <i class="ti ti-paperclip" aria-hidden="true"></i>
+              <span class="tool-label">File</span>
             </button>
             <button type="button" class="composer-btn" id="imgBtn" aria-pressed="false" aria-label="Image generation" title="Turn on image generation">
-              <i class="ti ti-photo" aria-hidden="true" style="font-size:18px"></i>
+              <i class="ti ti-image" aria-hidden="true"></i>
+              <span class="tool-label">Image</span>
             </button>
             <button type="button" class="composer-btn" id="researchBtn" aria-pressed="false" aria-label="Deep Research" title="Turn on Deep Research">
-              <i class="ti ti-world" aria-hidden="true" style="font-size:18px"></i>
+              <i class="ti ti-globe" aria-hidden="true"></i>
               <span class="tool-label">Research</span>
             </button>
           </div>
 
           <div class="composer-right">
             <button type="button" class="composer-btn" id="mic" aria-label="Dictate">
-              <i class="ti ti-microphone" aria-hidden="true" style="font-size:18px"></i>
+              <i class="ti ti-mic" aria-hidden="true"></i>
             </button>
             <button type="button" class="send-btn" id="sendButton" aria-label="Send">
-              <i class="ti ti-arrow-up" aria-hidden="true" style="font-size:16px"></i>
+              <i class="ti ti-arrow-up" aria-hidden="true"></i>
             </button>
           </div>
         </div>
@@ -1122,7 +1151,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
               <input type="file" id="studyImageInput" accept="image/*" multiple hidden>
 
               <button type="button" class="study-black-btn" id="studyImageButton">
-                <i class="ti ti-photo" aria-hidden="true" style="font-size:18px"></i>
+                <i class="ti ti-image" aria-hidden="true"></i>
                 Image
               </button>
 
@@ -1160,13 +1189,13 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
     </section>
 
     <div id="calc" class="calc" hidden>
-      <div class="ch" id="calcHead"><strong>Calculator</strong><button id="calcClose" aria-label="Close calculator">✕</button></div>
+      <div class="ch" id="calcHead"><strong>Calculator</strong><button id="calcClose" aria-label="Close calculator"><i class="ti ti-x" aria-hidden="true"></i></button></div>
       <div class="cd" id="calcDisp">0</div>
       <div class="ck" id="calcKeys"></div>
     </div>
 
     <div id="notepad" class="calc note" hidden>
-      <div class="ch" id="noteHead"><strong>Notepad</strong><button id="noteClose" aria-label="Close notepad">✕</button></div>
+      <div class="ch" id="noteHead"><strong>Notepad</strong><button id="noteClose" aria-label="Close notepad"><i class="ti ti-x" aria-hidden="true"></i></button></div>
       <textarea id="noteText" placeholder="Jot notes here — they save automatically…" spellcheck="true"></textarea>
       <div class="note-meta"><span id="noteStat">0 words</span><button class="alt" id="noteClear">Clear</button></div>
     </div>
@@ -1178,13 +1207,13 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
     <div class="preview-head">
       <span class="preview-title" id="previewTitle">Preview</span>
       <button type="button" class="topbar-btn" id="previewReload" aria-label="Reload preview" title="Reload">
-        <i class="ti ti-refresh" aria-hidden="true" style="font-size:18px"></i>
+        <i class="ti ti-refresh-cw" aria-hidden="true"></i>
       </button>
       <button type="button" class="topbar-btn" id="previewDownload" aria-label="Download HTML file" title="Download">
-        <i class="ti ti-download" aria-hidden="true" style="font-size:18px"></i>
+        <i class="ti ti-download" aria-hidden="true"></i>
       </button>
       <button type="button" class="topbar-btn" id="previewClose" aria-label="Close preview" title="Close">
-        <i class="ti ti-x" aria-hidden="true" style="font-size:18px"></i>
+        <i class="ti ti-x" aria-hidden="true"></i>
       </button>
     </div>
     <!-- No allow-same-origin: the page runs in an isolated origin and can't read Orion's storage or sign-in. -->
@@ -1260,7 +1289,7 @@ let prefs = Object.assign({
   personality: 'default',
   length: 'balanced',
   about: '',
-  theme: 'system',
+  theme: 'dark',
   font: 'serif',       // reply typeface
   size: 'default',     // reply text size
   width: 'default',    // chat column width
@@ -2242,7 +2271,7 @@ function chatRow(chat) {
   more.className = 'hd';
   more.setAttribute('aria-label', 'Options for ' + (chat.title || 'chat'));
   more.setAttribute('aria-haspopup', 'menu');
-  more.innerHTML = icon('dots');
+  more.innerHTML = icon('ellipsis');
   more.onclick = event => { event.stopPropagation(); openRowMenu(chat, more, open); };
   row.append(open, more);
   return row;
@@ -2259,16 +2288,6 @@ function renderList() {
   paintTitle();
   const list = $('hist');
   list.replaceChildren();
-
-  if (cur && cur.private) {
-    const row = document.createElement('div');
-    row.className = 'hi';
-    const entry = document.createElement('button');
-    entry.className = 'ho sel priv';
-    entry.innerHTML = icon('lock') + '<span>Private chat</span>';
-    row.appendChild(entry);
-    list.appendChild(row);
-  }
 
   const searching = !!searchQuery.trim();
 
@@ -2308,7 +2327,7 @@ function renderList() {
       more.className = 'hd';
       more.setAttribute('aria-label', 'Options for ' + p.name);
       more.setAttribute('aria-haspopup', 'menu');
-      more.innerHTML = icon('dots');
+      more.innerHTML = icon('ellipsis');
       more.onclick = event => { event.stopPropagation(); openProjectMenu(p, more, open); };
       row.append(open, more);
       list.appendChild(row);
@@ -2558,7 +2577,7 @@ function openProjectMenu(project, anchor, titleButton) {
   $('rowMenu').replaceChildren();
   menuItem('Rename', 'pencil', () => renameProject(project, titleButton));
   $('rowMenu').appendChild(document.createElement('hr'));
-  menuItem('Delete', 'trash', () => deleteProject(project), 'danger');
+  menuItem('Delete', 'trash-2', () => deleteProject(project), 'danger');
   showMenu(anchor);
 }
 
@@ -2566,7 +2585,7 @@ function openRowMenu(chat, anchor, titleButton) {
   const menu = $('rowMenu');
   menu.replaceChildren();
   const item = menuItem;
-  item(chat.pinned ? 'Unpin' : 'Pin', chat.pinned ? 'pinned-off' : 'pin', () => togglePin(chat));
+  item(chat.pinned ? 'Unpin' : 'Pin', chat.pinned ? 'pin-off' : 'pin', () => togglePin(chat));
   item('Rename', 'pencil', () => renameChat(chat, titleButton));
   if (!user.guest) {
     item('Share', 'share', async () => { if (cur !== chat) await openChat(chat); if (cur === chat) openShare(); });
@@ -2584,7 +2603,7 @@ function openRowMenu(chat, anchor, titleButton) {
   }
   const hr = document.createElement('hr');
   menu.appendChild(hr);
-  item('Delete', 'trash', () => deleteChat(chat), 'danger');
+  item('Delete', 'trash-2', () => deleteChat(chat), 'danger');
   showMenu(anchor);
 }
 
@@ -2658,7 +2677,7 @@ async function deleteChat(chat) {
   }
 }
 
-// Tabler icon webfont: https://tabler.io/icons
+// Lucide icons (https://lucide.dev), drawn by the .ti-* rules in the stylesheet; a new name needs a rule there.
 const icon = name => '<i class="ti ti-' + name + '" aria-hidden="true"></i>';
 
 const MESSAGE_ACTIONS =
@@ -2666,7 +2685,7 @@ const MESSAGE_ACTIONS =
     icon('copy') +
     '<span>Copy</span></button>' +
   '<button class="ab regen" title="Regenerate" aria-label="Regenerate">' +
-    icon('refresh') +
+    icon('refresh-cw') +
     '<span>Regenerate</span></button>' +
   '<button class="ab spk" title="Read aloud" aria-label="Read aloud">' +
     icon('volume-2') +
@@ -2902,18 +2921,17 @@ function renderThread() {
   if (empty) {
     const welcome = document.createElement('div');
     welcome.className = 'welcome';
-    welcome.innerHTML = '<h1><span class="welcome-logo" aria-hidden="true"></span><span></span></h1><p class="welcome-sub" hidden></p>';
+    welcome.innerHTML = '<span class="welcome-logo" aria-hidden="true"></span><h1></h1><p class="welcome-sub">Ask a question, or start from a file or an idea for a picture.</p>';
 
     const project = projects.find(p => p.id === activeProjectId);
     const name = nameOf(user);
     const hour = new Date().getHours();
     const greeting = hour < 5 ? 'Up late' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-    welcome.querySelector('h1 span:last-child').textContent = project ? project.name : greeting + (name ? ', ' + name : '');
+    welcome.querySelector('h1').textContent = project ? project.name : greeting + (name ? ', ' + name : '');
     if (project) {
       const sub = welcome.querySelector('.welcome-sub');
       const n = project.files.length;
       sub.textContent = 'New chat in this project' + (project.instructions || n ? ' · uses its instructions' + (n ? ' and ' + n + (n === 1 ? ' file' : ' files') : '') : '');
-      sub.hidden = false;
     }
 
     container.appendChild(welcome);
@@ -3347,7 +3365,7 @@ function renderThumbs() {
     const chip = fileChip(f);
     const remove = document.createElement('button');
     remove.type = 'button';
-    remove.textContent = '✕';
+    remove.innerHTML = icon('x');
     remove.setAttribute('aria-label', 'Remove ' + f.name);
     remove.onclick = () => { pendFiles.splice(index, 1); renderThumbs(); };
     chip.appendChild(remove);
@@ -3357,7 +3375,7 @@ function renderThumbs() {
   pend.forEach((src, index) => {
     const thumb = document.createElement('div');
     thumb.className = 'th';
-    thumb.innerHTML = '<img alt="Photo to send"><button aria-label="Remove photo">✕</button>';
+    thumb.innerHTML = '<img alt="Photo to send"><button aria-label="Remove photo"><i class="ti ti-x" aria-hidden="true"></i></button>';
 
     thumb.firstChild.src = src;
     thumb.lastChild.onclick = () => {
@@ -4497,7 +4515,7 @@ function applyTheme() {
   document.documentElement.dataset.theme = theme;
   Object.assign(document.documentElement.dataset, { font: prefs.font, size: prefs.size, width: prefs.width, motion: prefs.motion });
   document.querySelector('meta[name=theme-color]').content =
-    theme === 'light' ? '#F9F8F6' : '#262624';
+    theme === 'light' ? '#FFFFFF' : '#0A0A0A';
 }
 
 function syncSettings() {
