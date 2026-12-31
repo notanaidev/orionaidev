@@ -48,7 +48,7 @@ export function htmlToText(html) {
   return [title && "Title: " + title, desc && "Description: " + desc, body].filter(Boolean).join("\n");
 }
 
-export async function readLink(raw) {
+export async function readLink(raw, max = MAX_CHARS) {
   let url = await safeUrl(raw);
   let r;
   for (let hop = 0; hop < 4; hop++) { // follow redirects ourselves so each hop is checked
@@ -69,7 +69,61 @@ export async function readLink(raw) {
     if (bytes > MAX_BYTES) break;
   }
   const out = /html/i.test(type) ? htmlToText(text) : text.trim();
-  return out.length > MAX_CHARS ? out.slice(0, MAX_CHARS) + " …" : out;
+  return out.length > max ? out.slice(0, max) + " …" : out;
+}
+
+// Cloudflare's browser, for pages that are blank until their scripts run. Set by cf-worker.js; Render doesn't have one.
+// The free plan allows 10 minutes a day and one page every 10 seconds; when it says no, the plain text is used.
+let browser = null, browserBusyUntil = 0;
+export const setBrowser = b => { browser = b; browserBusyUntil = 0; };
+async function renderPage(raw) {
+  if (!browser) throw new Error("no browser here");
+  if (Date.now() < browserBusyUntil) throw new Error("the browser is busy");
+  const url = await safeUrl(raw);
+  const r = await Promise.race([
+    browser.quickAction("markdown", { url: url.href, gotoOptions: { waitUntil: "networkidle2", timeout: 12000 } }),
+    new Promise((_, no) => setTimeout(no, 15000, new Error("the page took too long")))
+  ]);
+  const data = await r.json().catch(() => null);
+  if (!r.ok || !data?.success) {
+    const why = data?.errors?.[0]?.message || `the browser answered ${r.status}`;
+    if (r.status === 429) browserBusyUntil = /for today/i.test(why) ? new Date().setUTCHours(24, 0, 0, 0) : Date.now() + 1000 * (Number(r.headers.get("retry-after")) || 10);
+    throw new Error(why);
+  }
+  return String(data.result || "").replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\n\s*\n+/g, "\n").trim(); // text only: no pictures or link addresses
+}
+
+// The parts of a long page that match the question, in page order, with the line before and after each for context.
+export function excerpt(text, question, max = MAX_CHARS) {
+  if (text.length <= max) return text;
+  const words = [...new Set(String(question).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || [])];
+  const lines = text.split("\n").flatMap(l => l.match(/.{1,600}/g) || []);
+  const score = lines.map(l => { const low = l.toLowerCase(); return words.reduce((n, w) => n + low.includes(w), 0); });
+  const keep = new Set([0, 1]);
+  let used = (lines[0]?.length || 0) + (lines[1]?.length || 0);
+  const best = lines.map((_, i) => i).sort((a, b) => score[b] - score[a] || a - b); // no match at all: the start of the page
+  for (const i of best) for (const k of [i, i + 1, i - 1]) {
+    if (!lines[k] || keep.has(k) || used + lines[k].length + 1 > max) continue;
+    keep.add(k); used += lines[k].length + 1;
+  }
+  return lines.filter((_, i) => keep.has(i)).join("\n");
+}
+
+// A page's text. The quick way first; the browser when the page is blocked or nearly blank that way, or when asked for.
+const BLANK = 600; // characters
+export async function readPage(raw, question = "", useBrowser = false) {
+  let text = "", error = null;
+  if (!useBrowser) {
+    try { text = await readLink(raw, Infinity); } catch (e) { error = e; }
+    if (error && /unsupported|blocked address|not a web page/.test(error.message)) throw error; // the browser wouldn't help
+  }
+  if (text.length < BLANK) {
+    try { const full = await renderPage(raw); if (full.length > text.length) { text = full; error = null; } }
+    catch (e) { console.error("browser:", e.message); }
+  }
+  if (!text && useBrowser) text = await readLink(raw, Infinity);
+  if (!text && error) throw error;
+  return excerpt(text, question);
 }
 
 // One system note with every linked page's text (or why it couldn't be opened).
@@ -77,7 +131,7 @@ export async function linkNote(text) {
   const links = findLinks(text);
   if (!links.length) return null;
   const pages = await Promise.all(links.map(async link => {
-    try { return { link, host: new URL(link).hostname.replace(/^www\./, ""), text: await readLink(link) }; }
+    try { return { link, host: new URL(link).hostname.replace(/^www\./, ""), text: await readPage(link, text) }; }
     catch (e) { return { link, host: (() => { try { return new URL(link).hostname.replace(/^www\./, ""); } catch { return link; } })(), error: e.message }; }
   }));
   const content = "The user's latest message links to these pages. Their text was fetched just now; use it to answer, and say so if a page couldn't be opened.\n\n" +
