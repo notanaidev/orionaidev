@@ -849,7 +849,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     }
     // Questions about things that change get searched straight away: models often think they already know.
     // Bypass the one-hour cache for time-sensitive questions so "today" is searched against the live index.
-    if (!deviceCity && !locationProblem && !tavilyDown && !newImages && !research && !coding && !small && CURRENT_RE.test(lastText) && !asksClock(lastText)) {
+    if (!deviceCity && !locationProblem && !tavilyDown && !newImages && !research && !coding && !small && CURRENT_RE.test(lastText) && !asksClock(lastText) && !findLinks(lastText).length) {
       let query = freshQuery(await searchQueryFor(messages, lastText), req.body?.tz);
       // "Wordle answer today" often returns yesterday's pages. Search by the explicit date instead.
       if (/\bwordle\b/i.test(lastText) && /\b(today|answer|solution)\b/i.test(lastText)) {
