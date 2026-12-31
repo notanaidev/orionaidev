@@ -112,8 +112,6 @@ test("pictures and read-aloud are held before the work starts, and refused at th
   try {
     answers = { hold_quota: -1 };
     assert.deepEqual([(await image()).status, (await speech()).status, made], [429, 429, 0]);
-    answers = { hold_quota: new Error("missing"), quota_used: 50000 };
-    assert.deepEqual([(await image()).status, (await speech()).status, made], [429, 429, 0]);
     answers = { hold_quota: 25 };
     assert.match((await (await image()).json()).error, /25s/);
     answers = { hold_quota: 0 };

@@ -279,11 +279,7 @@ const addQuota = (req, kind, amount) => userDb(supabaseUrl, supabaseKey, req.tok
 async function holdQuota(req, kind, amount, secs, alone = false) {
   const { data, error } = await userDb(supabaseUrl, supabaseKey, req.token)
     .rpc("hold_quota", { p_kind: kind, p_amount: amount, p_limit: dailyLimit(req, kind), p_secs: secs, p_alone: alone });
-  if (error) { // shortcut: the plain daily count, only until migration 20261231220002 is live; then answer 0 here
-    console.error("hold_quota:", error.message);
-    const used = await userDb(supabaseUrl, supabaseKey, req.token).rpc("quota_used", { p_kind: kind });
-    return Number(used.data) + amount > dailyLimit(req, kind) || await guestsFull(req, kind) ? -1 : 0;
-  }
+  if (error) { console.error("hold_quota:", error.message); return 0; }
   if (data === 0 && await guestsFull(req, kind, true)) return -1;
   return data;
 }
