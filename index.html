@@ -127,6 +127,8 @@ svg{display:block}
 .ti-x{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18'/%3E %3Cpath d='m6 6 12 12'/%3E%3C/svg%3E")}
 .sr-only{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .app{display:flex;height:100dvh}
+/* the bare page isn't shown: paintHome or the end of start-up takes this off */
+.booting .app{visibility:hidden}
 
 /* ---------- shared controls ---------- */
 .go{
@@ -774,7 +776,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
 
 </style>
 </head>
-<body data-view="chat">
+<body data-view="chat" class="booting">
 
 <!-- Auth -->
 <div id="auth" class="modal" hidden>
@@ -2187,6 +2189,8 @@ function chatRow(chat) {
   return row;
 }
 
+let chatsReady = false; // whether an empty list means there are no chats, not that they're still loading
+
 // A heading that folds its chats away; which ones are folded is remembered on this device.
 function listGroup(name, items) {
   const folded = LS.get('lz_folded', []);
@@ -2213,7 +2217,7 @@ function renderList() {
   const recent = loose.filter(c => !c.pinned);
   if (pinned.length) listGroup('Pinned', pinned);
   if (recent.length) listGroup('Recents', recent);
-  if (!loose.length) {
+  if (!loose.length && chatsReady) {
     const empty = document.createElement('p');
     empty.className = 'hist-empty';
     empty.textContent = 'Your chats will appear here.';
@@ -4524,28 +4528,39 @@ function setSignup(enabled) {
   $('pw').autocomplete = enabled ? 'new-password' : 'current-password';
 }
 
+// The home screen straight away; the chats follow when the server has answered.
+function paintHome(account) {
+  ctrl?.abort();
+  user = account;
+  [chats, projects, cur, chatsReady] = [[], [], null, false];
+  paintUser();
+  renderThread();
+  renderList();
+  showView('chat');
+  document.body.classList.remove('booting');
+}
+
 async function enter(account) {
   if (user?.guest && account.guest) {
     $('auth').hidden = true;
     return;
   }
 
-  ctrl?.abort();
-  user = account;
+  if (user?.id !== account.id || user?.guest) paintHome(account);
   $('auth').hidden = true;
   paintUser();
 
   try {
-    [chats, projects] = await Promise.all([Store.load(), Store.loadProjects().catch(() => [])]);
+    const [loaded, loadedProjects] = await Promise.all([Store.load(), Store.loadProjects().catch(() => [])]);
+    chats = [...chats, ...loaded.filter(c => !chats.some(o => o.id === c.id))]; // a chat may have been started meanwhile
+    projects = loadedProjects;
   } catch (err) {
-    chats = [];
     alert(err.message);
   }
 
-  cur = null;
-  renderThread();
+  chatsReady = true;
+  if (!cur && document.body.dataset.view === 'chat') renderThread(); // the name may be newer than this device's
   renderList();
-  showView('chat');
 
   if (!$('notepad').hidden) loadNote();
   liveSync();
@@ -5140,6 +5155,9 @@ document.addEventListener('visibilitychange', () => {
     const shareId = new URLSearchParams(location.search).get('share');
     if (shareId) { await openShared(shareId); return; }
 
+    const saved = LS.get('lz_session');
+    if (saved?.access_token && saved.user?.id) paintHome({ id: saved.user.id, email: saved.user.email });
+
     let oauthError = '';
     let restored = null;
     try {
@@ -5152,16 +5170,17 @@ document.addEventListener('visibilitychange', () => {
     if (restored) {
       await enter(restored);
     } else {
-      user = GUEST;
+      paintHome(GUEST);
       chats = LS.get('lz_chats_guest', []);
-      paintUser();
-      renderThread();
+      chatsReady = true;
       renderList();
       openAuth();
       if (oauthError) $('err').textContent = oauthError;
     }
   } catch (error) {
     console.error('Orion initialization failed:', error);
+  } finally {
+    document.body.classList.remove('booting');
   }
 })();
 </script>

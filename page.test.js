@@ -16,7 +16,7 @@ const at = "2026-12-01T10:00:00+00:00";
 const libs = process.env.ORION_LIBS;
 
 // `db` is the fake server: its chats, and what was asked of it. `reply` answers /api/chat.
-async function open({ chats = [], share = null, reply = null, failDelete = false } = {}) {
+async function open({ chats = [], share = null, reply = null, failDelete = false, hold = null, guest = false } = {}) {
   const page = await browser.newPage();
   const db = { chats, log: [], errors: [] };
   page.on("dialog", d => d.accept());
@@ -34,6 +34,7 @@ async function open({ chats = [], share = null, reply = null, failDelete = false
     const body = req.headers()["content-type"]?.includes("json") ? req.postDataJSON() : null;
     if (/\/(rest|storage|api|auth)\//.test(url.pathname)) db.log.push({ method, path: url.pathname, query: url.search, body });
     if (url.pathname.endsWith("/get_share")) return json([{ title: "x", messages: share, created_at: at }]);
+    if (hold && method === "GET" && /\/(user|chats)$/.test(url.pathname)) await hold;
     if (url.pathname.endsWith("/auth/v1/user")) return json({ id: "u1", email: "a@b.c", user_metadata: {} });
     if (url.pathname.endsWith("/chats")) {
       const id = url.searchParams.get("id")?.slice(3);
@@ -49,8 +50,9 @@ async function open({ chats = [], share = null, reply = null, failDelete = false
     if (/\/(rest|storage)\//.test(url.pathname)) return json([]);
     return route.abort();
   });
-  if (!share) await page.addInitScript(() => window === top && localStorage.setItem("lz_session", JSON.stringify({ access_token: "t", refresh_token: "r", user: { id: "u1", email: "a@b.c" } })));
+  if (!share && !guest) await page.addInitScript(() => window === top && localStorage.setItem("lz_session", JSON.stringify({ access_token: "t", refresh_token: "r", user: { id: "u1", email: "a@b.c" } })));
   await page.goto("http://app.test/" + (share ? "?share=00000000-0000-0000-0000-000000000000" : ""));
+  if (hold || guest) return { page, db };
   await page.waitForFunction(s => s ? cur || document.querySelector(".welcome") : user && chats.length, !!share);
   return { page, db, saves: () => db.log.filter(l => l.path.endsWith("/chats") && ["POST", "PATCH"].includes(l.method)) };
 }
@@ -94,6 +96,30 @@ test("the list loads without messages; opening and other devices load them", { s
   await openFirst(page);
   assert.equal((await contents(page)).length, 4);
   assert.deepEqual(db.errors, []);
+});
+
+test("opening never shows the bare page: home paints before the server answers", { skip }, async () => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const bare = await context.newPage();
+  await bare.setContent(fs.readFileSync(new URL("./index.html", import.meta.url), "utf8"), { waitUntil: "commit" });
+  assert.equal(await bare.locator("#composerWrap").isVisible(), false);
+  await context.close();
+
+  let release;
+  const { page, db } = await open({ chats: two(), reply: "early answer", hold: new Promise(r => { release = r; }) });
+  assert.equal(await page.locator("#who").innerText(), "a");
+  assert.ok(await page.locator(".welcome h1").isVisible());
+  assert.ok(await page.locator("#projBtn").isVisible());
+  assert.equal(await page.locator("#hist").innerText(), "");
+  await page.evaluate(() => { $("messageInput").value = "early question"; return send(); });
+  release();
+  await page.waitForFunction(() => chats.length === 3);
+  assert.deepEqual(await contents(page), ["early question", "early answer"]); // the late list doesn't wipe it
+  assert.deepEqual(db.errors, []);
+
+  const signedOut = (await open({ guest: true })).page;
+  assert.ok(await signedOut.locator("#auth").isVisible());
+  assert.equal(await signedOut.locator("#whoSub").innerText(), "Not signed in");
 });
 
 test("Pinned and Recents fold and stay folded; Projects opens a menu", { skip }, async () => {
