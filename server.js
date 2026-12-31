@@ -95,6 +95,7 @@ const MAX_PAGES = 2; // opened per reply
 // Reads a streamed reply until it shows what it is: text (returned for forwarding, nothing lost) or a tool call.
 // Free models on OpenRouter are sometimes very slow to start; past this, the next model is tried instead.
 const FIRST_WORDS_MS = 15000;
+const PHOTO_WAIT_MS = 12000; // only one Groq model sees photos, so it is worth a longer wait
 async function peekStream(body) {
   const chunks = body[Symbol.asyncIterator]();
   const deadline = Date.now() + FIRST_WORDS_MS;
@@ -148,6 +149,22 @@ export function trimHistory(messages, budget = 12000) {
   while (from > 0 && (from === rest.length || used + len(rest[from - 1]) <= budget)) used += len(rest[--from]);
   const dropped = new Set(rest.slice(0, from));
   return messages.filter(m => !dropped.has(m)); // system notes keep their places (memory and links sit near the end)
+}
+
+// Groq's free plan takes at most 7,000 tokens of input a minute from the model that sees photos, and counts each photo as 2,048.
+// Over that it refuses outright, so older photos go first, then older turns, then the standing guide.
+const PHOTO_TOKENS = 2048, PHOTO_INPUT = 6000; // leaves room for the tools
+const hasPhoto = m => Array.isArray(m.content) && m.content.some(p => p.type === "image_url");
+export function fitPhotos(messages, guideLength = 0) {
+  const tokens = list => list.reduce((n, m) => n + textOf(m).length / 3.8 + (Array.isArray(m.content) ? m.content.filter(p => p.type === "image_url").length * PHOTO_TOKENS : 0), 0);
+  const list = [...messages];
+  const guide = guideLength / 3.8;
+  const newest = list.findLastIndex(hasPhoto);
+  for (let i = 0; i < newest && tokens(list) + guide > PHOTO_INPUT; i++) if (hasPhoto(list[i])) list[i] = { ...list[i], content: textOf(list[i]) + " [photo]" };
+  for (let i = 0; i < list.length - 1 && tokens(list) + guide > PHOTO_INPUT;) {
+    if (list[i].role === "system" || hasPhoto(list[i])) i++; else list.splice(i, 1);
+  }
+  return { messages: list, guide: tokens(list) + guide <= PHOTO_INPUT };
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -465,15 +482,16 @@ async function requireUser(req, res, next) {
   }
 
   try {
-    const { data, error } = await supabase.auth.getUser(token);
+    // Checked here with the project's public key, without a trip to Supabase; projects still on a shared secret are asked as before.
+    const { data, error } = await supabase.auth.getClaims(token);
 
-    if (error || !data?.user) {
+    if (error || !data?.claims?.sub) {
       return res.status(401).json({
         error: "Your session expired. Please sign in again."
       });
     }
 
-    req.user = data.user;
+    req.user = { id: data.claims.sub, is_anonymous: data.claims.is_anonymous === true };
     req.token = token;
     next();
   } catch (error) {
@@ -588,6 +606,7 @@ const LOCATION_PROBLEMS = {
 };
 
 app.post("/api/chat", requireUser, async (req, res) => {
+  const startedAt = Date.now();
   if (!groqApiKey && !openrouterKey) {
     return res.status(500).json({ error: "No AI provider is configured. Add OPENROUTER_API_KEY or GROQ_API_KEY on Render." });
   }
@@ -646,18 +665,61 @@ app.post("/api/chat", requireUser, async (req, res) => {
   // An earlier photo still needs a model that can see, but only a photo in the latest message rules out searching.
   const newImages = Array.isArray(messages.at(-1).content) && messages.at(-1).content.some(part => part.type === "image_url");
 
-  // Long chats: the page sends the running summary plus the messages after it; fold more when that grows.
+  const lastText = textOf(messages.at(-1));
+  const research = req.body?.research === true;
+  // Study tools that must reply with bare JSON: no guide (its follow-up links break the JSON) and no search tool
+  // (gpt-oss tends to send the JSON as a broken tool call instead of as the reply).
+  const plain = req.body?.json === true;
+  // Each budget plus ~3k tokens of history stays under the free plan's 8k tokens a minute.
+  const requestedTokens = Number(req.body?.max_tokens);
+  let maxTokens = Number.isFinite(requestedTokens) && requestedTokens > 0 ? Math.min(Math.floor(requestedTokens), 4000) : 2000;
+  const small = maxTokens <= 300; // a chat title
+  const coding = !research && !hasImages && isCoding(lastText);
+
+  // The city the user's device reported (the page looks it up, with permission), or why there isn't one. Never guessed
+  // from the internet connection: that can be hundreds of km off. Pages opened before this changed send location_ip_allowed.
+  const deviceCity = typeof req.body?.location === "string" ? req.body.location.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 120) : "";
+  const locationProblem = deviceCity ? "" : LOCATION_PROBLEMS[req.body?.location_problem] ||
+    (req.body?.location_ip_allowed === true ? LOCATION_PROBLEMS.old : req.body?.location_unavailable === true ? LOCATION_PROBLEMS.off : "");
+
+  const chatId = typeof req.body?.chat_id === "string" ? req.body.chat_id.slice(0, 80) : null;
+  const msgIndex = Number.isInteger(req.body?.msg_index) && req.body.msg_index >= 0 ? req.body.msg_index : null;
+  // Cross-chat memory: signed-in (non-guest) users who have it switched on.
+  const useMemory = req.body?.memory === true && !req.user.is_anonymous;
+  const db = useMemory ? userDb(supabaseUrl, supabaseKey, req.token) : null;
+
   const events = []; // sent to the page once the stream starts
   let summary = typeof req.body?.summary === "string" ? req.body.summary.slice(0, 4000) : "";
   const firstChat = messages.findIndex(m => m.role !== "system");
-  if (firstChat >= 0) try {
-    const folded = await foldHistory(messages.slice(firstChat), summary);
-    if (folded) {
-      summary = folded.text;
-      messages.splice(firstChat, folded.count);
-      events.push({ orion_summary: summary, count: folded.count });
-    }
-  } catch (e) { console.error("fold failed:", e.message); } // trimHistory below still keeps the request small
+
+  // Everything the reply needs is gathered at the same time, so the wait is the slowest of these, not all of them added up.
+  const asked = [...messages]; // `messages` gets notes added below
+  // Questions about things that change get searched straight away: models often think they already know.
+  // Bypass the one-hour cache for time-sensitive questions so "today" is searched against the live index.
+  const searchFirst = tavilyKey && !cooling("tavily") && !deviceCity && !locationProblem && !newImages && !research && !coding && !small &&
+    CURRENT_RE.test(lastText) && !asksClock(lastText) && !findLinks(lastText).length;
+  const firstSearch = searchFirst ? (async () => {
+    // "Wordle answer today" often returns yesterday's pages. Search by the explicit date instead.
+    const query = /\bwordle\b/i.test(lastText) && /\b(today|answer|solution)\b/i.test(lastText)
+      ? `Wordle answer ${dateIn(req.body?.tz, { month: "long", day: "numeric", year: "numeric" })}`
+      : freshQuery(await searchQueryFor(asked, lastText), req.body?.tz);
+    return { query, results: await tavilyFetch(query, tavilyKey).catch(error => ({ error })) };
+  })() : null;
+  const [folded, links, memory, searched] = await Promise.all([
+    // Long chats: the page sends the running summary plus the messages after it; fold more when that grows.
+    firstChat >= 0 ? foldHistory(asked.slice(firstChat), summary).catch(e => { console.error("fold failed:", e.message); }) : null, // trimHistory below still keeps the request small
+    // Pages the user linked to in their latest message.
+    req.body?.read_links === true && messages.at(-1).role === "user" ? linkNote(lastText).catch(e => { console.error("links failed:", e.message); }) : null,
+    db ? buildMemoryContext({ db, complete, messages: asked, chatId, msgIndex }) : null,
+    firstSearch
+  ]);
+  const gatheredMs = Date.now() - startedAt;
+
+  if (folded) {
+    summary = folded.text;
+    messages.splice(firstChat, folded.count);
+    events.push({ orion_summary: summary, count: folded.count });
+  }
   if (summary && firstChat >= 0) messages.splice(firstChat, 0, { role: "system", content: "Summary of the earlier part of this conversation:\n" + summary });
 
   // Free models sometimes drift into another language (even from a name or place in memory), so say it every time.
@@ -666,38 +728,12 @@ app.post("/api/chat", requireUser, async (req, res) => {
     if (!(req.body?.max_tokens <= 300)) messages.splice(messages.length - 1, 0, { role: "system", content: clockNote(req.body?.tz) }); // not for chat titles
   }
 
-  // Pages the user linked to in their latest message.
-  const last = messages[messages.length - 1];
-  if (req.body?.read_links === true && last?.role === "user") {
-    const links = await linkNote(textOf(last)).catch(e => { console.error("links failed:", e.message); return null; });
-    if (links) {
-      messages.splice(messages.length - 1, 0, { role: "system", content: links.content });
-      for (const host of links.hosts) events.push({ orion_step: "Reading " + host, at: 0 });
-    }
+  if (links) {
+    messages.splice(messages.length - 1, 0, { role: "system", content: links.content });
+    for (const host of links.hosts) events.push({ orion_step: "Reading " + host, at: 0 });
   }
-
-  // Cross-chat memory: signed-in (non-guest) users who have it switched on.
-  const chatId = typeof req.body?.chat_id === "string" ? req.body.chat_id.slice(0, 80) : null;
-  const msgIndex = Number.isInteger(req.body?.msg_index) && req.body.msg_index >= 0 ? req.body.msg_index : null;
-  // The city the user's device reported (the page looks it up, with permission), or why there isn't one. Never guessed
-  // from the internet connection: that can be hundreds of km off. Pages opened before this changed send location_ip_allowed.
-  const deviceCity = typeof req.body?.location === "string" ? req.body.location.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 120) : "";
-  const locationProblem = deviceCity ? "" : LOCATION_PROBLEMS[req.body?.location_problem] ||
-    (req.body?.location_ip_allowed === true ? LOCATION_PROBLEMS.old : req.body?.location_unavailable === true ? LOCATION_PROBLEMS.off : "");
-  const useMemory = req.body?.memory === true && !req.user.is_anonymous;
-  const db = useMemory ? userDb(supabaseUrl, supabaseKey, req.token) : null;
-  let memoryInfo = null;
-
-  if (db) {
-    const { system, info } = await buildMemoryContext({ db, complete, messages, chatId, msgIndex });
-    memoryInfo = info;
-    messages.splice(messages.length - 1, 0, { role: "system", content: system }); // last, so the start of the request stays cacheable
-  }
-
-  // Each budget plus ~3k tokens of history stays under the free plan's 8k tokens a minute.
-  const requestedTokens = Number(req.body?.max_tokens);
-  let maxTokens = Number.isFinite(requestedTokens) && requestedTokens > 0 ? Math.min(Math.floor(requestedTokens), 4000) : 2000;
-  const small = maxTokens <= 300; // a chat title
+  const memoryInfo = memory?.info || null;
+  if (memory) messages.splice(messages.length - 1, 0, { role: "system", content: memory.system }); // last, so the start of the request stays cacheable
 
   // Streams can start early (Deep Research shows its progress before the report is written).
   const startStream = () => {
@@ -711,15 +747,9 @@ app.post("/api/chat", requireUser, async (req, res) => {
   const sendEvent = event => { if (!res.destroyed) res.write("data: " + JSON.stringify(event) + "\n\n"); };
 
   const today = dateIn(req.body?.tz);
-  const research = req.body?.research === true;
-  // Study tools that must reply with bare JSON: no guide (its follow-up links break the JSON) and no search tool
-  // (gpt-oss tends to send the JSON as a broken tool call instead of as the reply).
-  const plain = req.body?.json === true;
   if (research) maxTokens = 4000;
 
   // Coding and long-form asks (LONG_RE) get room for a whole file or essay, within Groq's 8k tokens a minute.
-  const lastText = textOf(messages[messages.length - 1] || {});
-  const coding = !research && !hasImages && isCoding(lastText);
   if (coding) messages.splice(messages.length - 1, 0, { role: "system", content: CODE_NOTE });
   const hard = !coding && !small && !plain && !research && isHard(lastText);
   // Qwen answers at once unless asked to think, so it only thinks about hard questions. OpenRouter has its own setting (see providers).
@@ -794,7 +824,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     let upstream = null;
     let provider = null;
     // First, so Groq caches it. Small jobs (chat titles ask for <= 300 tokens) skip it: they'd pay for it uncached.
-    const withGuide = list => small || plain ? list : [{ role: "system", content: ORION_GUIDE }, ...list];
+    const withGuide = list => small || plain || !guideFits ? list : [{ role: "system", content: ORION_GUIDE }, ...list];
     let waitMs = 0;
     // Searching, best first: Tavily (any model asks, Orion searches, the model answers from the results), then Groq's
     // own browser search on gpt-oss, then Wikipedia, then memory.
@@ -809,8 +839,8 @@ app.post("/api/chat", requireUser, async (req, res) => {
     let tavilyDown = !tavilyKey || cooling("tavily");
     let nearbySearchUsed = false;
     let haveResults = false;       // results just arrived: go round once more so a model answers from them
-    const searchTavily = async (query, displayQuery = query, ephemeral = false) => {
-      const found = await (ephemeral ? tavilyFetch(query, tavilyKey) : tavilySearch(query, tavilyKey)).catch(e => {
+    const searchTavily = async (query, displayQuery = query, results = tavilySearch(query, tavilyKey)) => {
+      const found = await Promise.resolve(results).then(x => { if (x.error) throw x.error; return x; }).catch(e => {
         console.error("tavily failed:", e.message);
         if (e.status === 432 || e.status === 433) coolUntil.set("tavily", Date.now() + 3600 * 1000); // out of credits
         return null;
@@ -839,7 +869,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
         const placeRequest = lastText.replace(/\b(near (me|here)|nearby|around (me|here)|close to me|in my (area|city|town|neighbou?rhood)|closest|nearest)\b/ig, "").trim() || "cafes";
         const query = freshQuery(`${placeRequest} near ${deviceCity}`, req.body?.tz);
         const found = !newImages && !research && !coding && !tavilyDown
-          ? await searchTavily(query, `${placeRequest.slice(0, 120)} near you`, true)
+          ? await searchTavily(query, `${placeRequest.slice(0, 120)} near you`, tavilyFetch(query, tavilyKey))
           : false;
         if (found) nearbySearchUsed = true;
         if (!nearbySearchUsed && messages[messages.length - 1]?.role === "user") {
@@ -847,19 +877,10 @@ app.post("/api/chat", requireUser, async (req, res) => {
         }
       }
     }
-    // Questions about things that change get searched straight away: models often think they already know.
-    // Bypass the one-hour cache for time-sensitive questions so "today" is searched against the live index.
-    if (!deviceCity && !locationProblem && !tavilyDown && !newImages && !research && !coding && !small && CURRENT_RE.test(lastText) && !asksClock(lastText) && !findLinks(lastText).length) {
-      let query = freshQuery(await searchQueryFor(messages, lastText), req.body?.tz);
-      // "Wordle answer today" often returns yesterday's pages. Search by the explicit date instead.
-      if (/\bwordle\b/i.test(lastText) && /\b(today|answer|solution)\b/i.test(lastText)) {
-        const date = dateIn(req.body?.tz, { month: "long", day: "numeric", year: "numeric" });
-        query = `Wordle answer ${date}`;
-      }
-      await searchTavily(query, undefined, true);
-    }
+    if (searched) await searchTavily(searched.query, undefined, searched.results);
 
-    const outgoing = trimHistory(messages); // after the location notes above, or the model never sees them
+    const trimmed = trimHistory(messages); // after the location notes above, or the model never sees them
+    const { messages: outgoing, guide: guideFits } = hasImages ? fitPhotos(trimmed, ORION_GUIDE.length) : { messages: trimmed, guide: true };
     // If every model is rate-limited, wait the few seconds Groq asks for (max 8s) and try once more.
     for (let attempt = 0; attempt < 4 + opened && !upstream; attempt++) {
     if (attempt) {
@@ -877,13 +898,18 @@ app.post("/api/chat", requireUser, async (req, res) => {
             search_results: { results: pages.map(p => ({ title: p.title, url: p.url })) } }] } }] });
         }
       }
-      else if (waitMs) await sleep(waitMs);
+      else if (waitMs) { await sleep(waitMs); waitMs = 0; }
       else break;
     }
     for (const p of providers(hasImages, small)) {
       if (mustSearch && !p.web) continue;
       const asTool = p.handoff || (!tavilyDown && p.web); // gets Orion's web_search tool instead of Groq's browser
-      if (p.name === "Groq" && cooling(p.model)) continue; // out of free use for now
+      if (p.name === "Groq" && cooling(p.model)) { // out of free use for now
+        const ms = coolUntil.get(p.model) - Date.now();
+        if (hasImages && ms <= PHOTO_WAIT_MS) waitMs = ms;
+        continue;
+      }
+      if (hasImages && waitMs && !attempt) continue; // a short wait for the photo model beats OpenRouter's slow start
       try {
         const canSearch = !newImages && !searchUnavailable && !research && !coding && !plain && !small; // code answers don't need a web search
         const canLocate = asTool && req.body?.can_locate === true && !deviceCity && !locationProblem && !newImages && !research && !coding && !plain && !small;
@@ -981,7 +1007,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
         const details = await r.json().catch(() => ({}));
         if (r.status === 429 && p.name === "Groq") {
           const secs = noteLimit(p.model, r, details?.error?.message) || 5;
-          if (secs <= 8) waitMs = Math.min(waitMs || Infinity, secs * 1000); // worth waiting only for per-minute limits
+          if (secs * 1000 <= (hasImages ? PHOTO_WAIT_MS : 8000)) waitMs = Math.min(waitMs || Infinity, secs * 1000); // worth waiting only for per-minute limits
         }
         console.error(`${p.name} ${p.model} error ${r.status}:`, details?.error?.message || details);
       } catch (error) {
@@ -997,7 +1023,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
       return res.end();
     }
     if (!upstream) {
-      return res.status(502).json({
+      return res.status(429).json({ // not 5xx: the page would ask the backup server, which has the same limits
         error: "The AI service could not complete the request. Try again in a moment."
       });
     }
@@ -1014,6 +1040,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
       })));
     }
     startStream();
+    console.log(`timing ${provider.model}: gathered ${gatheredMs} ms, first words ${Date.now() - startedAt} ms${searchNote ? ", searched" : ""}${hasImages ? ", photo" : ""}`);
     for (const event of events) sendEvent(event);
     sendEvent({ orion_model: `${provider.name} ${provider.model}` }); // the page labels the reply with it
 
@@ -1064,6 +1091,6 @@ app.post("/api/chat", requireUser, async (req, res) => {
   }
 });
 
-app.listen(PORT, "0.0.0.0", () => {
+export const server = app.listen(PORT, "0.0.0.0", () => {
   console.log(`Lazarus backend listening on port ${PORT}`);
 });

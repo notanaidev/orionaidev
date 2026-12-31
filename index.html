@@ -3621,11 +3621,11 @@ async function send(regenIndex = null) {
     frame = 0;
     const tick = performance.now(), dt = Math.min(100, tick - lastPaint);
     lastPaint = tick;
-    // Time-based, so fast screens don't reveal faster: at least ~120 characters a second, and a big backlog
-    // shrinks by about half every tenth of a second.
+    // Time-based, so fast screens don't reveal faster: at least ~400 characters a second, and a big backlog
+    // shrinks by about half every twentieth of a second.
     const backlog = accumulated.length - revealed;
     let next = prefs.motion === 'reduce' ? accumulated.length
-      : Math.min(accumulated.length, revealed + Math.max(Math.ceil(dt * 0.12), Math.ceil(backlog * (1 - Math.exp(-dt / 150)))));
+      : Math.min(accumulated.length, revealed + Math.max(Math.ceil(dt * 0.4), Math.ceil(backlog * (1 - Math.exp(-dt / 70)))));
     const space = accumulated.slice(next).search(/\s/); // end on a whole word
     if (space > 0 && space < 24) next += space;
     revealed = next;
