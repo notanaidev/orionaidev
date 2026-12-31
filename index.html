@@ -165,7 +165,8 @@ svg{display:block}
   transition:width .25s var(--ease),min-width .25s var(--ease),transform .25s var(--ease);
   overflow:hidden;flex-shrink:0;z-index:6;
 }
-.sidebar-header{display:flex;align-items:center;gap:6px;margin-bottom:8px;flex-shrink:0}
+.sidebar-header{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.sidebar-header .sidebar-action{flex:1}
 .sidebar-footer{position:relative;margin-top:auto;padding-top:6px;flex-shrink:0}
 .icon-btn{width:32px;height:32px;border:0;border-radius:var(--r-ctl);background:none;color:var(--faint);display:grid;place-items:center;padding:0;flex-shrink:0}
 .icon-btn:hover{background:var(--hover);color:var(--text)}
@@ -176,7 +177,7 @@ svg{display:block}
   background:none;text-align:left;font-size:14px;font-weight:500;color:var(--muted);white-space:nowrap;flex-shrink:0;
 }
 .sidebar-action:hover{background:var(--hover);color:var(--text)}
-#newChat{background:var(--rigel);color:var(--rigel-ink);flex:1;padding:8px 10px}
+#newChat{background:var(--rigel);color:var(--rigel-ink);margin-top:6px;padding:8px 10px}
 #newChat:hover{background:var(--rigel-hover)}
 /* where you are */
 body[data-view=study] #studyBtn,body.private #privBtn{background:var(--hover-strong);color:var(--text)}
@@ -240,7 +241,7 @@ body[data-view=study] .ho.sel{background:none;color:var(--muted);font-weight:400
   .sidebar.collapsed .sidebar-search,.sidebar.collapsed .hist,.sidebar.collapsed .acct-text,.sidebar.collapsed .sidebar-user > .ti,
   .sidebar.collapsed .sidebar-action > span:not(.icon-wrap){display:none}
   .sidebar.collapsed .sidebar-header{flex-direction:column-reverse}
-  .sidebar.collapsed #newChat{flex:none}
+  .sidebar.collapsed .sidebar-header .sidebar-action{flex:none}
   .sidebar.collapsed .sidebar-action{justify-content:center;padding:9px 0}
   .sidebar.collapsed .sidebar-user{justify-content:center;padding:0}
   .sidebar.collapsed .acct-menu{right:auto;width:240px}
@@ -938,28 +939,28 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
 
   <aside id="sidebar" class="sidebar">
     <div class="sidebar-header">
-      <button class="sidebar-action" id="newChat" title="New chat">
-        <span class="icon-wrap">
-          <i class="ti ti-plus" aria-hidden="true"></i>
-        </span>
-        <span>New chat</span>
-      </button>
-      <button id="sidebarToggle" class="icon-btn" aria-label="Toggle sidebar">
-        <i class="ti ti-panel-left" aria-hidden="true"></i>
-      </button>
-    </div>
-
       <button class="sidebar-action" id="studyBtn" title="Study">
         <span class="icon-wrap">
           <i class="ti ti-graduation-cap" aria-hidden="true"></i>
         </span>
         <span>Study</span>
       </button>
+      <button id="sidebarToggle" class="icon-btn" aria-label="Toggle sidebar">
+        <i class="ti ti-panel-left" aria-hidden="true"></i>
+      </button>
+    </div>
+
       <button class="sidebar-action" id="privBtn" title="Private chat — not saved or remembered">
         <span class="icon-wrap">
           <i class="ti ti-lock" aria-hidden="true"></i>
         </span>
         <span>Private chat</span>
+      </button>
+      <button class="sidebar-action" id="newChat" title="New chat">
+        <span class="icon-wrap">
+          <i class="ti ti-plus" aria-hidden="true"></i>
+        </span>
+        <span>New chat</span>
       </button>
 
     <div class="sidebar-search">
