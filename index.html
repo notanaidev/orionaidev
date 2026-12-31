@@ -26,7 +26,7 @@
 /* =====================================================================
    Orion design system
    A near-black canvas with panels floating on it. The interface is quiet and
-   grey; colour comes from photographs of the nebulae in the constellation Orion.
+   grey, with white for the main action.
    Controls are set in Host Grotesk; page titles and Orion's replies in Newsreader.
    Green means one thing: something is live or private.
    ===================================================================== */
@@ -302,22 +302,6 @@ body.private .top-title{color:var(--betel)}
 .welcome h1{margin:0;font-family:var(--serif);font-size:42px;font-weight:400;letter-spacing:-.02em;line-height:1.1;max-width:24ch;text-wrap:balance}
 .welcome-sub{margin:10px 0 0;font-size:15px;color:var(--muted)}
 
-/* photographs of Orion's nebulae, pinned around the prompt where there is room */
-.sky{display:none}
-@media (min-width:1180px) and (min-height:720px){
-  body:not(.private,.shared) .main.empty .sky{display:block;position:absolute;inset:0;overflow:hidden;pointer-events:none}
-  .main.empty>:is(.chat,.cw){position:relative}
-  .sky img{position:absolute;display:block;object-fit:cover;border-radius:5px;box-shadow:0 14px 40px rgba(0,0,0,.45);animation:develop .9s var(--ease) both}
-  .sky img:nth-child(1){left:3%;top:10%;width:23%;aspect-ratio:3/2}
-  .sky img:nth-child(2){left:22.5%;top:21%;width:9%;aspect-ratio:1;animation-delay:.08s}
-  .sky img:nth-child(3){right:3%;top:9%;width:17%;aspect-ratio:4/5;animation-delay:.16s}
-  .sky img:nth-child(4){right:17.5%;top:7%;width:10%;aspect-ratio:5/4;animation-delay:.24s}
-  .sky img:nth-child(5){left:8%;bottom:-5%;width:17%;aspect-ratio:1;animation-delay:.12s}
-  .sky img:nth-child(6){right:9%;bottom:6%;width:21%;aspect-ratio:5/4;animation-delay:.2s}
-  .sky p{position:absolute;right:16px;bottom:12px;margin:0;font-size:12px;color:var(--faint)}
-}
-@keyframes develop{from{opacity:0;filter:brightness(2.2) blur(6px)}}
-
 .message{display:flex;margin-bottom:22px;animation:enter .2s var(--ease)}
 @keyframes enter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 .message.user{justify-content:flex-end;margin-bottom:14px}
@@ -411,7 +395,7 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 .private .composer:focus-within{box-shadow:0 0 0 4px var(--betel-soft)}
 #messageInput{width:100%;min-height:24px;max-height:200px;background:none;border:0;outline:0;padding:0 2px;resize:none;line-height:1.5;font-size:16px;color:var(--text)}
 #messageInput::placeholder{color:var(--faint)}
-.composer-bottom{display:flex;align-items:center;justify-content:space-between;margin-top:8px;gap:6px}
+.composer-bottom{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:12px -10px 0 -18px;padding:8px 10px 0;border-top:1px solid var(--line-strong)}
 .composer-left,.composer-right{display:flex;align-items:center;gap:4px}
 .composer-btn{width:34px;height:34px;border-radius:50%;border:0;background:none;color:var(--muted);display:grid;place-items:center;padding:0}
 .tool-label{display:none}
@@ -420,18 +404,6 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 #researchBtn[aria-pressed=true] .tool-label{display:inline}
 .composer-btn:hover{background:var(--hover-strong);color:var(--text)}
 .composer-btn.on{background:var(--betel);color:var(--bg)}
-/* a new chat: the tools stand beside the prompt as tiles */
-.main.empty .composer{width:min(780px,100%);display:grid;grid-template-columns:auto 1fr;gap:8px;padding:0;border:0;background:none;box-shadow:none}
-.main.empty .composer-bottom{display:contents}
-.main.empty .composer-left{grid-area:1/1;align-items:stretch;gap:8px}
-.main.empty #messageInput{grid-area:1/2;min-height:116px;padding:16px 18px 56px;border:1px solid var(--line);border-radius:var(--r-panel);background:var(--surface)}
-.main.empty #messageInput:focus{border-color:var(--focus)}
-.private .main.empty #messageInput{border-color:var(--betel)}
-.main.empty .composer-right{grid-area:1/2;place-self:end;padding:10px}
-.main.empty .composer-left .composer-btn{width:92px;height:auto;padding:13px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;border:1px dashed var(--line-strong);border-radius:var(--r-panel);background:var(--side);font-size:13.5px;font-weight:500}
-.main.empty .composer-left .composer-btn:hover{border-color:var(--focus);color:var(--text)}
-.main.empty .composer-left .composer-btn[aria-pressed=true]{border:1px solid var(--text);background:var(--raised);color:var(--text)}
-.main.empty .tool-label{display:inline}
 .fchip{display:inline-flex;align-items:center;gap:8px;max-width:240px;height:40px;padding:0 10px 0 12px;border:1px solid var(--line);border-radius:var(--r-field);background:var(--surface);font-size:13px;color:var(--text)}
 .fchip b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fchip small{color:var(--faint);flex-shrink:0}
@@ -709,10 +681,6 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
   .chat{padding:4px 16px 12px}
   .cw{padding:4px 10px calc(10px + env(safe-area-inset-bottom))}
   .welcome h1{font-size:32px}
-  .main.empty .composer{grid-template-columns:1fr}
-  .main.empty :is(#messageInput,.composer-right){grid-area:1/1}
-  .main.empty .composer-left{grid-area:2/1}
-  .main.empty .composer-left .composer-btn{flex:1;width:auto;height:46px;padding:0 12px;flex-direction:row;align-items:center;justify-content:center;gap:8px}
   .message.user .uwrap{max-width:88%}
   .message.ai .mc{font-size:17px}
   #studyView{padding:8px 16px 32px}
@@ -1028,16 +996,6 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
       </button>
     </header>
 
-    <div class="sky" aria-hidden="true">
-      <img src="sky/flame-nebula.webp" alt="" loading="lazy">
-      <img src="sky/m78.webp" alt="" loading="lazy">
-      <img src="sky/witch-head.webp" alt="" loading="lazy">
-      <img src="sky/monkey-head.webp" alt="" loading="lazy">
-      <img src="sky/barnard-30.webp" alt="" loading="lazy">
-      <img src="sky/orion-nebula.webp" alt="" loading="lazy">
-      <p>Nebulae in Orion. NASA/JPL-Caltech/UCLA</p>
-    </div>
-
     <section id="chatView" class="chat">
       <div id="messages" class="msgs"></div>
     </section>
@@ -1087,13 +1045,11 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
         <div class="composer-bottom">
           <div class="composer-left">
             <input type="file" id="file" accept="image/*,.pdf,.txt,.md,.csv,.json,.html,.htm,.css,.js,.ts,.jsx,.tsx,.py,.java,.c,.cpp,.cs,.go,.rs,.rb,.php,.sql,.xml,.yml,.yaml,.log" multiple hidden>
-            <button type="button" class="composer-btn" id="att" aria-label="Attach photo or file">
+            <button type="button" class="composer-btn" id="att" aria-label="Attach photo or file" title="Attach photo or file">
               <i class="ti ti-paperclip" aria-hidden="true"></i>
-              <span class="tool-label">File</span>
             </button>
             <button type="button" class="composer-btn" id="imgBtn" aria-pressed="false" aria-label="Image generation" title="Turn on image generation">
               <i class="ti ti-image" aria-hidden="true"></i>
-              <span class="tool-label">Image</span>
             </button>
             <button type="button" class="composer-btn" id="researchBtn" aria-pressed="false" aria-label="Deep Research" title="Turn on Deep Research">
               <i class="ti ti-globe" aria-hidden="true"></i>
