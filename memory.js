@@ -100,14 +100,15 @@ export async function buildMemoryContext({ db, complete, messages, chatId, msgIn
   const sections = [];
   const actions = [];
 
-  // 1. Saved long-term and project facts: small, so always included.
-  try {
-    const { data } = await db.from("memories").select("category,content,updated_at")
-      .in("category", ["long_term", "project"]).order("updated_at", { ascending: false }).limit(15);
-    if (data?.length) {
-      sections.push("## Saved facts about this user\n" + data.map(m => `- [${m.category === "project" ? "project" : "fact"}] ${m.content} (saved ${day(m.updated_at)})`).join("\n"));
-    }
-  } catch (e) { console.error("memory load:", e.message); }
+  // 1. Saved long-term and project facts: small, so always included. Loaded while the lookup below runs.
+  const facts = (async () => {
+    try {
+      const { data } = await db.from("memories").select("category,content,updated_at")
+        .in("category", ["long_term", "project"]).order("updated_at", { ascending: false }).limit(15);
+      if (data?.length) return "## Saved facts about this user\n" + data.map(m => `- [${m.category === "project" ? "project" : "fact"}] ${m.content} (saved ${day(m.updated_at)})`).join("\n");
+    } catch (e) { console.error("memory load:", e.message); }
+    return null;
+  })();
 
   // 2. Plan a lookup when the message hints at the past or a memory command;
   //    otherwise fall back to automatic recall with the message's own key words.
@@ -152,6 +153,8 @@ export async function buildMemoryContext({ db, complete, messages, chatId, msgIn
     info.searched = !auto;
     info.terms = plan.terms;
     try {
+      const memories = plan.terms.length ? db.rpc("search_memories", { p_terms: plan.terms, p_limit: 5 }).then(r => r) : null; // .then sends it now
+      memories?.catch(() => {}); // handled where it is awaited
       let picked = [];
       if (plan.terms.length) {
         const { data: hits } = await db.rpc("search_history", { p_terms: plan.terms, p_exclude_chat: chatId || null, p_limit: 20 });
@@ -199,7 +202,7 @@ export async function buildMemoryContext({ db, complete, messages, chatId, msgIn
 
       // Episodic memories that match the same terms.
       if (plan.terms.length) {
-        const { data: mems } = await db.rpc("search_memories", { p_terms: plan.terms, p_limit: 5 });
+        const { data: mems } = await memories;
         const extra = (mems || []).filter(m => m.score >= (auto ? AUTO_MIN_SCORE : MIN_SCORE) && !["long_term", "project"].includes(m.category));
         if (extra.length) sections.push("## Related saved memories\n" + extra.map(m => `- ${m.content} (saved ${day(m.updated_at)})`).join("\n"));
       }
@@ -214,6 +217,8 @@ export async function buildMemoryContext({ db, complete, messages, chatId, msgIn
     }
   }
 
+  const saved = await facts;
+  if (saved) sections.unshift(saved);
   if (actions.length) sections.push("## Memory actions taken this turn\n" + actions.join("\n"));
 
   const rules =
