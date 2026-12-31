@@ -165,7 +165,8 @@ svg{display:block}
   transition:width .25s var(--ease),min-width .25s var(--ease),transform .25s var(--ease);
   overflow:hidden;flex-shrink:0;z-index:6;
 }
-.sidebar-header{position:relative;display:flex;align-items:center;gap:4px;margin-bottom:10px;flex-shrink:0}
+.sidebar-header{display:flex;align-items:center;gap:6px;margin-bottom:8px;flex-shrink:0}
+.sidebar-footer{position:relative;margin-top:auto;padding-top:6px;flex-shrink:0}
 .icon-btn{width:32px;height:32px;border:0;border-radius:var(--r-ctl);background:none;color:var(--faint);display:grid;place-items:center;padding:0;flex-shrink:0}
 .icon-btn:hover{background:var(--hover);color:var(--text)}
 .icon-wrap{width:18px;flex:0 0 18px;display:grid;place-items:center}
@@ -175,7 +176,7 @@ svg{display:block}
   background:none;text-align:left;font-size:14px;font-weight:500;color:var(--muted);white-space:nowrap;flex-shrink:0;
 }
 .sidebar-action:hover{background:var(--hover);color:var(--text)}
-#newChat{background:var(--rigel);color:var(--rigel-ink);margin-bottom:8px;padding:8px 10px}
+#newChat{background:var(--rigel);color:var(--rigel-ink);flex:1;padding:8px 10px}
 #newChat:hover{background:var(--rigel-hover)}
 /* where you are */
 body[data-view=study] #studyBtn,body.private #privBtn{background:var(--hover-strong);color:var(--text)}
@@ -219,7 +220,7 @@ body[data-view=study] .ho.sel{background:none;color:var(--muted);font-weight:400
 .sidebar-item{display:flex;align-items:center;gap:11px;width:100%;padding:8px 10px;border:0;border-radius:8px;background:none;text-align:left;font-size:13.5px;font-weight:500;color:var(--muted);white-space:nowrap}
 .sidebar-item:hover{background:var(--hover);color:var(--text)}
 .sidebar-item:hover .icon-wrap{color:var(--text)}
-.sidebar-user{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:7px 8px;border:0;border-radius:11px;background:none;color:var(--text);text-align:left;white-space:nowrap;overflow:hidden}
+.sidebar-user{width:100%;display:flex;align-items:center;gap:10px;padding:7px 8px;border:0;border-radius:11px;background:none;color:var(--text);text-align:left;white-space:nowrap;overflow:hidden}
 .sidebar-user:hover,.sidebar-user[aria-expanded=true]{background:var(--hover)}
 .sidebar-user > .ti{width:14px;height:14px;color:var(--faint)}
 .acct-text{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
@@ -227,7 +228,7 @@ body[data-view=study] .ho.sel{background:none;color:var(--muted);font-weight:400
 .sidebar .av{width:34px;height:34px;flex:0 0 34px;border-radius:9px;background:#23404C;color:#fff}
 #who{font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #whoSub{font-size:12px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.acct-menu{position:absolute;left:0;right:0;top:calc(100% + 4px);padding:5px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);box-shadow:var(--float);animation:pop .12s var(--ease);z-index:5}
+.acct-menu{position:absolute;left:0;right:0;bottom:100%;padding:5px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);box-shadow:var(--float);animation:pop .12s var(--ease);z-index:5}
 .acct-menu hr{border:0;border-top:1px solid var(--line);margin:4px}
 .acct-menu .sidebar-item{color:var(--text);font-weight:400}
 .acct-mail{padding:7px 10px 6px;font-size:12px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -238,9 +239,10 @@ body[data-view=study] .ho.sel{background:none;color:var(--muted);font-weight:400
   .sidebar.collapsed{width:58px;min-width:58px;overflow:visible}
   .sidebar.collapsed .sidebar-search,.sidebar.collapsed .hist,.sidebar.collapsed .acct-text,.sidebar.collapsed .sidebar-user > .ti,
   .sidebar.collapsed .sidebar-action > span:not(.icon-wrap){display:none}
-  .sidebar.collapsed .sidebar-header{flex-direction:column}
+  .sidebar.collapsed .sidebar-header{flex-direction:column-reverse}
+  .sidebar.collapsed #newChat{flex:none}
   .sidebar.collapsed .sidebar-action{justify-content:center;padding:9px 0}
-  .sidebar.collapsed .sidebar-user{flex:none;padding:0}
+  .sidebar.collapsed .sidebar-user{justify-content:center;padding:0}
   .sidebar.collapsed .acct-menu{right:auto;width:240px}
 }
 .scrim{display:none}
@@ -395,7 +397,7 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 .private .composer:focus-within{box-shadow:0 0 0 4px var(--betel-soft)}
 #messageInput{width:100%;min-height:24px;max-height:200px;background:none;border:0;outline:0;padding:0 2px;resize:none;line-height:1.5;font-size:16px;color:var(--text)}
 #messageInput::placeholder{color:var(--faint)}
-.composer-bottom{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:12px -10px 0 -18px;padding:8px 10px 0;border-top:1px solid var(--line-strong)}
+.composer-bottom{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:10px 0 0 -8px}
 .composer-left,.composer-right{display:flex;align-items:center;gap:4px}
 .composer-btn{width:34px;height:34px;border-radius:50%;border:0;background:none;color:var(--muted);display:grid;place-items:center;padding:0}
 .tool-label{display:none}
@@ -936,29 +938,16 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
 
   <aside id="sidebar" class="sidebar">
     <div class="sidebar-header">
-      <div class="acct-menu" id="acctMenu" role="menu" hidden>
-        <div class="acct-mail" id="acctMail"></div>
-        <button class="sidebar-item" id="gear" role="menuitem"><span class="icon-wrap"><i class="ti ti-settings" aria-hidden="true"></i></span><span>Settings</span></button>
-        <button class="sidebar-item" id="themeQuick" role="menuitem"><span class="icon-wrap"><i class="ti ti-contrast" aria-hidden="true"></i></span><span id="themeQuickL">Theme</span></button>
-        <hr>
-        <button class="sidebar-item" id="out" role="menuitem"><span class="icon-wrap"><i class="ti ti-log-out" aria-hidden="true"></i></span><span id="outl">Sign out</span></button>
-      </div>
-      <button class="sidebar-user" id="acct" type="button" aria-haspopup="menu" aria-expanded="false" title="Account">
-        <div id="av" class="av">G</div>
-        <span class="acct-text"><span id="who">Guest</span><span id="whoSub">Free plan</span></span>
-        <i class="ti ti-chevrons-up-down" aria-hidden="true"></i>
+      <button class="sidebar-action" id="newChat" title="New chat">
+        <span class="icon-wrap">
+          <i class="ti ti-plus" aria-hidden="true"></i>
+        </span>
+        <span>New chat</span>
       </button>
       <button id="sidebarToggle" class="icon-btn" aria-label="Toggle sidebar">
         <i class="ti ti-panel-left" aria-hidden="true"></i>
       </button>
     </div>
-
-    <button class="sidebar-action" id="newChat" title="New chat">
-      <span class="icon-wrap">
-        <i class="ti ti-plus" aria-hidden="true"></i>
-      </span>
-      <span>New chat</span>
-    </button>
 
       <button class="sidebar-action" id="studyBtn" title="Study">
         <span class="icon-wrap">
@@ -979,6 +968,21 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
     </div>
 
     <div id="hist" class="hist"></div>
+
+    <div class="sidebar-footer">
+      <div class="acct-menu" id="acctMenu" role="menu" hidden>
+        <div class="acct-mail" id="acctMail"></div>
+        <button class="sidebar-item" id="gear" role="menuitem"><span class="icon-wrap"><i class="ti ti-settings" aria-hidden="true"></i></span><span>Settings</span></button>
+        <button class="sidebar-item" id="themeQuick" role="menuitem"><span class="icon-wrap"><i class="ti ti-contrast" aria-hidden="true"></i></span><span id="themeQuickL">Theme</span></button>
+        <hr>
+        <button class="sidebar-item" id="out" role="menuitem"><span class="icon-wrap"><i class="ti ti-log-out" aria-hidden="true"></i></span><span id="outl">Sign out</span></button>
+      </div>
+      <button class="sidebar-user" id="acct" type="button" aria-haspopup="menu" aria-expanded="false" title="Account">
+        <div id="av" class="av">G</div>
+        <span class="acct-text"><span id="who">Guest</span><span id="whoSub">Free plan</span></span>
+        <i class="ti ti-chevrons-up-down" aria-hidden="true"></i>
+      </button>
+    </div>
   </aside>
   <div class="scrim" id="scrim" aria-hidden="true"></div>
   <div class="row-menu" id="rowMenu" role="menu" hidden></div>
