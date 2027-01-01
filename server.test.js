@@ -164,6 +164,9 @@ test("code and essays go to the model with room for them, everything else to Aur
   const model = async content => { await chat([{ role: "user", content }]); return sent[0].body.model; };
   assert.equal(await model("write an essay about rivers"), "openai/gpt-oss-120b");
   assert.equal(await model("how do rivers form?"), "qwen/qwen3.8-27b");
+  refuse = json({ error: { message: "busy" } }, { status: 429 });
+  await chat([{ role: "user", content: "Write a short title" }], { max_tokens: 300 }); // small jobs don't use up Auren's day
+  assert.deepEqual(sent.map(s => s.body.model), ["openai/gpt-oss-20b", "openai/gpt-oss-120b"]);
 });
 
 test("each message gets the short prompt first and only the rules it calls for", async () => {

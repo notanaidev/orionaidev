@@ -36,7 +36,7 @@ const speechifyVoice = process.env.SPEECHIFY_VOICE || "chase"; // young American
 // `long` is for code, essays and reports: Groq's free plan stops Auren after 1,000 tokens (about 750 words) a minute, so gpt-oss-120b writes those.
 // `coding` adds the free coding model; `bigCode` puts OpenRouter first, for code too long for Groq.
 function providers(hasImages, small = false, long = false, coding = false, bigCode = false) {
-  const groqModels = small ? ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
+  const groqModels = small ? ["openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b"] // Auren last: Groq allows each model 100 requests a day
     : hasImages ? ["qwen/qwen3.8-27b"] // the only Groq model that reads images
     : long ? ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
     : ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"];
