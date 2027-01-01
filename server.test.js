@@ -28,7 +28,7 @@ globalThis.fetch = async (input, init) => {
   sent.push({ url, body });
   if (parts.length) return wait(20, parts.shift());
   if (refuse) { const r = refuse; refuse = null; return wait(20, r); }
-  return wait(MODEL, new Response('data: {"choices":[{"delta":{"content":"Hello there"}}]}\n\ndata: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'));
+  return wait(MODEL, new Response('data: {"choices":[{"delta":{"content":"Hello there "}}]}\n\ndata: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'));
 };
 process.env.POLLINATIONS_API_KEY = process.env.SPEECHIFY_API_KEY = "k";
 const { server } = await import("./server.js");
@@ -164,6 +164,9 @@ test("code and essays go to the model with room for them, everything else to Aur
   const model = async content => { await chat([{ role: "user", content }]); return sent[0].body.model; };
   assert.equal(await model("write an essay about rivers"), "openai/gpt-oss-120b");
   assert.equal(await model("how do rivers form?"), "qwen/qwen3.8-27b");
+  refuse = json({ error: { message: "busy" } }, { status: 429 });
+  await chat([{ role: "user", content: "Write a short title" }], { max_tokens: 300 }); // small jobs don't use up Auren's day
+  assert.deepEqual(sent.map(s => s.body.model), ["openai/gpt-oss-20b", "openai/gpt-oss-120b"]);
 });
 
 test("each message gets the short prompt first and only the rules it calls for", async () => {
@@ -250,6 +253,21 @@ test("code cut off by a length limit is carried on by the free coding model as o
   assert.equal(sent[1].body.max_tokens, 16000);
   assert.equal(sent[1].body.messages.at(-2).content, "```html\n<p>one</p>\n");
   assert.match(r.text, /\[DONE\]/);
+});
+
+test("Auren is never asked for more than Groq lets it write, and a longer answer is carried on with the same search results", async () => {
+  const budget = async (content, extra) => { await chat([{ role: "user", content }], extra); return [sent[0].body.model, sent[0].body.max_tokens]; };
+  assert.deepEqual(await budget("how do rivers form?"), ["qwen/qwen3.8-27b", 600]);
+  assert.deepEqual(await budget("solve 3x + 2 = 11"), ["qwen/qwen3.8-27b", 1000]);
+  assert.deepEqual(await budget([{ type: "text", text: "what is this" }, photo]), ["qwen/qwen3.8-27b", 1000]);
+  parts.push(part("The captain is Da", "length"), part("Dani, since May."));
+  const r = await chat([{ role: "user", content: "who is the captain of Real Madrid today" }]);
+  assert.equal(said(r), "The captain is Dani, since May.");
+  assert.deepEqual(sent.map(s => s.body.model), ["qwen/qwen3.8-27b", "openai/gpt-oss-120b"]);
+  assert.match(notes(), /Fresh fact/);
+  parts.push(part("A cat on a ma", "length"));
+  assert.match(said(await chat([{ role: "user", content: [{ type: "text", text: "what is this" }, photo] }])), /^A cat on a\s+This reply was cut off.*Continue the answer/);
+  assert.equal(sent.length, 1);
 });
 
 test("code that no model can carry on ends with a closed block and a way to continue", async () => {
