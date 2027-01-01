@@ -144,8 +144,10 @@ export const isAdvice = text => ADVICE.test(text);
 const SMALL_TALK = /^\W*(?:(?:hey+|hi+|hello|yo+|sup|wsp|wassup|what'?s up|how are you|how'?s it going|good (?:morning|afternoon|evening|night)|thanks?|thank you|thx|ty|ok(?:ay)?|cool|nice|great|lol|lmao|bye|goodbye|see you|hola|gracias|bonjour|salut|merci|hallo|danke|ciao|grazie|olá|obrigad[oa]|orion|there|so much|a lot|bro|man)\W*)+$/i;
 const FOLLOW_UPS = 'If useful, end with one short question offering up to 3 next steps, each a link that starts with #ask and holds the message the user would send, exactly like [Add sound](#ask "Add sound effects to it").';
 
+const VOICE = "This is a spoken conversation: reply in a few short, natural sentences with no lists, tables, symbols or links. Code is shown on screen, not read out.";
+
 // The lines for this message. `messages` are {role, text}; `search`: whether results are attached is only known later, so RESULTS_RULE goes with them.
-export function rulesFor(messages, { lang, followUps = false, photo = false, research = false } = {}) {
+export function rulesFor(messages, { lang, followUps = false, photo = false, research = false, voice = false } = {}) {
   const text = messages.filter(m => m.role === "user").at(-1)?.text || "";
   const settings = messages.filter(m => m.role === "system").map(m => m.text).join("\n");
   const coding = !photo && !research && isCoding(text), maths = isMaths(text), advice = !coding && isAdvice(text);
@@ -155,8 +157,9 @@ export function rulesFor(messages, { lang, followUps = false, photo = false, res
     quick && !settings.includes("Give thorough, detailed answers") ? "Answer in one or two sentences." : "", // the user's own reply length wins
     !coding ? "" : isBuild(text) ? "Give complete, working code. Put a web page, game or app in one HTML file." // the live preview shows one file
       : "Give complete, working code. Say what caused any bug.",
-    maths && !coding ? "Write maths in LaTeX." : "",
+    voice ? VOICE : "",
+    maths && !coding && !voice ? "Write maths in LaTeX." : "",
     advice ? "Give general information and suggest a professional if the stakes are high." : "",
-    followUps && !quick && !research && !SMALL_TALK.test(text) ? FOLLOW_UPS : ""
+    followUps && !voice && !quick && !research && !SMALL_TALK.test(text) ? FOLLOW_UPS : ""
   ].filter(Boolean).join("\n");
 }

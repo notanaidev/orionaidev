@@ -145,3 +145,23 @@ test("each message gets the short prompt first and only the rules it calls for",
   await chat([{ role: "system", content: "Reply with JSON" }, { role: "user", content: "x" }], { json: true });
   assert.doesNotMatch(notes(), /You are Orion/);
 });
+
+test("voice: the second Whisper model steps in, silence comes back empty, and bad sound is refused", async () => {
+  const say = (type = "audio/mp4") => fetch(`http://127.0.0.1:${server.address().port}/api/transcribe`, { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": type }, body: "sound" });
+  const real = globalThis.fetch, used = [];
+  let replies = [];
+  globalThis.fetch = (input, init) => {
+    if (!/transcriptions/.test(String(input))) return real(input, init);
+    used.push([init.body.get("model"), init.body.get("file").name]);
+    return Promise.resolve(replies.shift());
+  };
+  try {
+    replies = [json({}, { status: 429 }), json({ text: "x", segments: [{ text: " Hello", no_speech_prob: 0.01 }, { text: " Thank you.", no_speech_prob: 0.9 }] })];
+    assert.deepEqual(await (await say()).json(), { text: "Hello" });
+    assert.deepEqual(used, [["whisper-large-v3-turbo", "voice.mp4"], ["whisper-large-v3", "voice.mp4"]]);
+    replies = [json({}, { status: 429 }), json({}, { status: 429 })];
+    assert.equal((await say()).status, 429);
+    assert.equal((await say("audio/x-evil")).status, 400);
+    assert.equal((await say("text/plain")).status, 400);
+  } finally { globalThis.fetch = real; }
+});

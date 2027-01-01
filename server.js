@@ -527,6 +527,37 @@ app.post("/api/speech", requireUser, async (req, res) => {
   }
 });
 
+// Voice mode: turns what someone said into text with Groq's Whisper.
+// shortcut: the only cap is Groq's own (the free plan allows about 100 a day per model, shared by everyone); add a daily count per person when more people use voice.
+app.post("/api/transcribe", requireUser, express.raw({ type: "audio/*", limit: "5mb" }), async (req, res) => {
+  if (req.user.is_anonymous) return res.status(403).json({ error: "Sign in to use voice mode." });
+  if (!groqApiKey) return res.status(503).json({ error: "Voice mode isn't available right now." });
+  const type = req.get("content-type")?.match(/^audio\/(mp4|webm|ogg|wav)\b/)?.[1]; // Groq goes by the file's ending
+  if (!type || !req.body?.length) return res.status(400).json({ error: "There was no sound to listen to." });
+  let busy = false;
+  for (const model of ["whisper-large-v3-turbo", "whisper-large-v3"]) { // each has its own limits
+    try {
+      const form = new FormData();
+      form.append("file", new Blob([req.body], { type: "audio/" + type }), "voice." + type);
+      form.append("model", model);
+      form.append("response_format", "verbose_json");
+      const r = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+        method: "POST", signal: AbortSignal.timeout(20000), headers: { Authorization: `Bearer ${groqApiKey}` }, body: form
+      });
+      if (!r.ok) {
+        busy ||= r.status === 429;
+        console.error("transcribe error", model, r.status, (await r.text()).slice(0, 200));
+        continue;
+      }
+      const data = await r.json();
+      // Whisper makes up words ("Thank you.") for silence; it marks those parts as probably not speech.
+      const text = Array.isArray(data.segments) ? data.segments.filter(s => !(s.no_speech_prob > 0.6)).map(s => s.text).join("") : data.text;
+      return res.json({ text: String(text || "").trim() });
+    } catch (e) { console.error("transcribe failed:", model, e.message); }
+  }
+  res.status(busy ? 429 : 502).json({ error: busy ? "Voice mode has reached its limit for now. Try again in a while, or type instead." : "Orion couldn't hear that." });
+});
+
 const LOCATION_PROBLEMS = {
   __proto__: null, // the key comes from the request
   off: "they can turn on location under Settings → Data & privacy.",
@@ -680,7 +711,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
 
   // Coding and long-form asks (LONG_RE) get room for a whole file or essay, within Groq's 8k tokens a minute.
   // Only the rules this message calls for, worked out by code (rules.js).
-  const rules = small || plain ? "" : rulesFor(asked.map(m => ({ role: m.role, text: textOf(m) })), { lang: req.body?.lang, followUps: req.body?.followups === true, photo: hasImages, research });
+  const rules = small || plain ? "" : rulesFor(asked.map(m => ({ role: m.role, text: textOf(m) })), { lang: req.body?.lang, followUps: req.body?.followups === true, photo: hasImages, research, voice: req.body?.voice === true });
   if (rules) messages.splice(messages.length - 1, 0, { role: "system", content: rules });
   const hard = !coding && !small && !plain && !research && isHard(lastText);
   // Qwen answers at once unless asked to think, so it only thinks about hard questions. OpenRouter has its own setting (see providers).

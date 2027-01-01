@@ -107,6 +107,7 @@ svg{display:block}
 .ti-log-out{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m16 17 5-5-5-5'/%3E %3Cpath d='M21 12H9'/%3E %3Cpath d='M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4'/%3E%3C/svg%3E")}
 .ti-map-pin{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0'/%3E %3Ccircle cx='12' cy='10' r='3'/%3E%3C/svg%3E")}
 .ti-menu{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h16'/%3E %3Cpath d='M4 12h16'/%3E %3Cpath d='M4 19h16'/%3E%3C/svg%3E")}
+.ti-audio-lines{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 10v3'/%3E %3Cpath d='M6 6v11'/%3E %3Cpath d='M10 3v18'/%3E %3Cpath d='M14 8v7'/%3E %3Cpath d='M18 5v13'/%3E %3Cpath d='M22 10v3'/%3E%3C/svg%3E")}
 .ti-mic{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19v3'/%3E %3Cpath d='M19 10v2a7 7 0 0 1-14 0v-2'/%3E %3Crect x='9' y='2' width='6' height='13' rx='3'/%3E%3C/svg%3E")}
 .ti-palette{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z'/%3E %3Ccircle cx='13.5' cy='6.5' r='.5' fill='currentColor'/%3E %3Ccircle cx='17.5' cy='10.5' r='.5' fill='currentColor'/%3E %3Ccircle cx='6.5' cy='12.5' r='.5' fill='currentColor'/%3E %3Ccircle cx='8.5' cy='7.5' r='.5' fill='currentColor'/%3E%3C/svg%3E")}
 .ti-panel-left{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E %3Cpath d='M9 3v18'/%3E%3C/svg%3E")}
@@ -399,6 +400,20 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 #researchBtn[aria-pressed=true] .tool-label{display:inline}
 .composer-btn:hover{background:var(--hover-strong);color:var(--text)}
 .composer-btn.on{background:var(--betel);color:var(--bg)}
+/* voice mode takes the prompt box's place, so the chat stays readable above it */
+.voice-bar{width:min(var(--chat-w),100%);margin:0 auto;display:flex;align-items:center;gap:14px;padding:12px 12px 12px 14px;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-composer)}
+.voice-orb{position:relative;flex:none;width:56px;height:56px;border:0;border-radius:50%;background:var(--raised);display:grid;place-items:center;padding:0}
+.voice-orb::before{content:'';position:absolute;inset:0;border-radius:50%;background:var(--betel);opacity:0;transform:scale(calc(1 + var(--lvl,0)*.35));transition:transform .1s linear,opacity .2s}
+.voice-orb::after{content:'';position:relative;width:26px;height:26px;background:var(--logo) center/contain no-repeat}
+.voice-bar[data-state=listening] .voice-orb::before{opacity:.35}
+.voice-bar[data-state=thinking] .voice-orb::after{animation:voice-turn 1.6s linear infinite}
+.voice-bar[data-state=speaking] .voice-orb::after{animation:voice-beat .9s ease-in-out infinite alternate}
+@keyframes voice-turn{to{transform:rotate(360deg)}}
+@keyframes voice-beat{to{transform:scale(1.25)}}
+#voiceEnd{display:grid}
+.voice-text{flex:1;min-width:0}
+.voice-text b{display:block;font-size:16px;font-weight:500}
+.voice-text span{color:var(--muted);font-size:13.5px}
 .fchip{display:inline-flex;align-items:center;gap:8px;max-width:240px;height:40px;padding:0 10px 0 12px;border:1px solid var(--line);border-radius:var(--r-field);background:var(--surface);font-size:13px;color:var(--text)}
 .fchip b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fchip small{color:var(--faint);flex-shrink:0}
@@ -1052,11 +1067,20 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
             <button type="button" class="composer-btn" id="mic" aria-label="Dictate">
               <i class="ti ti-mic" aria-hidden="true"></i>
             </button>
+            <button type="button" class="composer-btn" id="voiceBtn" aria-label="Voice mode" title="Talk with Orion">
+              <i class="ti ti-audio-lines" aria-hidden="true"></i>
+            </button>
             <button type="button" class="send-btn" id="sendButton" aria-label="Send">
               <i class="ti ti-arrow-up" aria-hidden="true"></i>
             </button>
           </div>
         </div>
+      </div>
+
+      <div class="voice-bar" id="voiceBar" role="group" aria-label="Voice mode" hidden>
+        <button type="button" class="voice-orb" id="voiceOrb"></button>
+        <div class="voice-text" role="status"><b id="voiceState"></b><span id="voiceHint"></span></div>
+        <button type="button" class="topbar-btn" id="voiceEnd" aria-label="End voice mode" title="End voice mode"><i class="ti ti-x" aria-hidden="true"></i></button>
       </div>
 
       <p class="note" id="composerNote">Orion can make mistakes. Check important info.</p>
@@ -2909,10 +2933,17 @@ let recognition = null;
 let listening = false;
 let speakingButton = null;
 
-const cleanForSpeech = text => text
+// What's left is what a person would say: no code, tables, sources, follow-up links or web addresses.
+const cleanForSpeech = text => stripMemoryTags(text)
   .replace(IMAGE_TAG, ' ')
   .replace(/```[\s\S]*?(?:```|$)/g, ' ')
+  .replace(/^\s*\|.*$/gm, ' ')
+  .replace(/^.*\]\(#ask[^\n]*$/gm, ' ')
+  .replace(/^[\s*_#>-]*(sources?|fuentes?|quellen?|fonti?|fontes?)\b[\s*_]*:[\s\S]*$/im, ' ')
+  .replace(/!?\[([^\]]*)\]\([^)\s]*(?:\s+"[^"]*")?\)/g, '$1')
+  .replace(/<?https?:\/\/[^\s>)]+>?/g, ' ')
   .replace(/`([^`]+)`/g, '$1')
+  .replace(/\\[()[\]]|\$(?!\d)/g, ' ')
   .replace(/[*_#>|~]+/g, '')
   .replace(/\s+/g, ' ')
   .trim();
@@ -2963,6 +2994,7 @@ async function speak(text, button) {
   const wasSpeaking = button === speakingButton;
   stopSpeaking();
   if (wasSpeaking) return;
+  stopVoice();
 
   const clean = cleanForSpeech(text);
   const lang = speechLang(clean);
@@ -3060,6 +3092,253 @@ function toggleMic() {
   }
   listening = true;
   $('mic').classList.add('on');
+}
+
+// ---------- Voice mode: listen, send, speak the reply, listen again ----------
+// Records and sends the sound to the backend: on iPads the browser's own speech recognition goes deaf once a page has
+// played audio (WebKit bug 321436). Everything is played through one AudioContext, unlocked by the tap that starts this.
+let voice = null; // { state, ctx, stream, analyser, turn, ... } while voice mode is on; `turn` goes up whenever it moves on
+
+const VOICE_HINTS = {
+  starting: ['Starting', 'Allow the microphone if asked', 'Starting'],
+  listening: ['Listening', 'Just talk. Orion answers when you pause', 'Send now'],
+  thinking: ['Thinking', 'Tap the circle to stop', 'Stop'],
+  speaking: ['Speaking', 'Tap the circle to interrupt', 'Interrupt'],
+  paused: ['Paused', 'Tap the circle to talk', 'Talk']
+};
+function paintVoice(v, state, problem) {
+  v.state = state;
+  const [title, hint, action] = VOICE_HINTS[state];
+  $('voiceBar').dataset.state = state;
+  $('voiceState').textContent = title;
+  $('voiceHint').textContent = problem || hint;
+  $('voiceOrb').setAttribute('aria-label', action);
+  $('voiceOrb').style.setProperty('--lvl', 0);
+}
+
+async function startVoice() {
+  if (voice) return;
+  if (user.guest) return openAuth(); // the free plan has few transcriptions a day
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder || !AC) return alert('Voice mode is not supported in this browser.');
+  stopSpeaking();
+  if (listening) recognition.stop();
+  if (editingIndex !== null) cancelEdit();
+  const v = voice = { ctx: new AC(), turn: 0, idle: 0, draft: $('messageInput').value };
+  v.ctx.resume();
+  synth?.speak(new SpeechSynthesisUtterance('')); // lets the backup voice speak later without a tap
+  document.querySelector('.composer').hidden = true;
+  $('voiceBar').hidden = false;
+  paintVoice(v, 'starting');
+  $('voiceOrb').focus();
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    if (voice !== v) return stream.getTracks().forEach(t => t.stop());
+    v.stream = stream;
+    v.analyser = v.ctx.createAnalyser();
+    v.ctx.createMediaStreamSource(stream).connect(v.analyser);
+  } catch (err) {
+    if (voice === v) paintVoice(v, 'paused', err.name === 'NotAllowedError' ? 'The microphone is blocked. Allow it for Orion in your browser settings, then tap the circle' : 'No microphone found. Tap the circle to try again');
+    return;
+  }
+  navigator.wakeLock?.request('screen').then(lock => { if (voice === v) v.lock = lock; else lock.release(); }).catch(() => {});
+  voiceListen(v);
+}
+
+function voiceQuiet(v) { // moves on from whatever it was doing
+  v.turn++;
+  clearInterval(v.timer);
+  if (v.recorder?.state === 'recording') v.recorder.stop();
+  v.stopSound?.();
+  v.stopSound = null;
+  v.stream?.getTracks().forEach(t => { t.enabled = false; }); // the mic only hears during "Listening"
+}
+
+function stopVoice() {
+  const v = voice;
+  if (!v) return;
+  voice = null;
+  voiceQuiet(v);
+  v.stream?.getTracks().forEach(t => t.stop());
+  v.ctx.close().catch(() => {});
+  v.lock?.release().catch(() => {});
+  $('voiceBar').hidden = true;
+  document.querySelector('.composer').hidden = false;
+  if (!$('messageInput').value) $('messageInput').value = v.draft;
+  growInput();
+}
+
+function pauseVoice(v, problem) {
+  voiceQuiet(v);
+  paintVoice(v, 'paused', problem);
+}
+
+function voiceTap() {
+  const v = voice;
+  if (!v || v.state === 'starting') return;
+  if (!v.stream) { stopVoice(); return startVoice(); }
+  if (v.state === 'listening') return v.finish();
+  if (ctrl) ctrl.abort();
+  v.idle = 0;
+  voiceListen(v);
+}
+
+function voiceListen(v) {
+  voiceQuiet(v);
+  const turn = v.turn;
+  v.stream.getTracks().forEach(t => { t.enabled = true; });
+  v.ctx.resume();
+  paintVoice(v, 'listening');
+  const parts = [];
+  const recorder = v.recorder = new MediaRecorder(v.stream);
+  let sendIt = false;
+  recorder.ondataavailable = e => parts.push(e.data);
+  recorder.onstop = () => { if (sendIt && v.turn === turn && voice === v) voiceHeard(v, new Blob(parts, { type: recorder.mimeType })); };
+  recorder.start();
+
+  // Loudness against the room's own noise, which is followed down at once and up slowly, so a fan doesn't count as talking.
+  const wave = new Float32Array(v.analyser.fftSize);
+  let floor = 0.004, loud = 0, heard = 0, quietAt = 0, last = performance.now();
+  const started = last;
+  v.finish = () => {
+    if (heard < 250 || sendIt) return;
+    clearInterval(v.timer);
+    sendIt = true;
+    recorder.stop();
+  };
+  v.timer = setInterval(() => {
+    const now = performance.now(), dt = now - last;
+    last = now;
+    v.analyser.getFloatTimeDomainData(wave);
+    const level = Math.sqrt(wave.reduce((n, x) => n + x * x, 0) / wave.length);
+    floor = Math.max(0.002, Math.min(level, floor * 1.01));
+    const talking = level > Math.max(0.01, floor * 2.5);
+    $('voiceOrb').style.setProperty('--lvl', Math.min(1, level * 8).toFixed(2));
+    loud = talking ? loud + dt : 0;
+    if (talking) { heard += dt; quietAt = now; }
+    if (heard >= 250 && (now - quietAt > 1200 || now - started > 60000)) return v.finish();
+    if (heard >= 250 || loud) return;
+    if (now - started > 10000) { // drop the silence, so it isn't sent along with the question
+      v.idle += now - started;
+      if (v.idle > 50000) pauseVoice(v, 'Orion stopped listening. Tap the circle to talk');
+      else voiceListen(v);
+    }
+  }, 50);
+}
+
+async function voiceHeard(v, sound) {
+  voiceQuiet(v);
+  const turn = v.turn, mine = () => voice === v && v.turn === turn;
+  paintVoice(v, 'thinking');
+  let text = '', problem = '';
+  try {
+    const token = await backendToken();
+    const res = await apiFetch(CFG.API.replace(/\/chat$/, '/transcribe'), {
+      method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': sound.type.split(';')[0] || 'audio/mp4' }, body: sound
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) text = String(data.text || '').trim();
+    else problem = data.error || 'Orion couldn’t hear that';
+  } catch { problem = 'Orion couldn’t be reached'; }
+  while (mine() && ctrl) await new Promise(r => setTimeout(r, 50)); // an earlier reply is still stopping
+  if (!mine()) return;
+  if (problem) return pauseVoice(v, problem.replace(/\.$/, '') + '. Tap the circle to try again');
+  if (!text) return voiceListen(v);
+  v.idle = 0;
+  v.said = text;
+  $('messageInput').value = text;
+  await send();
+  if (mine()) voiceListen(v); // it wasn't sent
+}
+
+// Called by send(): the reply that's starting gets spoken as it is written. send() fills in `text` and `done`.
+function voiceReply() {
+  const v = voice;
+  if (!v?.stream) return null;
+  voiceQuiet(v);
+  paintVoice(v, 'thinking');
+  const reply = { text: '', done: false };
+  voiceSpeak(v, reply);
+  return reply;
+}
+
+// Where the next piece to say ends: the last finished sentence within reach that doesn't cut a link, tag or code block in half.
+function spokenCut(text, from, done) {
+  const rest = text.slice(from);
+  if (done && rest.length <= 600) return text.length;
+  let cut = 0;
+  for (const m of rest.matchAll(/[.!?…]+["'”’)*_]*\s+|[。！？]|\n+/g)) {
+    const end = m.index + m[0].length, piece = rest.slice(0, end);
+    if (cut && end > 600) break;
+    if (/(^|\s)(\d+|[A-Z]|Dr|Mr|Mrs|Ms|St|vs|e\.g|i\.e)\.\s+$/.test(piece)) continue;
+    if ((piece.match(/```/g) || []).length % 2 || /\[[^\]]*$|\]\([^)]*$|<[a-z][^>]*$/i.test(piece)) continue;
+    if (/<(image|remember|think)\b(?![\s\S]*<\/\1>)/i.test(piece)) continue;
+    cut = end;
+  }
+  return from + (cut || (done ? rest.length : 0));
+}
+
+async function voiceSpeak(v, reply) {
+  const turn = v.turn, mine = () => voice === v && v.turn === turn;
+  let at = 0, over = false;
+  const next = async () => {
+    while (mine() && !over) {
+      const cut = spokenCut(reply.text, at, reply.done);
+      if (cut > at) {
+        const piece = reply.text.slice(at, cut);
+        const words = cleanForSpeech(piece);
+        over = /^[\s*_#>-]*(sources?|fuentes?|quellen?|fonti?|fontes?)\b[\s*_]*:/im.test(piece); // only links follow
+        at = cut;
+        if (/[\p{L}\p{N}]/u.test(words)) {
+          const lang = speechLang(cleanForSpeech(reply.text)) || speechLang(v.said || '');
+          return { words, lang, sound: await voiceSound(v, words, lang) };
+        }
+      } else if (reply.done) return null;
+      else await new Promise(r => setTimeout(r, 50));
+    }
+    return null;
+  };
+  let piece = await next();
+  while (piece && mine()) {
+    paintVoice(v, 'speaking');
+    const coming = next(); // the next piece is fetched while this one plays
+    await playVoice(v, piece);
+    piece = await coming;
+  }
+  while (mine() && !reply.done) await new Promise(r => setTimeout(r, 50));
+  if (mine()) await new Promise(r => setTimeout(r, 250)); // the speaker's last sound fades before the mic opens
+  if (mine()) voiceListen(v);
+}
+
+async function voiceSound(v, text, lang) { // null: the browser's own voice says it
+  if (!speechViaBackend) return null;
+  try {
+    const res = await apiFetch(CFG.API.replace(/\/chat$/, '/speech'), {
+      method: 'POST', headers: { Authorization: 'Bearer ' + await backendToken(), 'Content-Type': 'application/json' }, body: JSON.stringify({ text, lang })
+    });
+    if (res.status === 501) speechViaBackend = false;
+    return res.ok ? await v.ctx.decodeAudioData(await res.arrayBuffer()) : null;
+  } catch { return null; }
+}
+
+function playVoice(v, { words, lang, sound }) {
+  return new Promise(resolve => {
+    if (sound) {
+      const source = v.ctx.createBufferSource();
+      source.buffer = sound;
+      source.connect(v.ctx.destination);
+      source.onended = resolve;
+      v.stopSound = () => source.stop();
+      v.ctx.resume();
+      source.start();
+    } else if (synth) {
+      const utterance = v.utterance = new SpeechSynthesisUtterance(words); // kept, or some browsers drop it before it ends
+      if (lang) utterance.lang = lang;
+      utterance.onend = utterance.onerror = resolve;
+      v.stopSound = () => { synth.cancel(); resolve(); };
+      synth.speak(utterance);
+    } else resolve();
+  });
 }
 
 function growInput() {
@@ -3508,6 +3787,7 @@ async function send(regenIndex = null) {
   }
 
   const wasGuest = user.guest;
+  const spoken = voiceReply(); // null unless voice mode is on
 
   const edited = chat.messages.at(-1);
 
@@ -3611,6 +3891,7 @@ async function send(regenIndex = null) {
           }
           accumulated += delta;
           target._raw = accumulated;
+          if (spoken) spoken.text = accumulated;
           if (!frame) frame = requestAnimationFrame(paint); // at most one render per screen frame
         },
         ctrl.signal,
@@ -3623,6 +3904,7 @@ async function send(regenIndex = null) {
             read_links: true,
             lang: navigator.language || undefined,
             followups: prefs.followups !== false,
+            voice: !!spoken || undefined,
             research: research || undefined,
             ...place
           },
@@ -3697,6 +3979,11 @@ async function send(regenIndex = null) {
       }
     }
 
+    if (spoken) {
+      if (failure) spoken.text += '\n' + failure.replace(/^Request failed: /, '');
+      spoken.done = true;
+    }
+
     // Let the smooth reveal finish (at most a second) before the final render.
     if (frame && revealed < accumulated.length) await Promise.race([new Promise(r => { revealDone = r; }), new Promise(r => setTimeout(r, 1000))]);
     cancelAnimationFrame(frame);
@@ -3732,6 +4019,7 @@ async function send(regenIndex = null) {
       target._act.querySelector('.regen').dataset.index = chat.messages.length - 1;
     }
   } finally { // whatever went wrong above, Orion must be able to send again
+    if (spoken) spoken.done = true;
     clearInterval(ticker);
     cancelAnimationFrame(frame);
     msgEl.classList.remove('gen');
@@ -4321,6 +4609,7 @@ function wireDragDrop() {
 
 function showView(view) {
   view = ['study', 'project'].includes(view) ? view : 'chat';
+  if (view !== 'chat') stopVoice();
   if (document.body.dataset.view === 'project' && view !== 'project') dropIfEmpty(openProjectId);
   const isStudy = view === 'study';
   document.body.dataset.view = view;
@@ -4597,6 +4886,10 @@ function wire() {
   });
 
   click('mic', toggleMic);
+  click('voiceBtn', startVoice);
+  click('voiceOrb', voiceTap);
+  click('voiceEnd', () => { if (ctrl) ctrl.abort(); stopVoice(); $('messageInput').focus(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopVoice(); }); // never listens in the background
   click('shareBtn', openShare);
   click('shareClose', () => { $('shareModal').hidden = true; });
   click('shareStop', stopSharing);

@@ -14,9 +14,12 @@ after(() => browser?.close());
 const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
 const at = "2026-12-01T10:00:00+00:00";
 const libs = process.env.ORION_LIBS;
+const beep = Buffer.alloc(44 + 4000, 128); // a quarter of a second of 8-bit silence
+beep.write("RIFF", 0); beep.writeUInt32LE(36 + 4000, 4); beep.write("WAVEfmt ", 8); beep.writeUInt32LE(16, 16); beep.writeUInt16LE(1, 20); beep.writeUInt16LE(1, 22);
+beep.writeUInt32LE(16000, 24); beep.writeUInt32LE(16000, 28); beep.writeUInt16LE(1, 32); beep.writeUInt16LE(8, 34); beep.write("data", 36); beep.writeUInt32LE(4000, 40);
 
 // `db` is the fake server: its chats, and what was asked of it. `reply` answers /api/chat.
-async function open({ chats = [], share = null, reply = null, failDelete = false, hold = null, guest = false } = {}) {
+async function open({ chats = [], share = null, reply = null, failDelete = false, hold = null, guest = false, said = "" } = {}) {
   const page = await browser.newPage();
   const db = { chats, log: [], errors: [] };
   page.on("dialog", d => d.accept());
@@ -45,6 +48,8 @@ async function open({ chats = [], share = null, reply = null, failDelete = false
       return json({}, method === "DELETE" && failDelete ? 500 : 201);
     }
     if (url.pathname.endsWith("/api/chat")) return reply ? route.fulfill({ headers: { ...cors, "content-type": "text/event-stream" }, body: `data: ${JSON.stringify({ choices: [{ delta: { content: reply } }] })}\n\ndata: [DONE]\n\n` }) : json({ error: "busy" }, 429);
+    if (url.pathname.endsWith("/api/transcribe")) return json({ text: said });
+    if (url.pathname.endsWith("/api/speech")) return route.fulfill({ headers: { ...cors, "content-type": "audio/wav" }, body: beep });
     if (url.pathname.endsWith("/api/image")) return route.fulfill({ headers: { ...cors, "content-type": "image/png" }, body: "png" });
     if (url.pathname.includes("/object/list/")) return json([]);
     if (/\/(rest|storage)\//.test(url.pathname)) return json([]);
@@ -220,4 +225,69 @@ test("study photos are shrunk and tiled, and a dropped text file is attached", {
     document.querySelector(".main").dispatchEvent(new DragEvent("drop", { dataTransfer: files, bubbles: true, cancelable: true }));
   });
   await page.waitForFunction(() => pendFiles[0]?.name === "a.txt");
+});
+
+// A microphone the test can talk into: talk(true) makes noise, talk(false) goes quiet.
+const fakeMic = page => page.evaluate(() => {
+  Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => {
+    const ctx = new AudioContext(), tone = ctx.createOscillator(), gain = ctx.createGain(), out = ctx.createMediaStreamDestination();
+    gain.gain.value = 0;
+    tone.connect(gain).connect(out);
+    tone.start();
+    window.talk = on => { gain.gain.value = on ? 0.3 : 0; };
+    return window.micStream = out.stream;
+  } } });
+});
+const voiceIs = (page, state) => page.waitForFunction(s => voice?.state === s, state, { polling: 20, timeout: 8000 });
+
+test("voice mode listens, sends what was said, speaks the reply and listens again", { skip }, async () => {
+  const { page, db } = await open({ chats: two(), said: "how are you", reply: "I'm well. See [NASA](https://nasa.gov). Ask me anything!" });
+  await fakeMic(page);
+  await page.locator("#voiceBtn").click();
+  await voiceIs(page, "listening");
+  assert.equal(await page.locator(".composer").isVisible(), false);
+  await page.evaluate(() => talk(true));
+  await page.waitForTimeout(700);
+  await page.evaluate(() => talk(false));
+  await voiceIs(page, "speaking");
+  assert.equal(await page.evaluate(() => micStream.getAudioTracks()[0].enabled), false); // it doesn't hear itself
+  await voiceIs(page, "listening");
+  assert.deepEqual(await contents(page), ["how are you", "I'm well. See [NASA](https://nasa.gov). Ask me anything!"]);
+  const chat = db.log.find(l => l.path.endsWith("/api/chat") && l.body.voice);
+  assert.ok(chat);
+  assert.equal(db.log.filter(l => l.path.endsWith("/api/speech")).map(l => l.body.text).join(" "), "I'm well. See NASA. Ask me anything!");
+  await page.locator("#voiceEnd").click();
+  assert.deepEqual(await page.evaluate(() => [voice, micStream.getAudioTracks()[0].readyState]), [null, "ended"]);
+  assert.ok(await page.locator("#messageInput").isVisible());
+  assert.deepEqual(db.errors, []);
+});
+
+test("voice mode: a tap interrupts, a failed reply is said aloud, a blocked mic is explained", { skip }, async () => {
+  const { page, db } = await open({ chats: two(), said: "hello" }); // the chat request is refused: "busy"
+  await fakeMic(page);
+  await page.locator("#voiceBtn").click();
+  await voiceIs(page, "listening");
+  await page.evaluate(() => { $("messageInput").value = "typed"; send(); });
+  await voiceIs(page, "speaking");
+  assert.equal(db.log.find(l => l.path.endsWith("/api/speech")).body.text, "busy");
+  await page.locator("#voiceOrb").click();
+  assert.equal(await page.evaluate(() => voice.state), "listening");
+  await page.evaluate(() => showView("study"));
+  assert.equal(await page.evaluate(() => voice), null);
+  await page.evaluate(() => { showView("chat"); navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("no", "NotAllowedError")); });
+  await page.locator("#voiceBtn").click();
+  await voiceIs(page, "paused");
+  assert.match(await page.locator("#voiceHint").innerText(), /blocked/);
+  assert.deepEqual(db.errors, []);
+});
+
+test("speech leaves out what can't be said, and pieces never cut a link or code block", { skip }, async () => {
+  const { page } = await open({ chats: two() });
+  const clean = text => page.evaluate(t => cleanForSpeech(t), text);
+  assert.equal(await clean("**Hi** see [the site](https://a.b/c \"T\").\n```js\nx()\n```\n| a | b |\n|---|---|\nIt costs $5, https://x.y/z ok.\nWant more? [Add sound](#ask \"Add it\")\n\n**Sources:** [A](https://a.b)"), "Hi see the site. It costs $5, ok.");
+  const pieces = text => page.evaluate(t => { const out = []; let at = 0; for (;;) { const cut = spokenCut(t, at, false); if (cut === at) return out; out.push(t.slice(at, cut)); at = cut; } }, text);
+  assert.deepEqual(await pieces("Here. ```js\na. b\nc"), ["Here. "]);
+  assert.deepEqual(await pieces("Yes. See [a. b"), ["Yes. "]);
+  assert.deepEqual(await pieces("Ask Dr. Who"), []);
+  assert.equal(await page.evaluate(() => spokenCut("Yes. 1. Foo", 0, true)), 11);
 });

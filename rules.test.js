@@ -58,3 +58,11 @@ test("lines add up for mixed messages, and follow-ups stay out of small talk", (
   assert.equal(rules("how do planes fly"), "");
   assert.equal(languageOf("```\nfor (const el of la) {}\n```"), null);
 });
+
+test("voice mode asks for speakable replies, without LaTeX or follow-up links", () => {
+  const said = rules("solve x^2 = 9", { voice: true, followUps: true });
+  assert.match(said, /spoken conversation/);
+  assert.doesNotMatch(said, /LaTeX|#ask/);
+  assert.match(rules("make a snake game", { voice: true }), /one HTML file/);
+  assert.doesNotMatch(rules("how do planes fly"), /spoken/);
+});
