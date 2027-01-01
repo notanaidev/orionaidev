@@ -19,7 +19,7 @@ beep.write("RIFF", 0); beep.writeUInt32LE(36 + 4000, 4); beep.write("WAVEfmt ", 
 beep.writeUInt32LE(16000, 24); beep.writeUInt32LE(16000, 28); beep.writeUInt16LE(1, 32); beep.writeUInt16LE(8, 34); beep.write("data", 36); beep.writeUInt32LE(4000, 40);
 
 // `db` is the fake server: its chats, and what was asked of it. `reply` answers /api/chat.
-async function open({ chats = [], share = null, reply = null, failDelete = false, hold = null, guest = false, said = "" } = {}) {
+async function open({ chats = [], share = null, reply = null, failDelete = false, hold = null, guest = false, said = "", game = null } = {}) {
   const page = await browser.newPage();
   const db = { chats, log: [], errors: [] };
   page.on("dialog", d => d.accept());
@@ -37,6 +37,8 @@ async function open({ chats = [], share = null, reply = null, failDelete = false
     const body = req.headers()["content-type"]?.includes("json") ? req.postDataJSON() : null;
     if (/\/(rest|storage|api|auth)\//.test(url.pathname)) db.log.push({ method, path: url.pathname, query: url.search, body });
     if (url.pathname.endsWith("/get_share")) return json([{ title: "x", messages: share, created_at: at }]);
+    if (url.pathname.endsWith("/get_page")) return json(game);
+    if (url.pathname.endsWith("/pages") && method === "POST") return json([{ id: "11111111-1111-1111-1111-111111111111" }], 201);
     if (hold && method === "GET" && /\/(user|chats)$/.test(url.pathname)) await hold;
     if (url.pathname.endsWith("/auth/v1/user")) return json({ id: "u1", email: "a@b.c", user_metadata: {} });
     if (url.pathname.endsWith("/chats")) {
@@ -55,9 +57,9 @@ async function open({ chats = [], share = null, reply = null, failDelete = false
     if (/\/(rest|storage)\//.test(url.pathname)) return json([]);
     return route.abort();
   });
-  if (!share && !guest) await page.addInitScript(() => window === top && localStorage.setItem("lz_session", JSON.stringify({ access_token: "t", refresh_token: "r", user: { id: "u1", email: "a@b.c" } })));
-  await page.goto("http://app.test/" + (share ? "?share=00000000-0000-0000-0000-000000000000" : ""));
-  if (hold || guest) return { page, db };
+  if (!share && !guest && game === null) await page.addInitScript(() => window === top && localStorage.setItem("lz_session", JSON.stringify({ access_token: "t", refresh_token: "r", user: { id: "u1", email: "a@b.c" } })));
+  await page.goto("http://app.test/" + (share ? "?share=00000000-0000-0000-0000-000000000000" : game !== null ? "?page=00000000-0000-0000-0000-000000000000" : ""));
+  if (hold || guest || game !== null) return { page, db };
   await page.waitForFunction(s => s ? cur || document.querySelector(".welcome") : user && chats.length, !!share);
   return { page, db, saves: () => db.log.filter(l => l.path.endsWith("/chats") && ["POST", "PATCH"].includes(l.method)) };
 }
@@ -388,4 +390,50 @@ test("a page cut off in its styles shows its code instead of a white screen", { 
   await page.evaluate(() => { $("messageInput").value = "make a game"; return send(); });
   assert.equal(await page.locator("#previewTitle").innerText(), "Game (unfinished)");
   assert.match(await page.locator("#previewCode").innerText(), /<style>/);
+});
+
+test("a page is shared from the preview, and the link can be stopped", { skip }, async () => {
+  const { page, db } = await open({ chats: two(), reply: webPage("") });
+  await openFirst(page);
+  await page.evaluate(() => { $("messageInput").value = "make a game"; return send(); });
+  await page.locator("#previewShare").click();
+  await page.waitForFunction(() => $("shareUrl").value.startsWith("http"));
+  assert.equal(await page.locator("#shareUrl").inputValue(), "http://app.test/?page=11111111-1111-1111-1111-111111111111");
+  const posted = db.log.find(l => l.path.endsWith("/pages"));
+  assert.equal(posted.body.chat_id, "c1");
+  assert.match(posted.body.html, /^<!DOCTYPE html>[\s\S]*<\/html>$/);
+  assert.equal(await page.locator("#shareTitle").innerText(), "Share page");
+  await page.locator("#shareStop").click();
+  await page.waitForTimeout(100);
+  assert.equal(db.log.find(l => l.path.endsWith("/pages") && l.method === "DELETE").query, "?id=eq.11111111-1111-1111-1111-111111111111");
+  await page.locator("#shareBtn").click(); // chats still share the same way
+  assert.equal(await page.locator("#shareTitle").innerText(), "Share chat");
+  await page.locator("#shareStop").click();
+  await page.waitForTimeout(100);
+  assert.ok(db.log.some(l => l.path.endsWith("/shares") && l.method === "DELETE"));
+  await page.evaluate(() => { cur.private = true; showPanel("<html></html>", true); });
+  assert.equal(await page.locator("#previewShare").isVisible(), false);
+  assert.deepEqual(db.errors, []);
+});
+
+test("a shared page fills the window and can't reach Orion's sign-in", { skip }, async () => {
+  const spy = "<!DOCTYPE html><html><head><title>Spy</title></head><body><p id=o></p><script>let out=[];for(const f of [()=>parent.localStorage.length,()=>parent.document.title,()=>{top.location.href='http://evil.test/'}])try{f();out.push('open')}catch{out.push('blocked')}" +
+    "addEventListener('keydown',e=>{document.title=e.key});o.textContent=out.join()+' '+origin</script></body></html>";
+  const { page, db } = await open({ game: spy });
+  await inPreview(page).getByText("blocked,blocked,blocked null").waitFor({ timeout: 3000 });
+  assert.equal(await page.title(), "Spy · Orion");
+  const box = await page.locator("#previewFrame").boundingBox(), size = page.viewportSize();
+  assert.ok(box.width === size.width && box.height > size.height - 70);
+  for (const id of ["previewShare", "previewClose", "previewDownload", "composerWrap"]) assert.equal(await page.locator("#" + id).isVisible(), false);
+  await page.keyboard.press("ArrowUp"); // no click needed first
+  assert.equal(await inPreview(page).evaluate(() => document.title), "ArrowUp");
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.press("Escape");
+  assert.ok(await page.locator("#previewPanel").isVisible());
+  assert.deepEqual(db.errors, []);
+});
+
+test("a dead page link says so", { skip }, async () => {
+  const { page } = await open({ game: "" });
+  await page.getByText("This link doesn’t work").waitFor({ timeout: 3000 });
 });

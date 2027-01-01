@@ -426,6 +426,9 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 .preview-head{height:56px;flex:none;display:flex;align-items:center;gap:4px;padding:0 10px 0 18px;border-bottom:1px solid var(--line)}
 .preview-title{flex:1;min-width:0;font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .preview-head .topbar-btn{display:grid}
+.preview-head .topbar-btn[hidden],body:not(.playing) .preview-home,body.playing .sidebar,body.playing .main,body.playing #previewDownload,body.playing #previewClose{display:none}
+body.playing .preview-panel{position:fixed;inset:0;min-width:0;border:0}
+.preview-home{flex:none;font-size:13px;color:var(--muted)}
 .preview-panel iframe{flex:1;width:100%;border:0;background:#fff}
 .preview-panel iframe[hidden],.preview-code[hidden]{display:none}
 .preview-code{flex:1;margin:0;padding:16px 18px;overflow:auto;font:12.5px/1.55 var(--mono, ui-monospace, monospace);color:var(--muted);white-space:pre-wrap;word-break:break-word}
@@ -1192,6 +1195,10 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
   <aside class="preview-panel" id="previewPanel" aria-label="Preview" hidden>
     <div class="preview-head">
       <span class="preview-title" id="previewTitle">Preview</span>
+      <a class="preview-home" id="previewHome">Made by someone using Orion</a>
+      <button type="button" class="topbar-btn" id="previewShare" aria-label="Share page" title="Share" hidden>
+        <i class="ti ti-share" aria-hidden="true"></i>
+      </button>
       <button type="button" class="topbar-btn" id="previewReload" aria-label="Reload preview" title="Reload">
         <i class="ti ti-refresh-cw" aria-hidden="true"></i>
       </button>
@@ -2399,36 +2406,104 @@ function dropIfEmpty(id) {
 }
 
 // ---------- sharing ----------
-let shareChatId = null;
-async function openShare() {
-  if (!cur || cur.private || user.guest || !cur.messages.length) return;
-  shareChatId = cur.id;
+let sharing = null; // the link in the open dialog: { stop: where to delete it }
+async function makeLink({ heading, note, table, conflict, param, stop, row }) {
+  const mine = sharing = { stop };
+  $('shareTitle').textContent = heading;
+  $('shareNote').textContent = note;
   $('shareModal').hidden = false;
   $('shareUrl').value = 'Creating link…';
   $('shareCopy').disabled = true;
   try {
-    if (!chats.includes(cur)) throw new Error('Send a message first.');
-    await Store.save(cur); // the share must point at a saved chat
-    const res = await sb('/rest/v1/shares?on_conflict=chat_id', {
+    const res = await sb('/rest/v1/' + table + '?on_conflict=' + conflict, {
       method: 'POST',
       headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
-      body: JSON.stringify({ chat_id: cur.id, title: cur.title || 'Shared chat', messages: cur.messages.map(({ role, content, images, files, sources, pics }) => ({ role, content, ...(images ? { images } : {}), ...(files ? { files: files.map(f => ({ name: f.name, text: '' })) } : {}), ...(sources ? { sources } : {}), ...(pics ? { pics } : {}) })) })
+      body: JSON.stringify(await row())
     });
     if (!res.ok) throw new Error('Could not create the link (' + res.status + ').');
-    const [row] = await res.json();
-    $('shareUrl').value = location.origin + location.pathname + '?share=' + row.id;
+    const [{ id }] = await res.json();
+    mine.stop = table + '?id=eq.' + id;
+    if (sharing !== mine) return; // another link was opened meanwhile
+    $('shareUrl').value = location.origin + location.pathname + '?' + param + '=' + id;
     $('shareCopy').disabled = false;
     $('shareUrl').select();
   } catch (err) {
-    $('shareUrl').value = err.message;
+    if (sharing === mine) $('shareUrl').value = err.message;
   }
 }
 
+function openShare() {
+  if (!cur || cur.private || user.guest || !cur.messages.length) return;
+  const chat = cur;
+  makeLink({
+    heading: 'Share chat',
+    note: 'Anyone with the link can read this chat. Messages you send later won’t show until you share again.',
+    table: 'shares', conflict: 'chat_id', param: 'share',
+    stop: 'shares?chat_id=eq.' + encodeURIComponent(chat.id),
+    row: async () => {
+      if (!chats.includes(chat)) throw new Error('Send a message first.');
+      await Store.save(chat); // the share must point at a saved chat
+      return { chat_id: chat.id, title: chat.title || 'Shared chat', messages: chat.messages.map(({ role, content, images, files, sources, pics }) => ({ role, content, ...(images ? { images } : {}), ...(files ? { files: files.map(f => ({ name: f.name, text: '' })) } : {}), ...(sources ? { sources } : {}), ...(pics ? { pics } : {}) })) };
+    }
+  });
+}
+
+// Shares the page in the preview, as it is now.
+function openPageShare() {
+  const chat = cur, html = previewCode;
+  if (!canSharePage() || !html) return;
+  makeLink({
+    heading: 'Share page',
+    note: 'Anyone with the link can open this page. If Orion changes it later, share the new version again. Deleting this chat turns the link off.',
+    table: 'pages', conflict: 'chat_id,hash', param: 'page',
+    row: async () => {
+      if (ctrl) throw new Error('Wait until Orion has finished replying.'); // the chat isn't whole yet
+      if (new Blob([html]).size > 1e6) throw new Error('This page is too big to share.');
+      await Store.save(chat);
+      return { chat_id: chat.id, html };
+    }
+  });
+}
+const canSharePage = () => !!cur && !cur.private && !user.guest;
+
 async function stopSharing() {
-  if (!shareChatId) return;
-  const res = await sb('/rest/v1/shares?chat_id=eq.' + encodeURIComponent(shareChatId), { method: 'DELETE' });
+  const stop = sharing?.stop;
   $('shareModal').hidden = true;
-  if (!res.ok) alert('Could not stop sharing (' + res.status + ').');
+  if (!stop) return;
+  const res = await sb('/rest/v1/' + stop, { method: 'DELETE' }).catch(() => null);
+  if (!res?.ok) alert('Could not stop sharing (' + (res?.status || 'offline') + ').');
+}
+
+// What a share link's id leads to. No sign-in needed.
+async function readShared(fn, id) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error('bad id');
+  const res = await fetch(CFG.SB_URL + '/rest/v1/rpc/' + fn, {
+    method: 'POST',
+    headers: { apikey: CFG.SB_ANON, Authorization: 'Bearer ' + CFG.SB_ANON, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_id: id })
+  });
+  return res.ok ? res.json() : null;
+}
+function deadLink(title) {
+  cur = null;
+  $('messages').innerHTML = '<div class="welcome"><h1><span>This link doesn’t work</span></h1><p class="welcome-sub">It may have been turned off by the person who shared it.</p></div>';
+  $('topTitle').textContent = title;
+}
+
+// A shared page (?page=<id>) fills the window, in the preview's sandboxed frame: anyone could have written it.
+async function openPage(id) {
+  user = GUEST;
+  const html = await readShared('get_page', id).catch(() => null);
+  if (!html) {
+    document.body.classList.add('shared');
+    showView('chat');
+    return deadLink('Shared page');
+  }
+  document.body.classList.add('playing');
+  $('previewHome').href = location.pathname;
+  $('previewFrame').onload = () => $('previewFrame').focus(); // so a game's keys work straight away
+  showPanel(html, true);
+  document.title = (pageTitle(html) || 'Shared page') + ' · Orion';
 }
 
 // Read-only view of a shared chat (?share=<id>). No sign-in needed.
@@ -2439,13 +2514,7 @@ async function openShared(id) {
   chats = [];
   showView('chat');
   try {
-    if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error('bad id');
-    const res = await fetch(CFG.SB_URL + '/rest/v1/rpc/get_share', {
-      method: 'POST',
-      headers: { apikey: CFG.SB_ANON, Authorization: 'Bearer ' + CFG.SB_ANON, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_id: id })
-    });
-    const [row] = res.ok ? await res.json() : [];
+    const [row] = await readShared('get_share', id) || [];
     if (!row) throw new Error('not found');
     cur = { id: 'shared', title: row.title, messages: row.messages };
     renderThread();
@@ -2458,9 +2527,7 @@ async function openShared(id) {
     bar.lastChild.href = location.pathname;
     $('chatView').appendChild(bar);
   } catch {
-    cur = null;
-    $('messages').innerHTML = '<div class="welcome"><h1><span>This link doesn’t work</span></h1><p class="welcome-sub">It may have been turned off by the person who shared it.</p></div>';
-    $('topTitle').textContent = 'Shared chat';
+    deadLink('Shared chat');
   }
 }
 
@@ -3487,6 +3554,7 @@ function showPanel(code, run) {
   previewChat = cur?.id ?? null;
   $('previewCode').hidden = run;
   $('previewFrame').hidden = !run;
+  $('previewShare').hidden = !run || !canSharePage();
   $('previewPanel').hidden = false; // before the page starts, so it can measure its space
   if (!run) return;
   previewCode = code;
@@ -5017,8 +5085,9 @@ function wire() {
   });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !$('rowMenu').hidden) closeRowMenu();
-    else if (event.key === 'Escape' && !$('previewPanel').hidden && !event.target.closest?.('input, textarea')) closePreview();
+    else if (event.key === 'Escape' && !$('previewPanel').hidden && !document.body.classList.contains('playing') && !event.target.closest?.('input, textarea')) closePreview();
   });
+  click('previewShare', openPageShare);
   click('previewClose', closePreview);
   click('previewReload', () => { if (previewCode) showPanel(previewCode, true); });
   click('previewDownload', () => {
@@ -5522,6 +5591,8 @@ document.addEventListener('visibilitychange', () => {
 
     const shareId = new URLSearchParams(location.search).get('share');
     if (shareId) { await openShared(shareId); return; }
+    const pageId = new URLSearchParams(location.search).get('page');
+    if (pageId) { await openPage(pageId); return; }
 
     const saved = LS.get('lz_session');
     if (saved?.access_token && saved.user?.id) paintHome({ id: saved.user.id, email: saved.user.email });
