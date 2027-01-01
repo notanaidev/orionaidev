@@ -66,3 +66,10 @@ test("voice mode asks for speakable replies, without LaTeX or follow-up links", 
   assert.match(rules("make a snake game", { voice: true }), /one HTML file/);
   assert.doesNotMatch(rules("how do planes fly"), /spoken/);
 });
+
+test("asking for something regular gets told about Scheduled instead of a false promise", () => {
+  const rule = text => /open Scheduled/.test(rulesFor([{ role: "user", text }]));
+  assert.ok(rule("remind me every day to stretch"));
+  assert.ok(!rule("what should I eat every day"));
+  assert.ok(!rule("tell me a joke"));
+});
