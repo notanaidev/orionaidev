@@ -130,3 +130,18 @@ test("code and essays go to the model with room for them, everything else to Aur
   assert.equal(await model("write an essay about rivers"), "openai/gpt-oss-120b");
   assert.equal(await model("how do rivers form?"), "qwen/qwen3.8-27b");
 });
+
+test("each message gets the short prompt first and only the rules it calls for", async () => {
+  await chat([{ role: "system", content: "The user's name is Sam." }, { role: "user", content: "¿Cómo puedo resolver la ecuación x^2 = 9?" }], { followups: true });
+  const { messages } = sent[0].body;
+  assert.match(messages[0].content, /^You are Orion, .*Today is /);
+  assert.match(notes(), /Reply in Spanish\.\nWrite maths in LaTeX\.\n.*#ask/);
+  assert.match(notes(), /name is Sam/);
+  await chat([{ role: "user", content: "hi" }]);
+  assert.match(notes(), /Reply in English\./); // too short to tell
+  assert.doesNotMatch(notes(), /LaTeX|#ask|Answer from these results/);
+  await chat([{ role: "user", content: "who is the captain of Real Madrid today" }]);
+  assert.match(notes(), /Answer from these results, not memory\. Link the pages you used\./);
+  await chat([{ role: "system", content: "Reply with JSON" }, { role: "user", content: "x" }], { json: true });
+  assert.doesNotMatch(notes(), /You are Orion/);
+});

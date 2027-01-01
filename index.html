@@ -1178,15 +1178,7 @@ const CFG = {
   GOOGLE_CLIENT_ID: '714325712719-tc5qkb83j6p9nh0qkha00bek1ovfa9js.apps.googleusercontent.com',
   // Cloudflare Worker (never sleeps). Render runs the same code as a backup (see apiFetch).
   API: 'https://orion-api.penpying.workers.dev/api/chat',
-  API_BACKUP: 'https://orion-backend-5827.onrender.com/api',
-  SYSTEM: 'You are Orion AI, created by notanaidev. Be direct and get to the point. Use emojis rarely. ' +
-    'Be honest, not agreeable: don\'t flatter the user or praise their choices by default, and don\'t just go along with what they say. ' +
-    'If they are wrong, or you disagree, say so plainly and explain why. When asked for an opinion, give a real one with its downsides. ' +
-    'Use the user\'s name rarely. Always reply in the language of the user\'s latest message; if it is too short to tell (like "wsp" or "huh?"), keep the conversation\'s language instead of guessing. ' +
-    'When you offer follow-ups, write each as a clickable link that sends a message: [short label](#ask "the full message to send"), ' +
-    'e.g. Want [the vice-captains](#ask "Who are Real Madrid\'s vice-captains?") or [upcoming fixtures](#ask "What are Real Madrid\'s upcoming fixtures?")? ' +
-    'Put them only in a closing question at the very end, never in the answer itself; offer at most 3, only when useful, with no arrow or symbol before them. ' +
-    'Never offer them after a greeting or small talk. The full message is sent as the user, so write it in their voice as a specific request, never as your own question to them or a generic "Ask a question".'
+  API_BACKUP: 'https://orion-backend-5827.onrender.com/api'
 };
 
 const LIMITS = {
@@ -1303,14 +1295,10 @@ function projectPrompt() {
 function sysPrompt() {
   const name = nameOf(user);
   return [
-    CFG.SYSTEM,
-    `Today is ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}.`,
-    'You are running as Auren, Orion\'s model. Lead with the answer and keep it short for simple questions. For hard ones, check your reasoning and numbers, and point out assumptions or anything the user may have missed.',
-    name ? `The user's name is ${name}. Address them by that name naturally, but not in every message.` : '',
+    name ? `The user's name is ${name}. Use it rarely.` : '',
     PERSONALITIES[prefs.personality],
     LENGTHS[prefs.length],
     prefs.about ? 'The user also asked you to follow these instructions: ' + prefs.about : '',
-    prefs.followups === false ? 'Do not offer follow-up suggestions or #ask links.' : '',
     projectPrompt(),
     imgOn ? 'You can make pictures. When the user asks you to draw, generate, create or show an image, reply with one short sentence, then <image ratio="W:H">description</image>. Pick the ratio that fits the request: any ratio works, for example 16:9 for a desktop wallpaper or landscape, 9:16 for a phone wallpaper or story, 4:5 for a portrait post, 21:9 for a banner. Use 1:1 when the user does not say or imply a shape. Write the description in English as one coherent scene: the main subject first, then a few supporting elements, the setting, the art style and the lighting. Keep it to the elements that matter (crowds of tiny extra objects come out garbled), and give characters clear, well-proportioned faces. Leave out logos, brand names and written text. If the user shared a picture and wants one like it, first study that picture closely, then write a description of 120 to 220 words: the layout from foreground to background and left to right, each main character with their position, pose, clothing, colors and expression, the setting, the color palette and the exact art style (for example, detailed hand-painted storybook illustration). The image model cannot see their picture, only your words. One image per reply. Never say you cannot make images.'
       : 'You cannot make pictures right now. If the user asks for one, tell them to turn on Image (the button below the message box) and ask again.'
@@ -1864,6 +1852,7 @@ function md(src, final = true) {
   // Pull maths out first (never from code), so Markdown can't mangle backslashes or underscores.
   const text = stripMemoryTags(src).split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/g).map((part, i) => i % 2 ? part : part
     .replace(IMAGE_TAG, (_, w, h, p, end) => { mdSlots.push(imageCard(p, !!end, final, imageSize(w, h))); return '\n\nORIONSLOT' + (mdSlots.length - 1) + 'X\n\n'; })
+    .replace(/\]\s?\(#(?:ask)?\s+"/g, '](#ask "') // models sometimes put a space before a follow-up's address, or forget its "ask"
     .replace(/\$\$([\s\S]+?)\$\$/g, (_, t) => slot(t, true))
     .replace(/\\\[([\s\S]+?)\\\]/g, (_, t) => slot(t, true))
     .replace(/\\\(([\s\S]+?)\\\)/g, (_, t) => slot(t, false))
@@ -3633,6 +3622,7 @@ async function send(regenIndex = null) {
             summary: earlier.text || undefined,
             read_links: true,
             lang: navigator.language || undefined,
+            followups: prefs.followups !== false,
             research: research || undefined,
             ...place
           },

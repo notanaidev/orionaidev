@@ -8,6 +8,7 @@ const BUILD_APP = /\b(make|build|create|code|program|develop|design)\s+(?:(?!abo
 const WRITE_CODE = /\b(write|make|create|build|fix|run|explain)\s+(?:me\s+)?(?:a|an|the|this|my|some)?\s*(function|script|program|code|algorithm)\b/i;
 const FOR_PEOPLE = /\b(movie|film|play|skit|scene|video|podcast|speech|wedding|workout|training|fitness|exercise|rec|school|tv|television|loyalty|(zip|area|dress|promo|postal|discount|qr|error|door|building|tax) code)\b/i;
 
+export const isBuild = text => BUILD_APP.test(text);
 export const isCoding = text => CODE_WORD.test(text) || BUILD_APP.test(text) || (WRITE_CODE.test(text) && !FOR_PEOPLE.test(text));
 
 // Questions worth a moment of thinking first: maths, logic and careful decisions.

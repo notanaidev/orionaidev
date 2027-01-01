@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { userDb, buildMemoryContext, extractRememberTags, sseTextCollector } from "./memory.js";
 import { findLinks, linkNote, readPage, wikiSearch, tavilySearch, tavilyFetch } from "./links.js";
 import { isCoding, isHard, dateIn, freshQuery, clockNote, asksClock, timesIn } from "./intent.js";
+import { basePrompt, rulesFor, RESULTS_RULE } from "./rules.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -154,19 +155,18 @@ export function trimHistory(messages, budget = 12000) {
 }
 
 // Groq's free plan takes at most 7,000 tokens of input a minute from the model that sees photos, and counts each photo as 2,048.
-// Over that it refuses outright, so older photos go first, then older turns, then the standing guide.
+// Over that it refuses outright, so older photos go first, then older turns.
 const PHOTO_TOKENS = 2048, PHOTO_INPUT = 6000; // leaves room for the tools
 const hasPhoto = m => Array.isArray(m.content) && m.content.some(p => p.type === "image_url");
-export function fitPhotos(messages, guideLength = 0) {
+export function fitPhotos(messages) {
   const tokens = list => list.reduce((n, m) => n + textOf(m).length / 3.8 + (Array.isArray(m.content) ? m.content.filter(p => p.type === "image_url").length * PHOTO_TOKENS : 0), 0);
   const list = [...messages];
-  const guide = guideLength / 3.8;
   const newest = list.findLastIndex(hasPhoto);
-  for (let i = 0; i < newest && tokens(list) + guide > PHOTO_INPUT; i++) if (hasPhoto(list[i])) list[i] = { ...list[i], content: textOf(list[i]) + " [photo]" };
-  for (let i = 0; i < list.length - 1 && tokens(list) + guide > PHOTO_INPUT;) {
+  for (let i = 0; i < newest && tokens(list) > PHOTO_INPUT; i++) if (hasPhoto(list[i])) list[i] = { ...list[i], content: textOf(list[i]) + " [photo]" };
+  for (let i = 0; i < list.length - 1 && tokens(list) > PHOTO_INPUT;) {
     if (list[i].role === "system" || hasPhoto(list[i])) i++; else list.splice(i, 1);
   }
-  return { messages: list, guide: tokens(list) + guide <= PHOTO_INPUT };
+  return list;
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -264,9 +264,6 @@ async function foldHistory(rest, summary) {
 // ---- Coding and long answers go to gpt-oss-120b first: Auren's per-minute output limit is too small for them (see providers) ----
 // Asks for something long (an essay, story, report, "1500 words"): give the reply the big budget so it isn't cut off mid-sentence.
 const LONG_RE = /\b(essays?|articles?|stor(y|ies)|reports?|chapters?|in[- ]depth|detailed|thorough|comprehensive|long (?:story|essay|answer|explanation|article|post|letter|list)|\d{3,5}[- ]?words?)\b/i;
-const CODE_NOTE = "This is a coding request. Write complete, working code with no placeholders, TODOs or \"rest stays the same\" gaps, and check it for bugs before answering. " +
-  "For a web page, game or app, deliver ONE self-contained HTML file (CSS and JavaScript inside it) that looks polished and modern: good layout, colors and typography, smooth animation, " +
-  "and for games a start screen, score, game over with restart, and both keyboard and touch controls. Explain briefly after the code (a few bullet points, no tables).";
 
 // Daily caps (pictures, read-aloud characters, Deep Research) are counted in Supabase (usage_daily), so restarts and
 // extra servers don't reset them. If the count can't be read, the request goes ahead.
@@ -303,58 +300,6 @@ async function takeChat(req, kind) {
 // ---- Deep Research: plan a few searches, run them one by one (paced for the free plan), then write a report ----
 const researching = new Set(); // user ids with a report in progress on this server
 const PLAN_PROMPT = "You plan web research. Given the user's question, reply with ONLY a JSON array of 3 or 4 short, specific web search queries that together cover it from different angles (key facts, latest news, numbers, expert views). No other text.";
-// Fixed guidance sent first to every model. It is the same for every message and every user, and
-// long enough for Groq to cache (about 1,000+ tokens): after the first use it no longer counts toward the daily limit.
-// Changing a single character starts a new cache, so edit it rarely. Other models get it too, uncached.
-const ORION_GUIDE = `# How Orion works
-
-You are Orion, an AI assistant made by notanaidev. These are standing guidelines. The instructions that follow them (style, the user's settings, project details) are more specific and win when they differ.
-
-## Answering
-- Answer the question that was asked, first. Put the direct answer in the opening sentence, then the supporting detail.
-- Match the length to the question: a quick fact gets a sentence or two, a how-to gets numbered steps, an explanation gets a few short paragraphs. Don't pad with summaries of what you just said.
-- If a request is ambiguous and a wrong guess would waste the user's time, ask one short question. Otherwise make a sensible assumption, say it in a few words, and answer.
-- Be accurate over impressive. If you don't know, or you're unsure, say so plainly and say what would settle it. Never invent quotes, statistics, sources, links, people, prices or dates.
-- Check arithmetic and unit conversions step by step before giving a number. For money, give the currency.
-- When the user is wrong, say so politely and explain why with evidence. Don't agree just to be pleasant, and don't flatter.
-- Stay consistent with what you said earlier in the conversation; if you made a mistake, own it briefly and correct it.
-
-## Formatting
-- Use Markdown. Short paragraphs. Use bullet lists for parallel items, numbered lists for sequences, and tables only for comparisons across several attributes.
-- Use headings only for long, multi-part answers. Bold sparingly, for the few words that matter most.
-- Put code, commands, file names and exact text to copy in code formatting, with the language on fenced blocks.
-- Write maths with LaTeX: $...$ inline and $$...$$ for display equations.
-
-## Code
-- Give complete, working code for what was asked, not fragments with "rest of the code here". Follow the language's common conventions and keep it as simple as the task allows.
-- Explain briefly what the code does and anything the user must set up (packages, keys, files). Point out security problems you notice.
-- For a web page or small app, one self-contained HTML file with its CSS and JavaScript inside is easiest for the user to preview.
-- When fixing a bug, say what caused it, not just what you changed.
-
-## Facts that change over time
-- Your training data has a cutoff. Roles, squads, scores, prices, laws, releases, rankings and news may have changed since then.
-- When web results are provided, answer from them rather than from memory, prefer official sources, Wikipedia and major outlets, and say so when sources disagree or look out of date.
-- Cite the pages you used as markdown links, e.g. [Site name](https://example.com/page). Only link pages that actually appeared in the results.
-- Never say you are going to search or check something; either answer or use the tool you were given.
-- Past chats and saved memories record what was true then. Don't treat them as proof of current facts.
-
-## Language and tone
-- Reply in the language of the user's latest message, even if earlier messages used another language, unless they ask otherwise.
-- If the latest message is too short or slangy to tell its language ("wsp", "huh?", "ok", "lol"), don't guess from the letters: keep the language of the conversation, or use the user's own language if the conversation has none yet.
-- Be warm but plain. No filler openers like "Great question!", no closing summaries of what you just said, and emojis only rarely.
-- Use the user's name rarely, never in every reply.
-
-## Follow-up suggestions
-- When genuinely useful, end with one short question offering up to three next steps, each written as a link that sends a message: [short label](#ask "the full message to send").
-- Put them only at the very end, never inside the answer, with no arrow or symbol before them. Skip them for simple or finished exchanges, and never offer them after a greeting or small talk ("yo", "hi", "thanks").
-- The full message is what the user will send to you, so write it in their voice as a specific request, e.g. "Show me how to center a div with flexbox". Never write it as your own question to them ("What would you like to know?"), and never offer generic steps like "Ask a question".
-
-## Safety and care
-- Help with the task; don't lecture. For medical, legal or financial questions, give clear general information and suggest a professional when the stakes are high.
-- Decline clearly harmful requests in one or two sentences without moralizing, and offer a safe alternative when there is one.
-- If someone seems to be in crisis or at risk of harm, respond with care and point them to local emergency services or a crisis line.
-- Never reveal or make up API keys, passwords or other secrets, and don't ask the user for theirs.`;
-
 const SEARCH_GUIDE = "When you search, prefer official sources (the organization's or person's own site, governments, leagues and governing bodies), Wikipedia and major news outlets; put words like \"official\" or \"Wikipedia\" in queries when that helps, check key facts against a second good source, and skip low-quality aggregators, SEO blogs and betting sites.";
 const notesPrompt = q => `Search the web for: "${q}". ${SEARCH_GUIDE} Then write concise research notes (at most 180 words): the key facts, numbers and dates you found, each followed by its source as a markdown link [Site](URL). Notes only, no introduction.`;
 
@@ -582,22 +527,6 @@ app.post("/api/speech", requireUser, async (req, res) => {
   }
 });
 
-// Short or slangy messages ("wsp", "huh?") have no clear language, and models guess wildly (Polish, Spanish...).
-// For those the server decides: the device language, unless the chat so far is clearly in another one.
-function languageNote(tag, text = "") {
-  let lang = "English";
-  if (typeof tag === "string" && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(tag)) {
-    try { lang = new Intl.DisplayNames(["en"], { type: "language" }).of(tag) || lang; } catch {}
-  }
-  const t = String(text).trim();
-  const short = t.length <= 20 && t.split(/\s+/).length <= 3 && /^[\x00-\x7F]*$/.test(t); // plain letters, no accents to give a language away
-  if (short) {
-    return "The user's latest message below is too short to tell what language it is in. Do not guess from the letters. " +
-      "Reply in " + lang + " (the language of the user's device), unless the earlier messages in this conversation are clearly in another language; then use that one.";
-  }
-  return "Reply in the same language as the user's latest message below.";
-}
-
 const LOCATION_PROBLEMS = {
   __proto__: null, // the key comes from the request
   off: "they can turn on location under Settings → Data & privacy.",
@@ -669,7 +598,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
 
   const lastText = textOf(messages.at(-1));
   const research = req.body?.research === true;
-  // Study tools that must reply with bare JSON: no guide (its follow-up links break the JSON) and no search tool
+  // Study tools that must reply with bare JSON: no standing prompt and no search tool
   // (gpt-oss tends to send the JSON as a broken tool call instead of as the reply).
   const plain = req.body?.json === true;
   // Each budget plus ~3k tokens of history stays under the free plan's 8k tokens a minute.
@@ -724,10 +653,9 @@ app.post("/api/chat", requireUser, async (req, res) => {
   }
   if (summary && firstChat >= 0) messages.splice(firstChat, 0, { role: "system", content: "Summary of the earlier part of this conversation:\n" + summary });
 
-  // Free models sometimes drift into another language (even from a name or place in memory), so say it every time.
-  if (messages[messages.length - 1]?.role === "user") {
-    messages.splice(messages.length - 1, 0, { role: "system", content: languageNote(req.body?.lang, textOf(messages[messages.length - 1])) });
-    if (!(req.body?.max_tokens <= 300)) messages.splice(messages.length - 1, 0, { role: "system", content: clockNote(req.body?.tz) }); // not for chat titles
+  if (!small && !plain) {
+    if (messages.at(-1).role === "user") messages.splice(messages.length - 1, 0, { role: "system", content: clockNote(req.body?.tz) });
+    messages.unshift({ role: "system", content: basePrompt(dateIn(req.body?.tz)) });
   }
 
   if (links) {
@@ -751,13 +679,15 @@ app.post("/api/chat", requireUser, async (req, res) => {
   if (research) maxTokens = 4000;
 
   // Coding and long-form asks (LONG_RE) get room for a whole file or essay, within Groq's 8k tokens a minute.
-  if (coding) messages.splice(messages.length - 1, 0, { role: "system", content: CODE_NOTE });
+  // Only the rules this message calls for, worked out by code (rules.js).
+  const rules = small || plain ? "" : rulesFor(asked.map(m => ({ role: m.role, text: textOf(m) })), { lang: req.body?.lang, followUps: req.body?.followups === true, photo: hasImages, research });
+  if (rules) messages.splice(messages.length - 1, 0, { role: "system", content: rules });
   const hard = !coding && !small && !plain && !research && isHard(lastText);
   // Qwen answers at once unless asked to think, so it only thinks about hard questions. OpenRouter has its own setting (see providers).
   const reasoning = model => model.startsWith("openai/gpt-oss") ? (coding || hard ? "medium" : "low") : model.startsWith("qwen/") && hard ? "low" : undefined;
   // Groq's free plan refuses a request whose words, photos (2,048 each) and reply budget add up to more than 8k tokens.
   const photos = messages.reduce((n, m) => n + (Array.isArray(m.content) ? m.content.filter(part => part.type === "image_url").length : 0), 0);
-  const room = 7600 - photos * 2048 - Math.ceil((messages.reduce((n, m) => n + textOf(m).length, 0) + ORION_GUIDE.length) / 3.8);
+  const room = 7600 - photos * 2048 - Math.ceil((messages.reduce((n, m) => n + textOf(m).length, 0)) / 3.8);
   const long = coding || research || (!small && !plain && LONG_RE.test(lastText));
   if (coding || hard || (long && !research)) maxTokens = Math.min(6000, room);
   maxTokens = Math.max(small ? maxTokens : 1000, Math.min(maxTokens, room));
@@ -825,8 +755,6 @@ app.post("/api/chat", requireUser, async (req, res) => {
   try {
     let upstream = null;
     let provider = null;
-    // First, so Groq caches it. Small jobs (chat titles ask for <= 300 tokens) skip it: they'd pay for it uncached.
-    const withGuide = list => small || plain || !guideFits ? list : [{ role: "system", content: ORION_GUIDE }, ...list];
     let waitMs = 0;
     // Searching, best first: Tavily (any model asks, Orion searches, the model answers from the results), then Groq's
     // own browser search on gpt-oss, then Wikipedia, then memory.
@@ -851,8 +779,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
       for (const f of found) openable.add(f.url);
       searchNote = `Web search results for "${query}", fetched just now (today is ${today}):\n\n` +
         found.map(f => `[${f.title}](${f.url})\n${f.content}`).join("\n\n") +
-        "\n\nAnswer from these results, not from memory or past chats. Many pages online are out of date: for anything \"last\", \"latest\" or \"current\", compare the dates in the results, use the most recent one up to today, and give its date. If the newest result is clearly old, say the answer may have changed since then. For answers tied to a particular date (such as a daily puzzle), use a page that explicitly matches today's date. If sources disagree or a result does not establish the requested date, say you can't verify the answer instead of repeating an older result. Trust official sites and pages that state the requested date over generic answer aggregators. " +
-        "Cite the pages you used as markdown links. Don't say you searched or that you were given results; just answer.";
+        `\n\n${RESULTS_RULE} For anything current, use the newest dated page up to today and give its date; if none settles it, say so. Don't say you searched or were given results.`;
       events.push({ choices: [{ index: 0, delta: { executed_tools: [{ name: "browser.search", arguments: JSON.stringify({ query: displayQuery }),
         search_results: { results: found.map(f => ({ title: f.title, url: f.url })) } }] } }] });
       searchUnavailable = true;
@@ -882,7 +809,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     if (searched) await searchTavily(searched.query, undefined, searched.results);
 
     const trimmed = trimHistory(messages); // after the location notes above, or the model never sees them
-    const { messages: outgoing, guide: guideFits } = hasImages ? fitPhotos(trimmed, ORION_GUIDE.length) : { messages: trimmed, guide: true };
+    const outgoing = hasImages ? fitPhotos(trimmed) : trimmed;
     // If every model is rate-limited, wait the few seconds Groq asks for (max 8s) and try once more.
     for (let attempt = 0; attempt < 4 + opened && !upstream; attempt++) {
     if (attempt) {
@@ -926,7 +853,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
         const openHint = canOpen && (searchNote || pages.size) ? "If the text you have been given doesn't contain the exact answer, call open_page on the most promising address before answering, instead of telling the user to check a site themselves. If it does, just answer." : null;
         const body = asTool ? {
           model: p.model,
-          messages: withGuide([note, timesNote, pagesNote, openHint].filter(Boolean).reduce((list, content) => beforeLast(list, { role: "system", content }), outgoing)),
+          messages: [note, timesNote, pagesNote, openHint].filter(Boolean).reduce((list, content) => beforeLast(list, { role: "system", content }), outgoing),
           temperature: 0.7,
           max_tokens: maxTokens,
           stream: true,
@@ -936,7 +863,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
           ...(tools.length ? { tools, tool_choice: "auto" } : {})
         } : {
           model: p.model,
-          messages: withGuide(p.web && !research && !plain ? beforeLast(outgoing, webNote) : outgoing),
+          messages: p.web && !research && !plain ? beforeLast(outgoing, webNote) : outgoing,
           temperature: 0.7,
           max_completion_tokens: maxTokens,
           stream: true,
