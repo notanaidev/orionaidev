@@ -616,25 +616,21 @@ test("every icon the page names has its drawing in the stylesheet", () => {
   assert.deepEqual([...new Set(named)].filter(name => !drawn.has(name)), []);
 });
 
-test("home lists recent chats and ways to start, and both leave once a chat is open", { skip }, async () => {
+test("home offers ways to start in the right column, under the prompt box when narrow, and never lists chats", { skip }, async () => {
   const { page } = await open({ chats: two() });
-  const shown = id => page.locator("#" + id).isVisible(), rows = () => page.locator("#homeLists .home-list").first().locator("button");
-  assert.equal(await rows().count(), 2);
-  assert.ok(await shown("homeSide"));
+  const shown = id => page.locator("#" + id).isVisible();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  assert.deepEqual([await shown("homeLists"), await shown("homeSide")], [false, true]);
+  assert.deepEqual(await page.locator("#homeSide h2").allInnerTexts(), ["Scheduled", "Projects", "Start something"]);
   await page.fill("#messageInput", "cats");
-  await page.getByText("Make a game to play here").click();
+  await page.locator("#homeSide").getByText("Make a game to play here").click();
   assert.equal(await page.inputValue("#messageInput"), "Make me a game about cats"); // what was typed is kept
-  await rows().first().click();
-  await page.waitForFunction(() => cur?.messages.length);
-  assert.deepEqual([await shown("homeLists"), await shown("homeSide")], [false, false]);
 
-  const fresh = (await open({ hold: Promise.resolve() })).page; // a brand new account still has somewhere to go
-  await fresh.waitForFunction(() => chatsReady);
-  assert.match(await fresh.locator("#homeLists").innerText(), /^Start something/);
-  await fresh.fill("#messageInput", "hi");
-  await fresh.press("#messageInput", "Enter");
-  await fresh.waitForSelector(".message.user");
-  assert.equal(await fresh.locator("#homeLists").isVisible(), false);
+  await page.setViewportSize({ width: 1000, height: 800 });
+  assert.deepEqual([await shown("homeLists"), await shown("homeSide")], [true, false]);
+  assert.doesNotMatch(await page.locator(".main").innerText(), /First chat/);
+  await openFirst(page);
+  assert.equal(await shown("homeLists"), false);
 });
 
 test("the corner button starts a private chat, comes back to it from Study, and leaves it", { skip }, async () => {

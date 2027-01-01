@@ -322,7 +322,7 @@ body.shared .sidebar,body.shared #composerWrap,body.shared .top-share,body.share
   -webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}
 .shared .chat{-webkit-mask-image:none;mask-image:none}
 .msgs{width:min(var(--chat-w),100%);margin:0 auto}
-.main.empty .welcome{padding-top:clamp(24px,11vh,200px)}
+.main.empty .welcome{padding-top:max(24px,42vh - 200px)} /* greeting and prompt box sit just above the middle */
 .main.empty .chat{flex:0 0 auto;overflow:visible;padding:0;-webkit-mask-image:none;mask-image:none}
 .main.empty .cw{padding-top:0}
 
@@ -332,22 +332,20 @@ body.shared .sidebar,body.shared #composerWrap,body.shared .top-share,body.share
 .welcome-sub{margin:10px 0 0;text-wrap:balance;font-size:15px;color:var(--muted)}
 .welcome-sub button{padding:4px 2px;border:0;border-radius:var(--r-ctl);background:none;color:var(--text);text-align:left;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line-strong)}
 
-/* under the prompt box: two plain lists with a line between them */
-.home-lists{display:flex;width:min(var(--chat-w),calc(100% - 48px));margin:28px auto 0;border-top:1px solid var(--line)}
-.home-list{flex:1;min-width:0;padding-top:16px}
-.home-list:first-child:not(:last-child){padding-right:14px}
-.home-list+.home-list{padding-left:14px;border-left:1px solid var(--line)}
-@media (min-width:769px){ /* a new account has only the one list: it takes the whole width */
-  .home-lists .home-list:only-child{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}
-  .home-list:only-child h2{grid-column:1/-1}
+/* ways to start: under the prompt box, until the window is wide enough for the right column */
+.home-lists{width:min(var(--chat-w),calc(100% - 48px));margin:28px auto 0;border-top:1px solid var(--line)}
+.home-list{padding-top:16px}
+@media (min-width:769px){
+  .home-lists .home-list{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}
+  .home-lists h2{grid-column:1/-1}
 }
-@media (min-height:1100px){.main.empty .welcome{padding-top:17vh}}
-/* on wide windows: what's planned and what's in progress, down the right side */
+/* on wide windows: what's planned, what's in progress and ways to start, down the right side */
 .home-side{display:none}
 @media (min-width:1180px){
+  .home-lists{display:none}
   .main.empty:has(.home-side:not([hidden])){padding-right:clamp(300px,24vw,480px)}
   .home-side:not([hidden]){display:block;position:absolute;top:56px;right:0;bottom:0;width:clamp(300px,24vw,480px);overflow-y:auto;border-left:1px solid var(--line)}
-  .home-side .home-list{padding:18px 14px 14px;border:0;border-bottom:1px solid var(--line)}
+  .home-side .home-list{padding:18px 14px 14px;border-bottom:1px solid var(--line)}
 }
 .home-list h2{margin:0 0 6px;padding:0 10px;font-size:13px;font-weight:400;color:var(--faint)}
 .home-list p{margin:0 0 6px;padding:0 10px;font-size:14px;line-height:1.5;color:var(--muted);text-wrap:pretty}
@@ -356,10 +354,7 @@ body.shared .sidebar,body.shared #composerWrap,body.shared .top-share,body.share
 .home-list button>.ti{color:var(--muted)}
 .home-list button>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .home-list small{display:block;overflow:hidden;text-overflow:ellipsis;font-size:13px;color:var(--faint)}
-.home-list time{flex:none;font-size:13px;color:var(--faint)}
-@media (max-height:1000px){.home-lists button:nth-of-type(n+7){display:none}}
-@media (max-height:780px){.home-lists button:nth-of-type(n+4){display:none}}
-@media (max-height:600px){.home-lists{display:none}}
+@media (max-height:640px){.home-lists{display:none}}
 @media (min-width:1800px){:root:not([data-width=wide]) .main.empty{--chat-w:860px}}
 
 .message{position:relative;display:flex}
@@ -788,8 +783,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
   .main.empty .welcome{padding-top:0}
   .main.empty .cw{order:1}
   .home-lists{width:100%;margin:0 0 10px;padding:0 6px;overflow:hidden}
-  .home-list:first-child:not(:last-child){padding-right:0}
-  .home-list+.home-list,.home-lists button:nth-of-type(n+5){display:none}
+  .home-lists button:nth-of-type(n+5){display:none}
   .cw{padding:4px 10px calc(10px + env(safe-area-inset-bottom))}
   .welcome h1{font-size:32px}
   .message.user .uwrap{max-width:88%}
@@ -3178,7 +3172,7 @@ function homeList(title, rows, note) {
     p.textContent = note;
     box.append(p);
   }
-  for (const { text, sub, iconName, when, run } of rows) {
+  for (const { text, sub, iconName, run } of rows) {
     const b = document.createElement('button');
     b.type = 'button';
     b.innerHTML = (iconName ? icon(iconName) : '') + '<span></span>';
@@ -3189,11 +3183,6 @@ function homeList(title, rows, note) {
       small.textContent = sub;
       label.append(small);
     }
-    if (when) {
-      const time = document.createElement('time');
-      time.textContent = new Date(when).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-      b.append(time);
-    }
     b.onclick = run;
     box.append(b);
   }
@@ -3203,26 +3192,23 @@ function homeList(title, rows, note) {
 function paintHomeLists() {
   const home = document.body.dataset.view === 'chat' && !!user && !cur?.messages.length && !document.body.classList.contains('shared');
   const lists = $('homeLists'), side = $('homeSide');
-  lists.hidden = !home || !chatsReady || !!cur?.private;
-  side.hidden = !home || user.guest;
+  lists.hidden = !home || !chatsReady;
+  side.hidden = !home;
   if (!home) return;
   if (!chatsReady) return side.replaceChildren(); // the column keeps its place, so nothing jumps when the account loads
   const count = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
 
-  const project = projects.find(p => p.id === activeProjectId);
-  const recent = chats.filter(c => c !== cur && (!project || c.project_id === project.id)).slice(0, 8);
   const start = text => { const input = $('messageInput'); input.value = text + input.value; growInput(); paintSend(); input.focus(); }; // keeps what was already typed
-  lists.replaceChildren(
-    ...(recent.length ? [homeList(project ? 'Chats in this project' : 'Recent chats', recent.map(c => ({ text: c.title || 'New chat', when: c.updated_at || Date.now(), run: () => openChat(c) })))] : []),
-    homeList('Start something', [
-      { text: 'Make a game to play here', iconName: 'sparkles', run: () => start('Make me a game about ') },
-      { text: 'Draw a picture', iconName: 'image', run: () => { if (!imgOn) $('imgBtn').click(); } },
-      { text: 'Turn notes into flashcards', iconName: 'graduation-cap', run: () => { showView('study'); setStudyMode('flashcards'); } },
-      ...(user.guest ? [] : [{ text: 'Research a question in depth', iconName: 'telescope', run: () => { if (!researchOn) $('researchBtn').click(); } }]),
-      { text: 'Talk instead of typing', iconName: 'audio-lines', run: () => $('voiceBtn').click() },
-    ]));
+  const starters = () => homeList('Start something', [
+    { text: 'Make a game to play here', iconName: 'sparkles', run: () => start('Make me a game about ') },
+    { text: 'Draw a picture', iconName: 'image', run: () => { if (!imgOn) $('imgBtn').click(); } },
+    { text: 'Turn notes into flashcards', iconName: 'graduation-cap', run: () => { showView('study'); setStudyMode('flashcards'); } },
+    ...(user.guest ? [] : [{ text: 'Research a question in depth', iconName: 'telescope', run: () => { if (!researchOn) $('researchBtn').click(); } }]),
+    { text: 'Talk instead of typing', iconName: 'audio-lines', run: () => $('voiceBtn').click() },
+  ]);
+  lists.replaceChildren(starters());
 
-  if (user.guest) return;
+  if (user.guest) return side.replaceChildren(starters());
   side.replaceChildren(
     homeList('Scheduled', [
       ...asks.map(a => {
@@ -3232,10 +3218,11 @@ function paintHomeLists() {
       ...(asks.length < 3 ? [{ text: 'Schedule a question', iconName: 'plus', run: () => openAsks() }] : []),
     ], asks.length ? '' : 'Orion can look something up on the days you pick and have the answer waiting here.'),
     homeList('Projects', [
-      ...projects.slice(0, 8).map(p => ({ text: p.name, iconName: 'folder', run: () => showProject(p.id),
+      ...projects.slice(0, 5).map(p => ({ text: p.name, iconName: 'folder', run: () => showProject(p.id),
         sub: [count(chats.filter(c => c.project_id === p.id).length, 'chat'), ...(p.files.length ? [count(p.files.length, 'file')] : [])].join(', ') })),
       { text: 'New project', iconName: 'plus', run: createProject },
-    ], projects.length ? '' : 'Keep the chats, files and instructions for one subject together.'));
+    ], projects.length ? '' : 'Keep the chats, files and instructions for one subject together.'),
+    starters());
 }
 
 function renderThread() {
