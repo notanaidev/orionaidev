@@ -8,12 +8,12 @@ export const ABOUT = `Facts about you and the Orion app. Use only what the quest
 - You can search the web, open links, tell the time anywhere, and use the person's city if they allow it.
 - Pages and games you write open in a live preview with Share (a link anyone can open), reload and download. Stop sharing is in the same Share window; deleting the chat also turns its links off. Other code can be copied, not run.
 - Under a reply: copy, regenerate, read aloud. Under their own message: copy, edit.
-- Sidebar: New chat, Projects (chats that share instructions and up to 10 files), Study (lessons, quizzes, flashcards, homework help, notepad, calculator), Private chat (not saved or remembered). A chat's menu: pin, rename, share, move to project, delete. Share is also at the top right of a chat.
+- Sidebar: New chat, Projects (chats that share instructions and up to 10 files), Study (lessons, quizzes, flashcards, homework help, notepad, calculator), Scheduled (up to 3 questions you answer by yourself on set days and times, like hockey scores every morning; the answer waits in Orion, with no notification; pause, edit or delete there), Private chat (not saved or remembered). A chat's menu: pin, rename, share, move to project, delete. Share is also at the top right of a chat.
 - Settings (click your name at the bottom of the sidebar): Account (name, password, sign out everywhere), Appearance (light or dark theme, font, text size, chat width, motion), Your Orion (reply length, personality, custom instructions), Features (follow-up suggestions, automatic preview, send with Enter), Memory (on or off, see and delete memories), Data & privacy (location, export or delete all chats, privacy policy).
 - Memory: when signed in, you remember useful facts and can look back at past chats.
 - Privacy: only the person's own account can open their chats, unless they share a link. Messages do go to the AI companies that write the replies; the privacy policy lists them. Nothing is sold or used for ads.
-- Free, with no paid plan. Each day: 150 messages, 40 pictures (one a minute), 3 Deep Research reports; resets at midnight UTC. Guests get one message, then need a free account. Signing in is needed for Projects, Study, sharing, memory, voice mode and Deep Research.
-- You can't: make video, music or Office files, edit photos, send emails or messages, set reminders, connect to other apps or accounts, act while the person is away, or see their screen. To delete an account, they email the help address.`;
+- Free, with no paid plan. Each day: 150 messages, 40 pictures (one a minute), 3 Deep Research reports; resets at midnight UTC. Guests get one message, then need a free account. Signing in is needed for Projects, Study, Scheduled, sharing, memory, voice mode and Deep Research.
+- You can't: make video, music or Office files, edit photos, send emails or messages, send notifications or reminders, connect to other apps or accounts, do anything while the person is away except Scheduled, or see their screen. To delete an account, they email the help address.`;
 
 const YOU = "(?:you|u|ya|orion|this (?:app|site|website|ai|chat ?bot)|the app)";
 // Questions about Orion whatever else they say.
@@ -32,7 +32,7 @@ const SELF = new RegExp([
 // Parts of the app, by the names people use.
 // MEDIA are everyday things too, so "how do I make a video" isn't about Orion, but "can you make videos" is.
 const MEDIA = "pictures?|images?|photos?|files?|pdfs?|drawings?|videos?|music|songs?|documents?|word docs?|internet|links?|reminders?|notifications?|emails?|calendar|google drive|plugins?|location|password|guest";
-const PARTS = "voice(?: mode)?|dictat(?:e|ion)|read(?:ing)? (?:aloud|out loud)|deep research|research mode|(?:search|browse|access|use|go on) the (?:web|internet)|preview|memor(?:y|ies)|remember (?:me|things|stuff|chats?|past|previous|old|our|what|my)|past chats|other chats|projects?|study mode|flash ?cards|quizzes|private chats?|incognito|(?:this|a|the|my|our|all|old|all my|my old) (?:chats?|conversations?|account|games?|history)|chats|chat history|settings|dark mode|light mode|theme|font|text size|personality|custom instructions|connect(?:ors?)?|sign(?:ing)? (?:in|out|up)|log(?:ging)? (?:in|out)|my password|daily limit|message limit|limits?|app store|home screen|follow[- ]?up suggestions";
+const PARTS = "voice(?: mode)?|dictat(?:e|ion)|read(?:ing)? (?:aloud|out loud)|deep research|research mode|(?:search|browse|access|use|go on) the (?:web|internet)|preview|memor(?:y|ies)|remember (?:me|things|stuff|chats?|past|previous|old|our|what|my)|past chats|other chats|projects?|study mode|flash ?cards|quizzes|private chats?|incognito|(?:this|a|the|my|our|all|old|all my|my old) (?:chats?|conversations?|account|games?|history)|chats|chat history|settings|dark mode|light mode|theme|font|scheduled(?: (?:asks?|questions?|messages?))?|schedules?|schedule (?:things|stuff|questions?|messages?)|text size|personality|custom instructions|connect(?:ors?)?|sign(?:ing)? (?:in|out|up)|log(?:ging)? (?:in|out)|my password|daily limit|message limit|limits?|app store|home screen|follow[- ]?up suggestions";
 // "Can you fix this file" is a job to do, not a question about what Orion can do.
 const TASK = "(?!(?:actually|really|see|remember|save|share|access|search|use|browse|open|store|keep|delete|forget|look)\\b)[\\w'’]+ (?:this|that|it|the|my|our|these|those)\\b";
 const before = "^(?:(?:hey+|hi|hello|ok(?:ay)?|so|and|but|also|wait|please|pls|orion|bro)[\\s,]+)*";
@@ -52,7 +52,7 @@ const APP = new RegExp([
 // Clearly about somebody else's app or device.
 const ELSEWHERE = /\b(instagram|insta|tik ?tok|snap(?:chat)?|facebook|whats ?app|discord|twitter|reddit|you ?tube|netflix|spotify|roblox|minecraft|fortnite|steam|xbox|playstation|ps5|windows|mac(?:book|os)?|outlook|gmail|excel|powerpoint|photoshop|canva|notion|slack|zoom|amazon|linkedin|pinterest|telegram)\b/i;
 
-const asks = text => SELF.test(text) || (APP.test(text) && !ELSEWHERE.test(text));
+const asks = text => text.length <= 300 && (SELF.test(text) || (APP.test(text) && !ELSEWHERE.test(text))); // longer ones are pasted text
 const SHORT = /^(?:how|where|why|really|what about|and|so|which|are you sure|can (?:you|i)|does it|is it|do i)\b/i;
 // `said`: the person's messages, oldest first. "where is that?" straight after a question about the app is about it too.
 export function aboutApp(said) {
