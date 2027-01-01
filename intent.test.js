@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isCoding, editsCode, isHard, dateIn, freshQuery, clockNote, asksClock, timesIn } from "./intent.js";
+import { isCoding, editsCode, isHard, dateIn, freshQuery, clockNote, asksClock, timesIn, needsSearch, aboutOrion } from "./intent.js";
 
 test("spots coding requests", () => {
   for (const q of ["Make a snake game in html", "make me a simple budget app", "build a website for my bakery", "write a function that adds two numbers",
@@ -56,4 +56,26 @@ test("spots a change to code Orion just wrote", () => {
   for (const q of ["add sound", "it's broken", "make it longer", "the button doesn't work", "continue", "why isn’t it working"]) assert.ok(after(q), q);
   for (const q of ["thanks!", "what's the weather today", "who won the game", "tell me more about Paris"]) assert.ok(!after(q), q);
   assert.ok(!after("add a paragraph", "Dear Sam,"));
+});
+
+test("searches first when the answer changes over time", () => {
+  for (const q of ["who is the captain of Real Madrid today", "who won the game last night", "latest iphone", "what's the weather today", "bitcoin price", "price of eggs in Canada", "who is the president of France",
+    "can you tell me who won the super bowl", "Who's the new CEO of Intel?", "premier league standings", "what's in the news today", "summarize the latest news", "write a report on recent AI news", "who are you and what's the weather today",
+    "I want to know today's lakers score", "who are the Beatles current members", "gta 6 release date", "how much does a PS6 cost", "is the Louvre open today", "my dad asked who won the election", "best phones 2027", "give me news about Tesla",
+    "who is Zohran Mamdani", "should i buy nvidia stock right now", "who is my local MP in Toronto Centre", "who is playing tonight", "wordle answer today", "what happened yesterday in Gaza", "explain the current situation in Sudan", "look up the best ramen in Toronto", "hey orion who is the prime minister of Canada"])
+    assert.ok(needsSearch(q), q);
+});
+
+test("doesn't search first when the web has nothing to add", () => {
+  for (const q of ["who are you", "Who are you?", "hey who r u", "who is orion", "who's you", "who am i", "who made you", "what's your current version", "which model are you", "how are you today", "hi", "thanks!",
+    "I had a bad day today", "I won my game yesterday!", "good news, I passed", "my manager yelled at me this week", "what should I say to my coach", "I'm bored right now", "help me plan my schedule", "my blood test results make me nervous",
+    "write a poem about today", "write an email to my manager", "write a birthday card for 2027", "translate: who is the owner", "make a schedule for a toddler", "fix my sentence: the news are good",
+    "what does ceo mean", "what is a stock", "difference between manager and coach", "explain electric current", "who was Napoleon", "who was the first president", "who is the main character in Hamlet", "who is the god of thunder", "I feel under the weather",
+    "what time is it right now", "what is 2025 * 3", "tell me a joke", "what is photosynthesis"])
+    assert.ok(!needsSearch(q), q);
+});
+
+test("knows a question that is only about Orion", () => {
+  for (const q of ["who are you", "Hey Orion, who are you?", "who made you?", "what's your name", "which model are you", "who are you and who made you", "what are you exactly"]) assert.ok(aboutOrion(q), q);
+  for (const q of ["who are you and what's the weather", "what are your sources for that", "who are the Beatles", "hi", "ok", "what is orion's belt", "who is orion in greek myth", "what are you seeing in the news"]) assert.ok(!aboutOrion(q), q);
 });
