@@ -591,3 +591,17 @@ test("a scheduled answer shows on the home screen until its chat is opened", { s
   assert.deepEqual(db.errors, []);
   await page.close();
 });
+
+test("the way back to the latest message shows only when it's out of sight", { skip }, async () => {
+  const chats = two();
+  chats[0].messages[1].content = "A long line.\n\n".repeat(80);
+  const { page } = await open({ chats });
+  await openFirst(page);
+  const jump = page.locator("#jump");
+  assert.equal(await jump.isVisible(), false);
+  await page.evaluate(() => { $("chatView").scrollTop = 0; });
+  await jump.waitFor();
+  await jump.click();
+  await jump.waitFor({ state: "hidden" });
+  assert.ok(await page.evaluate(() => { const v = $("chatView"); return v.scrollHeight - v.scrollTop - v.clientHeight < 200; }));
+});
