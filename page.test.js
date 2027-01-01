@@ -291,3 +291,34 @@ test("speech leaves out what can't be said, and pieces never cut a link or code 
   assert.deepEqual(await pieces("Ask Dr. Who"), []);
   assert.equal(await page.evaluate(() => spokenCut("Yes. 1. Foo", 0, true)), 11);
 });
+
+test("the status line names the real step, plays with words otherwise, and a late refusal keeps the answers", { skip }, async () => {
+  const { page, saves, db } = await open({ chats: two() });
+  await openFirst(page);
+  const seen = await page.evaluate(async () => {
+    const real = window.fetch;
+    let out;
+    window.fetch = (u, i) => String(u).includes("/api/chat") ? Promise.resolve(new Response(new ReadableStream({ start(c) { out = c; } }))) : real(u, i);
+    const say = e => out.enqueue(new TextEncoder().encode("data: " + JSON.stringify(e) + "\n\n"));
+    const line = () => document.querySelector(".message.gen .lg");
+    const rest = ms => new Promise(r => setTimeout(r, ms));
+    const sending = send(1);
+    while (!out) await rest(20);
+    const words = [line().querySelector("[aria-hidden]").textContent], read = line().querySelector(".sr-only").textContent;
+    await rest(3300);
+    words.push(line().querySelector("[aria-hidden]").textContent);
+    say({ orion_doing: "Searching", what: "real madrid captain 2027" });
+    await rest(1200);
+    const step = line().textContent;
+    say({ orion_error: "busy" });
+    out.close();
+    await sending;
+    return { words, read, step, known: words.every(w => MUSINGS.includes(w)) };
+  });
+  assert.ok(seen.known && seen.words[0] !== seen.words[1], seen.words.join());
+  assert.equal(seen.read, "Thinking");
+  assert.match(seen.step, /^Searching real madrid captain/);
+  assert.deepEqual(await contents(page), ["q1", "a1", "q2", "a2"]);
+  assert.equal(saves().length, 0);
+  assert.deepEqual(db.errors, []);
+});

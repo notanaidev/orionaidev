@@ -2051,6 +2051,8 @@ async function stream(messages, onDelta, signal, opts = {}) {
   const decoder = new TextDecoder();
   let buffer = '';
 
+  let refused = ''; // the server gave up after the live status had already started the stream
+
   const handleLine = line => {
     if (!line.startsWith('data:')) return false;
     const payload = line.slice(5).trim();
@@ -2058,6 +2060,8 @@ async function stream(messages, onDelta, signal, opts = {}) {
     try {
       const event = JSON.parse(payload);
       if (event?.orion_step) opts.onStep?.(String(event.orion_step), Number(event.at) || 0); // a short label of what Orion is thinking about
+      if (event?.orion_doing) opts.onDoing?.(String(event.orion_doing), String(event.what || '')); // what is under way right now
+      if (event?.orion_error) refused = String(event.orion_error);
       if (typeof event?.orion_summary === 'string') opts.onSummary?.(event.orion_summary, Number(event.count) || 0);
       if (event?.orion_need_location) opts.onNeedLocation?.();
       if (typeof event?.orion_model === 'string') opts.onModel?.(event.orion_model);
@@ -2091,6 +2095,7 @@ async function stream(messages, onDelta, signal, opts = {}) {
 
   buffer += decoder.decode();
   if (buffer.trim()) handleLine(buffer.trim());
+  if (refused) throw new Error(refused);
 }
 
 function makeTitle(text) {
@@ -2576,6 +2581,10 @@ function setActionLabel(button, label) {
 }
 
 const CHEV = '<i class="chev ti ti-chevron-right" aria-hidden="true"></i>';
+
+// Shown while Orion is only thinking, with no real step (a search, a page, a file) to name.
+const MUSINGS = ['Mulling', 'Combobulating', 'Pondering', 'Noodling', 'Percolating', 'Ruminating', 'Cogitating', 'Marinating', 'Puzzling', 'Musing', 'Simmering', 'Untangling', 'Brewing', 'Daydreaming', 'Conjuring', 'Tinkering'];
+const musing = last => { const words = MUSINGS.filter(w => w !== last); return words[Math.floor(Math.random() * words.length)]; };
 
 // What Orion did for a reply: short thinking lines, plus searches and pages that open to show their details.
 // thinking = { secs, steps: [{ t: 'think', text } | { t: 'search', q, results: [{ title, url }] } | { t: 'open', url, title } | { t: 'find', q }] }
@@ -3110,7 +3119,7 @@ function paintVoice(v, state, problem) {
   v.state = state;
   const [title, hint, action] = VOICE_HINTS[state];
   $('voiceBar').dataset.state = state;
-  $('voiceState').textContent = title;
+  $('voiceState').textContent = state === 'thinking' ? musing() : title;
   $('voiceHint').textContent = problem || hint;
   $('voiceOrb').setAttribute('aria-label', action);
   $('voiceOrb').style.setProperty('--lvl', 0);
@@ -3805,10 +3814,12 @@ async function send(regenIndex = null) {
   let live = true; // header shows the live status until the reply text starts
   // After 5 seconds the status gets a running timer ("Searching F1 teams · 23s") so long waits don't look stuck.
   let statusBase = '';
+  let idle = 0; // seconds + 1 on a playful word; 0 while there is a real step to name
   const paintStatus = () => {
     const secs = Math.floor((performance.now() - started) / 1000);
     for (const el of live ? [status, panel.querySelector('.st-label')] : [status]) {
       el.textContent = statusBase;
+      if (idle) el.innerHTML = '<span class="sr-only">Thinking</span><span aria-hidden="true">' + statusBase + '</span>'; // not a new word read aloud every 3 seconds
       if (secs < 5) continue;
       const time = document.createElement('span');
       time.setAttribute('aria-hidden', 'true'); // screen readers hear the status, not a tick every second
@@ -3819,14 +3830,20 @@ async function send(regenIndex = null) {
   const setStatus = text => {
     if (!text) return;
     statusBase = text;
+    idle = 0;
+    if (spoken && voice?.state === 'thinking') $('voiceState').textContent = text;
     paintStatus();
   };
-  const ticker = setInterval(() => { if (live) paintStatus(); else clearInterval(ticker); }, 1000);
+  const muse = () => { statusBase = musing(statusBase); idle = 1; paintStatus(); };
+  const ticker = setInterval(() => {
+    if (!live) return clearInterval(ticker);
+    if (idle && ++idle > 3) muse(); else paintStatus();
+  }, 1000);
   const redraw = () => { renderSteps(panel, thinking, live ? statusBase : null); if (live) paintStatus(); };
   const files = lastUser?.files || [];
-  setStatus(files.length ? 'Reading ' + (files.length === 1 ? files[0].name : files.length + ' files')
-    : lastUser?.images?.length ? 'Looking at your ' + (lastUser.images.length === 1 ? 'image' : 'images')
-    : 'Thinking');
+  if (files.length) setStatus('Reading ' + (files.length === 1 ? files[0].name : files.length + ' files'));
+  else if (lastUser?.images?.length) setStatus('Looking at your ' + (lastUser.images.length === 1 ? 'image' : 'images'));
+  else muse();
   let accumulated = '';
   let answeredBy = '';
   const sources = [];
@@ -3914,6 +3931,7 @@ async function send(regenIndex = null) {
             const m = count > 0 && chat.messages[firstSent + count - 1];
             if (m) m.summary = text; // saved with the chat when the reply finishes
           },
+          onDoing: (verb, what) => setStatus(what ? verb + ' ' + shortQuery(what) : verb),
           // Live status: the model's latest line of reasoning, or the browser step it is on.
           // Labels can arrive late, so each goes after the browser step it followed (`at` = steps before it).
           onStep: (text, at) => {
@@ -4155,7 +4173,7 @@ async function sendStudyFollowUp(event) {
 
   input.value = '';
   send.disabled = true;
-  status.textContent = 'Orion is thinking…';
+  status.textContent = 'Orion is ' + musing().toLowerCase() + '…';
 
   const answer = addStudyChatMessage('ai', '');
   let accumulated = '';

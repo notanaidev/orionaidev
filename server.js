@@ -362,6 +362,8 @@ async function stepLabel(reasoning, previous) {
   return null;
 }
 
+const siteOf = url => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return "a page"; } };
+
 // Rewrites the provider's stream: raw reasoning is removed, and labels of it are sent as {"orion_step": "..."} events.
 // One label request runs at a time; reasoning that arrives meanwhile waits for the next one.
 function stepNarrator(emit) {
@@ -651,6 +653,19 @@ app.post("/api/chat", requireUser, async (req, res) => {
   const db = useMemory ? userDb(supabaseUrl, supabaseKey, req.token) : null;
 
   const events = []; // sent to the page once the stream starts
+  // Streams can start early (searches and Deep Research show their progress before the reply is written).
+  const startStream = () => {
+    if (res.headersSent) return;
+    res.status(200);
+    res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("X-Accel-Buffering", "no");
+    res.flushHeaders();
+  };
+  const sendEvent = event => { if (!res.destroyed) res.write("data: " + JSON.stringify(event) + "\n\n"); };
+  const showNow = event => { startStream(); sendEvent(event); };
+  // The live status line. Only for steps really under way: "Searching" + what for, "Reading" + which site.
+  const doing = (orion_doing, what = "") => { if (!small && !plain && !research) showNow({ orion_doing, what }); };
   let summary = typeof req.body?.summary === "string" ? req.body.summary.slice(0, 4000) : "";
   const firstChat = messages.findIndex(m => m.role !== "system");
 
@@ -665,8 +680,11 @@ app.post("/api/chat", requireUser, async (req, res) => {
     const query = /\bwordle\b/i.test(lastText) && /\b(today|answer|solution)\b/i.test(lastText)
       ? `Wordle answer ${dateIn(req.body?.tz, { month: "long", day: "numeric", year: "numeric" })}`
       : freshQuery(await searchQueryFor(asked, lastText), req.body?.tz);
+    doing("Searching", query);
     return { query, results: await tavilyFetch(query, tavilyKey).catch(error => ({ error })) };
   })() : null;
+  const linked = req.body?.read_links === true && messages.at(-1).role === "user" ? findLinks(lastText)[0] : null;
+  if (linked) doing("Reading", siteOf(linked));
   const [folded, links, memory, searched] = await Promise.all([
     // Long chats: the page sends the running summary plus the messages after it; fold more when that grows.
     firstChat >= 0 ? foldHistory(asked.slice(firstChat), summary).catch(e => { console.error("fold failed:", e.message); }) : null, // trimHistory below still keeps the request small
@@ -694,17 +712,6 @@ app.post("/api/chat", requireUser, async (req, res) => {
     for (const host of links.hosts) events.push({ orion_step: "Reading " + host, at: 0 });
   }
   if (memory) messages.splice(messages.length - 1, 0, { role: "system", content: memory }); // last, so the start of the request stays cacheable
-
-  // Streams can start early (Deep Research shows its progress before the report is written).
-  const startStream = () => {
-    if (res.headersSent) return;
-    res.status(200);
-    res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
-    res.setHeader("Cache-Control", "no-cache, no-transform");
-    res.setHeader("X-Accel-Buffering", "no");
-    res.flushHeaders();
-  };
-  const sendEvent = event => { if (!res.destroyed) res.write("data: " + JSON.stringify(event) + "\n\n"); };
 
   const today = dateIn(req.body?.tz);
   if (research) maxTokens = 4000;
@@ -783,6 +790,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     if (!res.writableEnded) controller.abort();
   });
 
+  let answering = false;
   try {
     let upstream = null;
     let provider = null;
@@ -801,7 +809,8 @@ app.post("/api/chat", requireUser, async (req, res) => {
     let tavilyDown = !tavilyKey || cooling("tavily");
     let nearbySearchUsed = false;
     let haveResults = false;       // results just arrived: go round once more so a model answers from them
-    const searchTavily = async (query, displayQuery = query, results = tavilySearch(query, tavilyKey)) => {
+    const searchTavily = async (query, displayQuery = query, results = null) => {
+      if (!results) { doing("Searching", displayQuery); results = tavilySearch(query, tavilyKey); }
       const found = await Promise.resolve(results).then(x => { if (x.error) throw x.error; return x; }).catch(e => {
         console.error("tavily failed:", e.message);
         if (e.status === 432 || e.status === 433) coolUntil.set("tavily", Date.now() + 3600 * 1000); // out of credits
@@ -812,7 +821,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
       searchNote = `Web search results for "${query}", fetched just now (today is ${today}):\n\n` +
         found.map(f => `[${f.title}](${f.url})\n${f.content}`).join("\n\n") +
         `\n\n${RESULTS_RULE} For anything current, use the newest dated page up to today and give its date; if none settles it, say so. Don't say you searched or were given results.`;
-      events.push({ choices: [{ index: 0, delta: { executed_tools: [{ name: "browser.search", arguments: JSON.stringify({ query: displayQuery }),
+      showNow({ choices: [{ index: 0, delta: { executed_tools: [{ name: "browser.search", arguments: JSON.stringify({ query: displayQuery }),
         search_results: { results: found.map(f => ({ title: f.title, url: f.url })) } }] } }] });
       searchUnavailable = true;
       return true;
@@ -830,7 +839,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
         const placeRequest = lastText.replace(/\b(near (me|here)|nearby|around (me|here)|close to me|in my (area|city|town|neighbou?rhood)|closest|nearest)\b/ig, "").trim() || "cafes";
         const query = freshQuery(`${placeRequest} near ${deviceCity}`, req.body?.tz);
         const found = !newImages && !research && !coding && !tavilyDown
-          ? await searchTavily(query, `${placeRequest.slice(0, 120)} near you`, tavilyFetch(query, tavilyKey))
+          ? (doing("Searching", `${placeRequest.slice(0, 120)} near you`), await searchTavily(query, `${placeRequest.slice(0, 120)} near you`, tavilyFetch(query, tavilyKey)))
           : false;
         if (found) nearbySearchUsed = true;
         if (!nearbySearchUsed && messages[messages.length - 1]?.role === "user") {
@@ -842,6 +851,8 @@ app.post("/api/chat", requireUser, async (req, res) => {
 
     const trimmed = trimHistory(messages); // after the location notes above, or the model never sees them
     const outgoing = hasImages ? fitPhotos(trimmed) : trimmed;
+    if (coding) doing("Writing the code");
+    else if (hard) doing("Working it out");
     // If every model is rate-limited, wait the few seconds Groq asks for (max 8s) and try once more.
     for (let attempt = 0; attempt < 4 + opened + searchedAgain && !upstream; attempt++) {
     if (attempt) {
@@ -850,16 +861,17 @@ app.post("/api/chat", requireUser, async (req, res) => {
         mustSearch = false;
         searchUnavailable = true;
         const query = (searchQuery || textOf(messages[messages.length - 1] || {})).slice(0, 200);
+        doing("Searching", "Wikipedia");
         const pages = await wikiSearch(query).catch(e => { console.error("wikipedia failed:", e.message); return []; });
         if (pages.some(p => p.text)) {
           wikiNote = "Web search is busy, so these Wikipedia articles were looked up just now instead:\n\n" +
             pages.filter(p => p.text).map(p => `[${p.title}](${p.url})\n${p.text}`).join("\n\n") +
             "\n\nAnswer from them and cite them as markdown links. Say plainly if they don't settle the question or may be out of date, but don't say you searched or were given articles.";
-          events.push({ choices: [{ index: 0, delta: { executed_tools: [{ name: "browser.search", arguments: JSON.stringify({ query }),
+          showNow({ choices: [{ index: 0, delta: { executed_tools: [{ name: "browser.search", arguments: JSON.stringify({ query }),
             search_results: { results: pages.map(p => ({ title: p.title, url: p.url })) } }] } }] });
         }
       }
-      else if (waitMs) { await sleep(waitMs); waitMs = 0; }
+      else if (waitMs) { doing("Waiting for a free spot"); await sleep(waitMs); waitMs = 0; }
       else break;
     }
     for (const p of providers(hasImages, small, long)) {
@@ -929,9 +941,10 @@ app.post("/api/chat", requireUser, async (req, res) => {
             const url = openable.has(peek.open) ? peek.open : [...openable].find(u => u.replace(/\/$/, "") === peek.open.replace(/\/$/, ""));
             opened++;
             if (url) {
+              doing("Reading", siteOf(url));
               const text = await readPage(url, `${searchQuery} ${lastText}`, pages.has(url)).catch(e => { console.error("open_page:", e.message); return null; });
               pages.set(url, text || pages.get(url) || "(This page couldn't be opened. Use the search results, or open another one.)");
-              if (text) events.push({ choices: [{ index: 0, delta: { executed_tools: [{ name: "browser.open", arguments: JSON.stringify({ url }),
+              if (text) showNow({ choices: [{ index: 0, delta: { executed_tools: [{ name: "browser.open", arguments: JSON.stringify({ url }),
                 search_results: { results: [{ url, content: `${url}\n${text.split("\n")[0].replace(/^Title: /, "")}` }] } }] } }] }); // the page shows its address and title
             } else pages.set(peek.open || "unknown address", "(Not opened: only pages from the search results or the user's own links can be.)");
             haveResults = true;
@@ -987,6 +1000,11 @@ app.post("/api/chat", requireUser, async (req, res) => {
     }
     }
 
+    const busy = "The AI service could not complete the request. Try again in a moment.";
+    if (!upstream && res.headersSent && !research) { // the status line already started the stream
+      sendEvent({ orion_error: busy });
+      return res.end();
+    }
     if (!upstream && res.headersSent) { // Deep Research already started streaming
       sendEvent({ choices: [{ index: 0, delta: { content: "The report couldn't be written because every model is busy. This didn't count toward today's reports. Try again in a minute." } }] });
       res.write("data: [DONE]\n\n");
@@ -994,13 +1012,14 @@ app.post("/api/chat", requireUser, async (req, res) => {
     }
     if (!upstream) {
       return res.status(429).json({ // not 5xx: the page would ask the backup server, which has the same limits
-        error: "The AI service could not complete the request. Try again in a moment."
+        error: busy
       });
     }
     if (research) await addQuota(req, "research", 1);
 
     // Forward the provider's SSE stream (both use the same format).
     startStream();
+    answering = true;
     console.log(`timing ${provider.model}: gathered ${gatheredMs} ms, first words ${Date.now() - startedAt} ms${searchNote ? ", searched" : ""}${hasImages ? ", photo" : ""}`);
     for (const event of events) sendEvent(event);
     sendEvent({ orion_model: `${provider.name} ${provider.model}` }); // the page labels the reply with it
@@ -1047,6 +1066,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
         error: "Something went wrong while processing your message."
       });
     } else if (!res.destroyed) {
+      if (!answering) sendEvent({ orion_error: "Something went wrong while processing your message." });
       res.end();
     }
   }

@@ -188,3 +188,18 @@ test("a backup model that wants a better search gets one, instead of every model
     assert.deepEqual(asked, ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-120b"]);
   } finally { globalThis.fetch = real; }
 });
+
+test("the page hears about a search as it starts, and about a failure once the stream is open", async () => {
+  const ask = [{ role: "user", content: "who is the captain of Real Madrid today" }];
+  const r = await chat(ask);
+  assert.ok(r.text.startsWith('data: {"orion_doing":"Searching","what":"who is the captain of Real Madrid'), r.text.slice(0, 200));
+  assert.ok(r.text.indexOf("orion_doing") < r.text.indexOf("executed_tools"));
+  assert.doesNotMatch((await chat([{ role: "user", content: "hi" }])).text, /orion_doing/);
+  const real = globalThis.fetch;
+  globalThis.fetch = (input, init) => /groq|openrouter/.test(String(input)) && JSON.parse(init.body).stream ? Promise.resolve(json({ error: { message: "busy" } }, { status: 400 })) : real(input, init);
+  try {
+    const failed = await chat(ask);
+    assert.equal(failed.status, 200);
+    assert.match(failed.text, /orion_error/);
+  } finally { globalThis.fetch = real; }
+});
