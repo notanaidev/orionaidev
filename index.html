@@ -25,7 +25,7 @@
 <style>
 /* =====================================================================
    Orion design system
-   A near-black canvas with panels floating on it. The interface is quiet and
+   A near-black window divided by thin straight lines; corners are only just softened. The interface is quiet and
    grey, with white for the main action.
    Controls are set in Host Grotesk; page titles and Orion's replies in Newsreader.
    Green means one thing: something is live or private.
@@ -49,7 +49,7 @@
   --serif:"Newsreader","Iowan Old Style","Palatino Linotype",Georgia,serif;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   /* shape (by role) */
-  --r-ctl:8px; --r-field:10px; --r-panel:16px; --r-composer:22px;
+  --r-ctl:5px; --r-field:6px; --r-panel:8px; --r-composer:8px;
   /* elevation: only floating layers */
   --float:0 16px 48px rgba(0,0,0,.5),0 2px 8px rgba(0,0,0,.3);
   --rest:none; --scrim:rgba(0,0,0,.6); --avatar:#23404C;
@@ -174,7 +174,7 @@ svg{display:block}
 #auth input:focus,.card input:focus,.card textarea:focus,.card select:focus,.project-panel textarea:focus{border-color:var(--focus);outline:none}
 .card textarea{resize:none;field-sizing:content;min-height:84px;max-height:40vh;line-height:1.5}
 .seg{display:flex;padding:3px;gap:2px;border-radius:var(--r-field);background:var(--sunken);border:1px solid var(--line)}
-.seg button{flex:1;background:none;border:0;border-radius:7px;padding:6px 10px;color:var(--muted);font-size:13px;font-weight:500}
+.seg button{flex:1;background:none;border:0;border-radius:var(--r-ctl);padding:6px 10px;color:var(--muted);font-size:13px;font-weight:500}
 .seg button:hover{color:var(--text)}
 .seg button.on{background:var(--raised);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.16)}
 :root[data-theme=light] .seg button.on{background:#fff}
@@ -185,16 +185,16 @@ svg{display:block}
 .x{width:32px;height:32px;display:grid;place-items:center;background:none;border:0;color:var(--muted);font-size:15px;border-radius:var(--r-ctl);line-height:1}
 .x:hover{background:var(--hover);color:var(--text)}
 
-/* ---------- sidebar: a panel floating on the canvas ---------- */
+/* ---------- sidebar: flush to the window, split off by a line ---------- */
 .sidebar{
-  position:relative;width:264px;min-width:264px;margin:10px 0 10px 10px;display:flex;flex-direction:column;gap:2px;
-  padding:10px;background:var(--side);border:1px solid var(--line);border-radius:var(--r-panel);
+  position:relative;width:264px;min-width:264px;height:100dvh;display:flex;flex-direction:column;gap:2px;
+  padding:0 10px;background:var(--side);border-right:1px solid var(--line);
   transition:width .25s var(--ease),min-width .25s var(--ease),transform .25s var(--ease);
   overflow:hidden;flex-shrink:0;z-index:6;
 }
-.sidebar-header{display:flex;align-items:center;gap:6px;height:36px;margin:0 0 6px 3px;flex-shrink:0}
+.sidebar-header{display:flex;align-items:center;gap:6px;height:56px;margin:0 -10px 8px;padding:0 13px;border-bottom:1px solid var(--line);flex-shrink:0}
 .sidebar-brand{font-family:var(--serif);font-size:22px;font-weight:500;letter-spacing:-.01em;line-height:1;transform:translateY(-1px)}
-.sidebar-footer{position:relative;margin:auto -10px -10px;padding:6px 10px;border-top:1px solid var(--line);flex-shrink:0}
+.sidebar-footer{position:relative;margin:auto -10px 0;padding:6px 10px;border-top:1px solid var(--line);flex-shrink:0}
 .icon-btn{width:32px;height:32px;border:0;border-radius:var(--r-ctl);background:none;color:var(--muted);display:grid;place-items:center;padding:0;flex-shrink:0}
 .icon-btn:hover{background:var(--hover);color:var(--text)}
 .icon-wrap{width:18px;flex:0 0 18px;display:grid;place-items:center}
@@ -214,12 +214,12 @@ body[data-view=study] #studyBtn,body[data-view=project] #projBtn{background:var(
 .hist-label button:hover{color:var(--text)}
 .hist-label .ti{transition:transform .15s}
 .hist-label [aria-expanded=false] .ti{transform:rotate(-90deg)}
-.count{margin-left:auto;min-width:20px;padding:0 6px;border-radius:10px;background:var(--hover-strong);font-size:12px;line-height:20px;text-align:center}
+.count{margin-left:auto;min-width:20px;padding:0 6px;border-radius:var(--r-ctl);background:var(--hover-strong);font-size:12px;line-height:20px;text-align:center}
 .ho.new{font-weight:600}
 .hist-empty{margin:2px 0 4px;padding:4px 10px;font-size:13px;line-height:1.45;color:var(--faint)}
-.ho-edit{flex:1;min-width:0;margin:1px 0;padding:6px 9px;border:1px solid var(--focus);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:14px;outline:none}
-.row-menu{position:fixed;z-index:60;min-width:200px;max-width:260px;max-height:calc(100dvh - 16px);overflow-y:auto;padding:5px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);box-shadow:var(--float);animation:pop .12s var(--ease)}
-.row-menu button{display:flex;align-items:center;gap:10px;width:100%;padding:7px 10px;border:0;border-radius:8px;background:none;color:var(--text);font-size:14px;text-align:left}
+.ho-edit{flex:1;min-width:0;margin:1px 0;padding:6px 9px;border:1px solid var(--focus);border-radius:var(--r-ctl);background:var(--surface);color:var(--text);font:inherit;font-size:14px;outline:none}
+.row-menu{position:fixed;z-index:60;min-width:200px;max-width:260px;max-height:calc(100dvh - 16px);overflow-y:auto;padding:5px;border:1px solid var(--line-strong);border-radius:var(--r-panel);background:var(--surface);box-shadow:var(--float);animation:pop .12s var(--ease)}
+.row-menu button{display:flex;align-items:center;gap:10px;width:100%;padding:7px 10px;border:0;border-radius:var(--r-ctl);background:none;color:var(--text);font-size:14px;text-align:left}
 .row-menu button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row-menu button .ti{color:var(--muted)}
 .row-menu button:hover,.row-menu button:focus-visible{background:var(--hover-strong);outline:none}
@@ -236,7 +236,7 @@ body:not([data-view=chat]) .ho.sel{background:none}
 .hi:hover .hd,.hd:focus-visible,.ho.sel+.hd{opacity:1}
 .hd:hover{color:var(--text);background:var(--hover-strong)}
 
-.sidebar-item{display:flex;align-items:center;gap:11px;width:100%;padding:8px 10px;border:0;border-radius:8px;background:none;text-align:left;font-size:14px;font-weight:500;color:var(--muted);white-space:nowrap}
+.sidebar-item{display:flex;align-items:center;gap:11px;width:100%;padding:8px 10px;border:0;border-radius:var(--r-ctl);background:none;text-align:left;font-size:14px;font-weight:500;color:var(--muted);white-space:nowrap}
 .sidebar-item:hover{background:var(--hover);color:var(--text)}
 .sidebar-user{width:100%;display:flex;align-items:center;gap:10px;min-height:42px;padding:6px 8px;border:0;border-radius:var(--r-ctl);background:none;color:var(--text);text-align:left;white-space:nowrap;overflow:hidden}
 .sidebar-user:hover,.sidebar-user[aria-expanded=true]{background:var(--hover)}
@@ -246,7 +246,7 @@ body:not([data-view=chat]) .ho.sel{background:none}
 #who{overflow:hidden;text-overflow:ellipsis}
 #whoSub{color:var(--faint);flex-shrink:0}
 #whoSub:not(:empty)::before{content:'· '}
-.acct-menu{position:absolute;left:10px;right:10px;bottom:calc(100% + 4px);padding:5px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);box-shadow:var(--float);animation:pop .12s var(--ease);z-index:5}
+.acct-menu{position:absolute;left:10px;right:10px;bottom:calc(100% + 4px);padding:5px;border:1px solid var(--line-strong);border-radius:var(--r-panel);background:var(--surface);box-shadow:var(--float);animation:pop .12s var(--ease);z-index:5}
 .acct-menu hr{border:0;border-top:1px solid var(--line);margin:4px}
 .acct-menu .sidebar-item{color:var(--text);font-weight:400;gap:10px}
 .acct-menu .icon-wrap{flex-basis:16px;color:var(--muted)}
@@ -258,7 +258,7 @@ body:not([data-view=chat]) .ho.sel{background:none}
   .sidebar.collapsed{width:58px;min-width:58px;overflow:visible}
   .sidebar.collapsed .sidebar-brand,.sidebar.collapsed .hist,.sidebar.collapsed .acct-text,.sidebar.collapsed .sidebar-user > .ti,
   .sidebar.collapsed .sidebar-action > span:not(.icon-wrap){display:none}
-  .sidebar.collapsed .sidebar-header{justify-content:center;margin-left:0}
+  .sidebar.collapsed .sidebar-header{justify-content:center;padding:0}
   .sidebar.collapsed .sidebar-action{justify-content:center;padding:9px 0}
   .sidebar.collapsed .sidebar-user{justify-content:center;padding:0}
   .sidebar.collapsed .acct-menu{right:auto;width:240px}
@@ -267,8 +267,7 @@ body:not([data-view=chat]) .ho.sel{background:none}
 
 /* ---------- main + top bar ---------- */
 .main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative;background:var(--bg);padding-top:56px;height:100dvh}
-.topbar{position:absolute;top:0;left:0;right:0;height:56px;display:flex;align-items:center;gap:8px;padding:0 20px;z-index:5}
-.main.empty:not(.private *) .top-title,body:not([data-view=chat]) .top-title{visibility:hidden}
+.topbar{position:absolute;top:0;left:0;right:0;height:56px;display:flex;align-items:center;gap:8px;padding:0 20px;z-index:5;border-bottom:1px solid var(--line)}
 body:not(.shared) .top-logo{display:none}
 .top-logo{width:19px;height:19px;margin-right:4px;flex:none;background:var(--logo) center/contain no-repeat}
 .topbar-btn{width:34px;height:34px;border-radius:var(--r-ctl);border:0;background:none;color:var(--muted);display:none;place-items:center;padding:0}
@@ -318,13 +317,12 @@ body.shared .sidebar,body.shared #composerWrap,body.shared .top-share,body.share
 .top-title{margin:0 auto 0 0;font-size:14px;font-weight:500;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw}
 
 /* ---------- conversation ---------- */
-/* text fades out under the title and the prompt box instead of being cut off */
+/* text fades out above the prompt box instead of being cut off */
 .chat{flex:1;min-height:0;overflow-y:auto;scrollbar-gutter:stable both-edges;padding:20px 24px 28px;
-  -webkit-mask-image:linear-gradient(transparent,#000 20px calc(100% - 28px),transparent);mask-image:linear-gradient(transparent,#000 20px calc(100% - 28px),transparent)}
+  -webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}
 .shared .chat{-webkit-mask-image:none;mask-image:none}
 .msgs{width:min(var(--chat-w),100%);margin:0 auto}
-.main.empty{justify-content:center}
-.main.empty{padding-bottom:9vh}
+.main.empty .welcome{padding-top:clamp(24px,11vh,200px)}
 .main.empty .chat{flex:0 0 auto;overflow:visible;padding:0;-webkit-mask-image:none;mask-image:none}
 .main.empty .cw{padding-top:0}
 
@@ -332,7 +330,37 @@ body.shared .sidebar,body.shared #composerWrap,body.shared .top-share,body.share
 .welcome-logo{width:34px;height:34px;margin-bottom:16px;background:var(--logo) center/contain no-repeat}
 .welcome h1{margin:0;font-family:var(--serif);font-size:38px;font-weight:400;letter-spacing:-.02em;line-height:1.1;max-width:24ch;text-wrap:balance}
 .welcome-sub{margin:10px 0 0;text-wrap:balance;font-size:15px;color:var(--muted)}
-.welcome-sub button{padding:4px 2px;border:0;border-radius:6px;background:none;color:var(--text);text-align:left;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line-strong)}
+.welcome-sub button{padding:4px 2px;border:0;border-radius:var(--r-ctl);background:none;color:var(--text);text-align:left;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line-strong)}
+
+/* under the prompt box: two plain lists with a line between them */
+.home-lists{display:flex;width:min(var(--chat-w),calc(100% - 48px));margin:28px auto 0;border-top:1px solid var(--line)}
+.home-list{flex:1;min-width:0;padding-top:16px}
+.home-list:first-child:not(:last-child){padding-right:14px}
+.home-list+.home-list{padding-left:14px;border-left:1px solid var(--line)}
+@media (min-width:769px){ /* a new account has only the one list: it takes the whole width */
+  .home-lists .home-list:only-child{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}
+  .home-list:only-child h2{grid-column:1/-1}
+}
+@media (min-height:1100px){.main.empty .welcome{padding-top:17vh}}
+/* on wide windows: what's planned and what's in progress, down the right side */
+.home-side{display:none}
+@media (min-width:1180px){
+  .main.empty:has(.home-side:not([hidden])){padding-right:clamp(300px,24vw,480px)}
+  .home-side:not([hidden]){display:block;position:absolute;top:56px;right:0;bottom:0;width:clamp(300px,24vw,480px);overflow-y:auto;border-left:1px solid var(--line)}
+  .home-side .home-list{padding:18px 14px 14px;border:0;border-bottom:1px solid var(--line)}
+}
+.home-list h2{margin:0 0 6px;padding:0 10px;font-size:13px;font-weight:400;color:var(--faint)}
+.home-list p{margin:0 0 6px;padding:0 10px;font-size:14px;line-height:1.5;color:var(--muted);text-wrap:pretty}
+.home-list button{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:7px 10px;border:0;border-radius:var(--r-ctl);background:none;color:var(--text);font-size:14px;line-height:1.45;text-align:left}
+.home-list button:hover{background:var(--hover)}
+.home-list button>.ti{color:var(--muted)}
+.home-list button>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.home-list small{display:block;overflow:hidden;text-overflow:ellipsis;font-size:13px;color:var(--faint)}
+.home-list time{flex:none;font-size:13px;color:var(--faint)}
+@media (max-height:1000px){.home-lists button:nth-of-type(n+7){display:none}}
+@media (max-height:780px){.home-lists button:nth-of-type(n+4){display:none}}
+@media (max-height:600px){.home-lists{display:none}}
+@media (min-width:1800px){:root:not([data-width=wide]) .main.empty{--chat-w:860px}}
 
 .message{position:relative;display:flex}
 .message:nth-last-child(-n+2){animation:enter .2s var(--ease)}
@@ -340,7 +368,7 @@ body.shared .sidebar,body.shared #composerWrap,body.shared .top-share,body.share
 .message.user{justify-content:flex-end;margin-bottom:36px}
 .message.ai{margin-bottom:16px}
 .message.user .uwrap{max-width:80%;display:flex;flex-direction:column;align-items:flex-end}
-.message.user .mc{padding:9px 16px;border-radius:20px;background:var(--raised);white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.55}
+.message.user .mc{padding:9px 16px;border-radius:var(--r-panel);background:var(--raised);white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.55}
 /* sits in the gap below, so an unhovered row leaves no hole in the page */
 .message.user .act{position:absolute;top:calc(100% + 3px);right:0;margin:0}
 /* Orion writes in serif */
@@ -380,7 +408,7 @@ body.shared .sidebar,body.shared #composerWrap,body.shared .top-share,body.share
 .mc .st-list>li::before,.mc .st-list>li::marker{content:none}
 .mc .st-detail{margin:4px 0 4px 18px}
 .steps{margin:0 0 10px;font-family:var(--sans);font-size:14px;color:var(--muted)}
-.steps summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;max-width:100%;border-radius:6px}
+.steps summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;max-width:100%;border-radius:var(--r-ctl)}
 .steps summary::-webkit-details-marker{display:none}
 .steps summary:hover{color:var(--text)}
 .steps summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
@@ -410,13 +438,13 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 .ab.say span{position:static;width:auto;height:auto;clip-path:none}
 .ab:hover,.ab.on{background:var(--hover);color:var(--text)}
 
-.priv-note{display:flex;align-items:center;justify-content:center;gap:8px;width:fit-content;max-width:100%;margin:0 auto 24px;padding:6px 14px;border-radius:999px;background:var(--betel-soft);color:var(--betel);font-size:13px;font-weight:500}
+.priv-note{display:flex;align-items:center;justify-content:center;gap:8px;width:fit-content;max-width:100%;margin:0 auto 24px;padding:6px 14px;border-radius:var(--r-field);background:var(--betel-soft);color:var(--betel);font-size:13px;font-weight:500}
 
 /* ---------- composer ---------- */
 #thumbs{margin:0 8px 12px -6px;display:flex;gap:8px;flex-wrap:wrap}
 .th{position:relative;width:60px;height:60px}
 .th img{width:100%;height:100%;object-fit:cover;border-radius:var(--r-field);border:1px solid var(--line)}
-.th button{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;border:0;background:var(--text);color:var(--bg);padding:0;display:grid;place-items:center}
+.th button{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:var(--r-ctl);border:0;background:var(--text);color:var(--bg);padding:0;display:grid;place-items:center}
 .imgs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
 .imgs img{max-width:220px;max-height:220px;border-radius:var(--r-field);object-fit:cover}
 .edit-banner{max-width:var(--chat-w);margin:0 auto 8px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 4px 0 18px;color:var(--muted);font-size:13px}
@@ -424,7 +452,7 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 .edit-banner button:hover{background:var(--rigel-soft)}
 
 .cw{position:relative;padding:0 24px 12px;flex-shrink:0}
-.jump{position:absolute;left:50%;bottom:calc(100% + 8px);width:34px;height:34px;margin-left:-17px;padding:0;display:grid;place-items:center;border:1px solid var(--line-strong);border-radius:50%;background:var(--surface);color:var(--text);box-shadow:0 4px 16px rgba(0,0,0,.18);z-index:4;animation:fadein .15s}
+.jump{position:absolute;left:50%;bottom:calc(100% + 8px);width:34px;height:34px;margin-left:-17px;padding:0;display:grid;place-items:center;border:1px solid var(--line-strong);border-radius:var(--r-field);background:var(--surface);color:var(--text);box-shadow:0 4px 16px rgba(0,0,0,.18);z-index:4;animation:fadein .15s}
 .jump:hover{background:var(--hover-strong)}
 .main.empty .jump{display:none}
 .composer{width:min(var(--chat-w),100%);margin:0 auto;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-composer);padding:14px 10px 10px 18px;display:flex;flex-direction:column;box-shadow:var(--rest);transition:border-color .15s}
@@ -433,10 +461,10 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 #messageInput::placeholder{color:var(--faint)}
 .composer-bottom{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:10px 0 0 -8px}
 .composer-left,.composer-right{display:flex;align-items:center;gap:4px}
-.composer-btn{width:34px;height:34px;border-radius:50%;border:0;background:none;color:var(--muted);display:grid;place-items:center;padding:0}
+.composer-btn{width:34px;height:34px;border-radius:var(--r-field);border:0;background:none;color:var(--muted);display:grid;place-items:center;padding:0}
 .tool-label{display:none}
 .composer-btn[aria-pressed=true]{background:var(--hover-strong);color:var(--text)}
-#researchBtn[aria-pressed=true]{width:auto;display:inline-flex;align-items:center;gap:6px;padding:0 12px 0 9px;border-radius:999px;font-size:14px;font-weight:500}
+#researchBtn[aria-pressed=true]{width:auto;display:inline-flex;align-items:center;gap:6px;padding:0 12px 0 9px;border-radius:var(--r-field);font-size:14px;font-weight:500}
 #researchBtn[aria-pressed=true] .tool-label{display:inline}
 @media (max-width:360px){#researchBtn[aria-pressed=true]{width:34px;padding:0;justify-content:center}#researchBtn[aria-pressed=true] .tool-label{display:none}}
 .composer-btn:hover{background:var(--hover-strong);color:var(--text)}
@@ -477,7 +505,7 @@ body.playing .preview-panel{position:fixed;inset:0;min-width:0;border:0}
 .preview-panel iframe[hidden],.preview-code[hidden]{display:none}
 .preview-code{flex:1;margin:0;padding:16px 18px;overflow:auto;font:12.5px/1.55 var(--mono, ui-monospace, monospace);color:var(--muted);white-space:pre-wrap;word-break:break-word}
 @media (max-width:900px){.preview-panel{position:fixed;inset:0;z-index:60;min-width:0}}
-.send-btn{width:34px;height:34px;border-radius:50%;border:0;background:var(--raised);color:var(--faint);display:grid;place-items:center;padding:0}
+.send-btn{width:34px;height:34px;border-radius:var(--r-field);border:0;background:var(--raised);color:var(--faint);display:grid;place-items:center;padding:0}
 .send-btn.ready{background:var(--rigel);color:var(--rigel-ink)}
 .send-btn.ready:hover{background:var(--rigel-hover)}
 .cw .note.over{color:var(--err)}
@@ -551,13 +579,11 @@ body.playing .preview-panel{position:fixed;inset:0;min-width:0;border:0}
 .study-image-preview:empty{display:none}
 .study-image-item{position:relative;width:64px;height:64px}
 .study-image-item img{width:100%;height:100%;object-fit:cover;border-radius:var(--r-field);border:1px solid var(--line-strong)}
-.study-image-item button{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;border:0;background:var(--text);color:var(--bg);padding:0;display:grid;place-items:center}
+.study-image-item button{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:var(--r-ctl);border:0;background:var(--text);color:var(--bg);padding:0;display:grid;place-items:center}
 .study-black-btn{display:inline-flex;align-items:center;gap:7px;background:none;border:0;border-radius:var(--r-ctl);padding:7px 8px;color:var(--muted);font-size:14px;font-weight:500}
 .study-black-btn:hover{color:var(--text);background:var(--hover)}
 .sprim{min-height:36px;border:0;border-radius:var(--r-field);background:var(--rigel);color:var(--rigel-ink);padding:6px 16px;font-weight:600;font-size:14px}
 .sprim:hover:not(:disabled){background:var(--rigel-hover)}
-/* nested in the box, so the corner follows its curve */
-.study-composer .sprim,.study-chat-form button{border-radius:999px}
 .sstat{color:var(--muted);font-size:13px;margin:14px 0 0}
 .sstat:empty{display:none}
 .study-result{margin-top:26px;font-family:var(--serif);font-size:17px;line-height:1.65;overflow-wrap:anywhere}
@@ -595,13 +621,13 @@ a.ask::before{content:'';display:inline-block;width:14px;height:14px;margin-righ
 .study-chat-messages:empty{display:none}
 .study-chat-message{overflow-wrap:anywhere}
 .study-chat-message p{margin:0 0 .8em}.study-chat-message p:last-child{margin:0}
-.study-chat-message.user{align-self:flex-end;max-width:80%;padding:9px 15px;border-radius:20px;background:var(--raised);font-size:15px}
+.study-chat-message.user{align-self:flex-end;max-width:80%;padding:9px 15px;border-radius:var(--r-panel);background:var(--raised);font-size:15px}
 .study-chat-message.ai{font-family:var(--serif);font-size:17px;line-height:1.7}
 .study-chat-form{display:flex;align-items:flex-end;gap:8px;padding:8px 8px 8px 16px;border:1px solid var(--line-strong);border-radius:var(--r-composer);background:var(--surface)}
 .study-chat-form:focus-within{border-color:var(--field-focus)}
 .study-chat-form textarea{flex:1;min-height:24px;max-height:160px;border:0;outline:0;background:none;resize:none;padding:7px 0;font-size:15px;color:var(--text)}
 .study-chat-form textarea::placeholder{color:var(--faint)}
-.study-chat-form button{border:0;background:var(--rigel);color:var(--rigel-ink);padding:8px 16px;font-weight:600;font-size:14px}
+.study-chat-form button{border:0;border-radius:var(--r-field);background:var(--rigel);color:var(--rigel-ink);padding:8px 16px;font-weight:600;font-size:14px}
 #studyChatStatus{color:var(--muted);font-size:13px;margin-top:8px}
 #studyChatStatus:empty{display:none}
 
@@ -674,7 +700,7 @@ a.ask::before{content:'';display:inline-block;width:14px;height:14px;margin-righ
 /* memory note above a reply */
 .mc .sources{margin:14px 0 2px;padding:0;border:0;border-radius:0;font-family:var(--sans);font-size:13px}
 .mc .sources[open]{padding:0}
-.mc .sources>summary{display:inline-flex;align-items:center;gap:8px;min-height:32px;margin-left:-6px;padding:4px 10px 4px 6px;border-radius:999px;font-size:13px;font-weight:500;color:var(--muted);list-style:none;cursor:pointer}
+.mc .sources>summary{display:inline-flex;align-items:center;gap:8px;min-height:32px;margin-left:-6px;padding:4px 10px 4px 6px;border-radius:var(--r-field);font-size:13px;font-weight:500;color:var(--muted);list-style:none;cursor:pointer}
 .mc .sources>summary::before{content:none}
 .mc .sources>summary:hover,.mc .sources[open]>summary{background:var(--hover);color:var(--text)}
 .sources>summary:focus-visible,.sources a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
@@ -743,7 +769,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
   .project-name{flex:none;width:100%}
 }
 @media (max-width:760px){
-  .sidebar{position:fixed;inset:8px auto 8px 8px;margin:0;width:288px;min-width:288px;transform:translateX(calc(-100% - 8px));visibility:hidden;transition:transform .25s var(--ease),visibility .25s;z-index:30}
+  .sidebar{position:fixed;inset:0 auto 0 0;width:288px;min-width:288px;transform:translateX(-100%);visibility:hidden;transition:transform .25s var(--ease),visibility .25s;z-index:30}
   .sidebar.open{transform:none;visibility:visible;box-shadow:var(--float)}
   .sidebar.open~.scrim{display:block;position:fixed;inset:0;z-index:25;background:rgba(0,0,0,.6)}
   .topbar-btn{display:grid}
@@ -758,14 +784,18 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
   .project-name{font-size:30px}
   .chat{padding:16px 16px 24px}
   /* the prompt box stays by the thumb, on the home screen too */
-  .main.empty{padding-bottom:0}
   .main.empty .chat{flex:1;overflow-y:auto;display:flex;flex-direction:column;justify-content:safe center}
+  .main.empty .welcome{padding-top:0}
+  .main.empty .cw{order:1}
+  .home-lists{width:100%;margin:0 0 10px;padding:0 6px;overflow:hidden}
+  .home-list:first-child:not(:last-child){padding-right:0}
+  .home-list+.home-list,.home-lists button:nth-of-type(n+5){display:none}
   .cw{padding:4px 10px calc(10px + env(safe-area-inset-bottom))}
   .welcome h1{font-size:32px}
   .message.user .uwrap{max-width:88%}
   #studyView{padding:8px 16px 32px}
   .si{position:relative}
-  .si h1{font-size:30px}
+  .si h1{max-width:calc(100% - 155px);font-size:28px;line-height:1.15} /* clear of Notepad and Calculator */
   .si>header{margin:0 0 14px}
   .tabs{overflow-x:auto;scrollbar-width:none;gap:20px}
   .tools{position:absolute;top:2px;right:-10px;padding:0}
@@ -801,7 +831,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
 .set-body{flex:1;min-height:0;display:flex}
 .set-nav{width:220px;flex:0 0 220px;padding:12px 10px;border-right:1px solid var(--line);overflow-y:auto;display:flex;flex-direction:column;gap:2px}
 .set-nav hr{border:0;border-top:1px solid var(--line);margin:8px 6px}
-.set-nav button{display:flex;align-items:center;gap:11px;width:100%;padding:8px 10px;border:0;border-radius:8px;background:none;color:var(--muted);font-size:14px;font-weight:500;text-align:left}
+.set-nav button{display:flex;align-items:center;gap:11px;width:100%;padding:8px 10px;border:0;border-radius:var(--r-ctl);background:none;color:var(--muted);font-size:14px;font-weight:500;text-align:left}
 .set-nav button:hover{background:var(--hover);color:var(--text)}
 .set-nav button.on{background:var(--hover-strong);color:var(--text)}
 .set-find{position:relative;display:block;margin:0 0 8px}
@@ -820,7 +850,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
 .card label.set-name{color:var(--text);font-size:14px;margin:0}
 .set-hint{font-size:13px;line-height:1.45;color:var(--faint)}
 .set-ctl{display:flex;align-items:center;gap:8px;flex-shrink:0}
-.set-ctl input{width:210px;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--sunken);color:var(--text);font-size:13px;outline:none}
+.set-ctl input{width:210px;padding:7px 11px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--sunken);color:var(--text);font-size:13px;outline:none}
 .set-ctl input:focus,.set-stack textarea:focus{border-color:var(--focus)}
 .set-ctl .seg{min-width:0}
 .set-ctl .seg button{padding:6px 12px;flex:0 0 auto}
@@ -840,7 +870,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
 .mem-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:280px;overflow-y:auto}
 .mem-list li{display:flex;align-items:flex-start;gap:10px;padding:9px 10px 9px 12px;border:1px solid var(--line);border-radius:var(--r-field);font-size:14px;line-height:1.45;color:var(--text)}
 .mem-list li span{flex:1;min-width:0;overflow-wrap:anywhere}
-.mem-list li button{flex:0 0 auto;border:0;background:none;color:var(--faint);font-size:13px;padding:2px 4px;border-radius:6px}
+.mem-list li button{flex:0 0 auto;border:0;background:none;color:var(--faint);font-size:13px;padding:2px 4px;border-radius:var(--r-ctl)}
 .mem-list li button:hover{color:var(--err);background:var(--hover)}
 #memClear{align-self:flex-start}
 .set-empty{color:var(--faint);font-size:13px;padding:20px 0}
@@ -1226,11 +1256,14 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
       <p class="note" id="composerNote">Orion can make mistakes. Check important info.</p>
     </div>
 
+    <div id="homeLists" class="home-lists" hidden></div>
+    <aside id="homeSide" class="home-side" aria-label="Scheduled and projects" hidden></aside>
+
     <section id="studyView" hidden>
       <div class="si">
         <header>
-          <h1>Study</h1>
-          <p>Learn a topic step by step, quiz yourself, make flashcards, or get help with homework.</p>
+          <h1>What do you want to learn?</h1>
+          <p>Take a lesson step by step, quiz yourself, make flashcards, or get help with homework.</p>
         </header>
 
         <div class="study-nav">
@@ -2417,6 +2450,7 @@ function fillAskForm(ask = null, draft = null) {
 }
 
 function renderAsks() {
+  paintHomeLists(); // it lists them too
   $('askList').hidden = !asks.length;
   $('askForm').hidden = asks.length >= 3 && !editingAsk && $('askNow').hidden; // a sentence typed in the chat box must stay in reach
   $('askSave').disabled = asks.length >= 3 && !editingAsk;
@@ -2524,6 +2558,7 @@ function listGroup(name, items) {
 function renderList() {
   paintTitle();
   paintAsks();
+  paintHomeLists();
   const list = $('hist');
   list.replaceChildren();
   const loose = chats.filter(c => !c.project_id); // chats in a project are listed on its page
@@ -3132,6 +3167,77 @@ function bubble(role, text, images, index = null, files = null, sources = null, 
   return target;
 }
 
+// The home screen's lists: this person's own chats, schedule and projects, and ways to start.
+function homeList(title, rows, note) {
+  const box = document.createElement('section');
+  box.className = 'home-list';
+  box.innerHTML = '<h2></h2>';
+  box.firstChild.textContent = title;
+  if (note) {
+    const p = document.createElement('p');
+    p.textContent = note;
+    box.append(p);
+  }
+  for (const { text, sub, iconName, when, run } of rows) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.innerHTML = (iconName ? icon(iconName) : '') + '<span></span>';
+    const label = b.querySelector('span');
+    label.textContent = text;
+    if (sub) {
+      const small = document.createElement('small');
+      small.textContent = sub;
+      label.append(small);
+    }
+    if (when) {
+      const time = document.createElement('time');
+      time.textContent = new Date(when).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      b.append(time);
+    }
+    b.onclick = run;
+    box.append(b);
+  }
+  return box;
+}
+
+function paintHomeLists() {
+  const home = document.body.dataset.view === 'chat' && !!user && !cur?.messages.length && !document.body.classList.contains('shared');
+  const lists = $('homeLists'), side = $('homeSide');
+  lists.hidden = !home || !chatsReady || !!cur?.private;
+  side.hidden = !home || user.guest;
+  if (!home) return;
+  if (!chatsReady) return side.replaceChildren(); // the column keeps its place, so nothing jumps when the account loads
+  const count = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+
+  const project = projects.find(p => p.id === activeProjectId);
+  const recent = chats.filter(c => c !== cur && (!project || c.project_id === project.id)).slice(0, 8);
+  const start = text => { const input = $('messageInput'); input.value = text + input.value; growInput(); paintSend(); input.focus(); }; // keeps what was already typed
+  lists.replaceChildren(
+    ...(recent.length ? [homeList(project ? 'Chats in this project' : 'Recent chats', recent.map(c => ({ text: c.title || 'New chat', when: c.updated_at || Date.now(), run: () => openChat(c) })))] : []),
+    homeList('Start something', [
+      { text: 'Make a game to play here', iconName: 'sparkles', run: () => start('Make me a game about ') },
+      { text: 'Draw a picture', iconName: 'image', run: () => { if (!imgOn) $('imgBtn').click(); } },
+      { text: 'Turn notes into flashcards', iconName: 'graduation-cap', run: () => { showView('study'); setStudyMode('flashcards'); } },
+      ...(user.guest ? [] : [{ text: 'Research a question in depth', iconName: 'telescope', run: () => { if (!researchOn) $('researchBtn').click(); } }]),
+      { text: 'Talk instead of typing', iconName: 'audio-lines', run: () => $('voiceBtn').click() },
+    ]));
+
+  if (user.guest) return;
+  side.replaceChildren(
+    homeList('Scheduled', [
+      ...asks.map(a => {
+        const chat = chats.find(c => c.id === a.chat_id);
+        return { text: a.question, sub: a.unread && chat ? 'Answer ready' : askWhen(a), iconName: 'calendar-clock', run: () => chat ? openChat(chat) : openAsks() };
+      }),
+      ...(asks.length < 3 ? [{ text: 'Schedule a question', iconName: 'plus', run: () => openAsks() }] : []),
+    ], asks.length ? '' : 'Orion can look something up on the days you pick and have the answer waiting here.'),
+    homeList('Projects', [
+      ...projects.slice(0, 8).map(p => ({ text: p.name, iconName: 'folder', run: () => showProject(p.id),
+        sub: [count(chats.filter(c => c.project_id === p.id).length, 'chat'), ...(p.files.length ? [count(p.files.length, 'file')] : [])].join(', ') })),
+      { text: 'New project', iconName: 'plus', run: createProject },
+    ], projects.length ? '' : 'Keep the chats, files and instructions for one subject together.'));
+}
+
 function renderThread() {
   stopSpeaking();
   if (!$('previewPanel').hidden && (cur?.id ?? null) !== previewChat) closePreview(); // the preview belongs to the chat it came from
@@ -3140,6 +3246,7 @@ function renderThread() {
 
   const empty = !cur || !cur.messages.length;
   document.querySelector('.main')?.classList.toggle('empty', empty);
+  paintHomeLists();
 
   const priv = !!(cur && cur.private);
   document.body.classList.toggle('private', priv);
@@ -5322,6 +5429,7 @@ function showView(view) {
 
   document.getElementById('sidebar')?.classList.remove('open');
   paintTitle();
+  paintHomeLists();
 }
 
 function applyTheme() {
