@@ -616,21 +616,33 @@ test("every icon the page names has its drawing in the stylesheet", () => {
   assert.deepEqual([...new Set(named)].filter(name => !drawn.has(name)), []);
 });
 
-test("home offers ways to start in the right column, under the prompt box when narrow, and never lists chats", { skip }, async () => {
+test("the app grows with a big window, and menus and dragged panels still land where they should", { skip }, async () => {
   const { page } = await open({ chats: two() });
-  const shown = id => page.locator("#" + id).isVisible();
-  await page.setViewportSize({ width: 1440, height: 900 });
-  assert.deepEqual([await shown("homeLists"), await shown("homeSide")], [false, true]);
-  assert.deepEqual(await page.locator("#homeSide h2").allInnerTexts(), ["Scheduled", "Projects", "Start something"]);
-  await page.fill("#messageInput", "cats");
-  await page.locator("#homeSide").getByText("Make a game to play here").click();
-  assert.equal(await page.inputValue("#messageInput"), "Make me a game about cats"); // what was typed is kept
+  const box = sel => page.locator(sel).first().boundingBox();
+  for (const [width, height, scale] of [[1180, 788, 1], [2560, 1400, 1.5]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(s => uiScale() === s, scale);
+    assert.equal(Math.round((await box(".sidebar")).width), 264 * scale);
+    const app = await box(".app");
+    assert.deepEqual([Math.round(app.width), Math.round(app.height)], [width, height]); // nothing hangs off the window
+    const prompt = await box("#composerWrap");
+    assert.ok(Math.abs(prompt.y + prompt.height - height) < 2); // at the bottom, on the home screen too
 
-  await page.setViewportSize({ width: 1000, height: 800 });
-  assert.deepEqual([await shown("homeLists"), await shown("homeSide")], [true, false]);
-  assert.doesNotMatch(await page.locator(".main").innerText(), /First chat/);
-  await openFirst(page);
-  assert.equal(await shown("homeLists"), false);
+    await page.hover('.hi:has-text("First chat")');
+    await page.locator('.hi:has-text("First chat") .hd').click();
+    await page.evaluate(() => Promise.all($("rowMenu").getAnimations().map(a => a.finished))); // it opens with a small zoom
+    const dots = await box('.hi:has-text("First chat") .hd'), menu = await box("#rowMenu");
+    assert.ok(Math.abs(menu.x - dots.x) < 2 && Math.abs(menu.y - dots.y - dots.height - 4 * scale) < 2);
+    await page.keyboard.press("Escape");
+  }
+  await page.evaluate(() => { $("studyBtn").click(); $("noteToggle").click(); });
+  const from = await box("#noteHead");
+  await page.mouse.move(from.x + 40, from.y + 15);
+  await page.mouse.down();
+  await page.mouse.move(from.x - 260, from.y - 85);
+  await page.mouse.up();
+  const to = await box("#noteHead");
+  assert.ok(Math.abs(to.x - from.x + 300) < 3 && Math.abs(to.y - from.y + 100) < 3);
 });
 
 test("the corner button starts a private chat, comes back to it from Study, and leaves it", { skip }, async () => {

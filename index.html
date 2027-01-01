@@ -20,6 +20,13 @@
 <link rel="preconnect" href="https://orion-api.penpying.workers.dev" crossorigin>
 <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 
+<script>
+// A big window gets the same layout drawn larger, not the same small one with more space around it: 1 up to 1280px wide, half as big again at 2560 by 1400.
+const fitWindow = () => document.documentElement.style.setProperty('--ui', (1 + Math.max(0, Math.min(innerWidth, innerHeight * 1.83) - 1280) / 1280 * 0.5).toFixed(3));
+const uiScale = () => +document.documentElement.style.getPropertyValue('--ui') || 1;
+fitWindow();
+addEventListener('resize', fitWindow);
+</script>
 <style>
 /* =====================================================================
    Orion design system
@@ -56,6 +63,8 @@
   --float:0 16px 48px rgba(0,0,0,.5),0 2px 8px rgba(0,0,0,.3);
   --rest:none; --scrim:rgba(0,0,0,.6); --avatar:#23404C;
   --ease:cubic-bezier(.2,.7,.2,1);
+  /* size: everything grows with the window (fitWindow sets --ui); a full window is --vw by --vh */
+  --ui:1; --vw:calc(100vw/var(--ui)); --vh:calc(100dvh/var(--ui));
   --logo:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='3 3 94 94'%3E%3Cpath fill='none' stroke='%23F3F3F3' stroke-width='17' d='M85.21 42.52A36 36 0 1 1 57.48 14.79'/%3E%3Ccircle fill='%23F3F3F3' cx='78.46' cy='21.54' r='11.5'/%3E%3C/svg%3E");
 }
 :root[data-theme=light]{
@@ -100,7 +109,7 @@
 *{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden}
-body{background:var(--bg);color:var(--text);font:var(--t-ui)/var(--lh-ui) var(--sans);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{zoom:var(--ui);background:var(--bg);color:var(--text);font:var(--t-ui)/var(--lh-ui) var(--sans);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 button,textarea,input,select{font:inherit;color:inherit}
 button{cursor:pointer;transition:background .15s var(--ease),color .15s var(--ease),border-color .15s var(--ease),opacity .15s,box-shadow .15s,transform .1s var(--ease)}
 button:disabled{cursor:default}
@@ -174,7 +183,7 @@ svg{display:block}
 .ti-square{--i:"";width:12px;height:12px;margin:3px;border-radius:2px;background:currentColor;forced-color-adjust:none}
 @media (forced-colors:active){.ti-square{background:CanvasText}}
 .sr-only{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.app{display:flex;height:100dvh}
+.app{display:flex;height:var(--vh)}
 /* the bare page isn't shown: paintHome or the end of start-up takes this off */
 .booting .app{visibility:hidden}
 
@@ -196,7 +205,7 @@ svg{display:block}
 }
 #auth input::placeholder,.card input::placeholder,.card textarea::placeholder,.project-panel textarea::placeholder{color:var(--faint)}
 #auth input:focus,.card input:focus,.card textarea:focus,.card select:focus,.project-panel textarea:focus{border-color:var(--focus);outline:none}
-.card textarea{resize:none;field-sizing:content;min-height:84px;max-height:40vh;line-height:var(--lh-ui)}
+.card textarea{resize:none;field-sizing:content;min-height:84px;max-height:calc(var(--vh)*.40);line-height:var(--lh-ui)}
 .seg{display:flex;padding:3px;gap:2px;border-radius:var(--r-field);background:var(--sunken);border:1px solid var(--line)}
 .seg button{flex:1;background:none;border:0;border-radius:var(--r-ctl);padding:6px 10px;color:var(--muted);font-size:var(--t-sm);font-weight:500}
 .seg button:hover{color:var(--text)}
@@ -211,7 +220,7 @@ svg{display:block}
 
 /* ---------- sidebar: flush to the window, split off by a line ---------- */
 .sidebar{
-  position:relative;width:264px;min-width:264px;height:100dvh;display:flex;flex-direction:column;gap:2px;
+  position:relative;width:264px;min-width:264px;height:var(--vh);display:flex;flex-direction:column;gap:2px;
   padding:0 10px;background:var(--side);border-right:1px solid var(--line);
   transition:width .25s var(--ease),min-width .25s var(--ease),transform .25s var(--ease);
   overflow:hidden;flex-shrink:0;z-index:6;
@@ -241,7 +250,7 @@ body[data-view=study] #studyBtn,body[data-view=project] #projBtn{background:var(
 .ho.new{font-weight:600}
 .hist-empty{margin:2px 0 4px;padding:4px 10px;font-size:var(--t-sm);line-height:var(--lh-ui);color:var(--faint)}
 .ho-edit{flex:1;min-width:0;margin:1px 0;padding:6px 9px;border:1px solid var(--focus);border-radius:var(--r-ctl);background:var(--surface);color:var(--text);font:inherit;font-size:var(--t-ui);outline:none}
-.row-menu{position:fixed;z-index:60;min-width:200px;max-width:260px;max-height:calc(100dvh - 16px);overflow-y:auto;padding:5px;border:1px solid var(--line-strong);border-radius:var(--r-panel);background:var(--surface);box-shadow:var(--float);animation:pop .12s var(--ease)}
+.row-menu{position:fixed;z-index:60;min-width:200px;max-width:260px;max-height:calc(var(--vh) - 16px);overflow-y:auto;padding:5px;border:1px solid var(--line-strong);border-radius:var(--r-panel);background:var(--surface);box-shadow:var(--float);animation:pop .12s var(--ease)}
 .row-menu button{display:flex;align-items:center;gap:10px;width:100%;padding:7px 10px;border:0;border-radius:var(--r-ctl);background:none;color:var(--text);font-size:var(--t-ui);text-align:left}
 .row-menu button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row-menu button .ti{color:var(--text)}
@@ -289,7 +298,7 @@ body:not([data-view=chat]) .ho.sel{background:none}
 .scrim{display:none}
 
 /* ---------- main + top bar ---------- */
-.main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative;background:var(--bg);padding-top:56px;height:100dvh}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative;background:var(--bg);padding-top:56px;height:var(--vh)}
 .topbar{position:absolute;top:0;left:0;right:0;height:56px;display:flex;align-items:center;gap:8px;padding:0 20px;z-index:5;border-bottom:1px solid var(--line)}
 body:not(.shared) .top-logo{display:none}
 .top-logo{width:19px;height:19px;margin-right:4px;flex:none;background:var(--logo) center/contain no-repeat}
@@ -312,7 +321,7 @@ body:not(.shared) .top-logo{display:none}
 .project-panel{display:flex;flex-direction:column;gap:8px;padding:18px;border:1px solid var(--line);border-radius:var(--r-panel);background:var(--surface)}
 .project-panel h2,.project-chats-title{margin:0;font-size:var(--t-ui);font-weight:600;color:var(--text)}
 .project-hint{margin:0 0 4px;font-size:var(--t-sm);color:var(--faint)}
-.project-panel textarea{min-height:140px;max-height:50vh;resize:none;field-sizing:content;line-height:var(--lh-ui);font-size:var(--t-ui)}
+.project-panel textarea{min-height:140px;max-height:calc(var(--vh)*.50);resize:none;field-sizing:content;line-height:var(--lh-ui);font-size:var(--t-ui)}
 .project-saved:empty{display:none}
 .project-saved{margin:0;font-size:var(--t-xs);color:var(--faint)}
 .project-files{display:flex;flex-direction:column;gap:6px}
@@ -337,7 +346,7 @@ body:not(.shared) .top-logo{display:none}
 body.shared .sidebar,body.shared #composerWrap,body.shared .top-share,body.shared .topbar-btn,body.shared .act .regen,body.shared .act .edit{display:none!important}
 .shared-bar{position:sticky;bottom:0;display:flex;align-items:center;justify-content:center;gap:14px;padding:14px 20px 18px;background:linear-gradient(transparent,var(--bg) 35%);font-size:var(--t-sm);color:var(--faint)}
 .shared-bar a{color:var(--text);font-weight:500}
-.top-title{margin:0 auto 0 0;font-size:var(--t-ui);font-weight:500;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw}
+.top-title{margin:0 auto 0 0;font-size:var(--t-ui);font-weight:500;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(var(--vw)*.60)}
 
 /* ---------- conversation ---------- */
 /* text fades out above the prompt box instead of being cut off */
@@ -347,40 +356,15 @@ body.shared .sidebar,body.shared #composerWrap,body.shared .top-share,body.share
 .sidebar-footer::before{height:22px;bottom:calc(100% + 1px);background:linear-gradient(transparent,var(--side))}
 .main.empty .cw::before{content:none}
 .msgs{width:min(var(--chat-w),100%);margin:0 auto}
-.main.empty .welcome{padding-top:max(24px,42vh - 200px)} /* greeting and prompt box sit just above the middle */
-.main.empty .chat{flex:0 0 auto;overflow:visible;padding:0}
-.main.empty .cw{padding-top:0}
+/* home: the greeting in the middle, the prompt box where it is in a chat */
+.main.empty .chat{display:flex;flex-direction:column;justify-content:safe center}
 
-.welcome{display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 20px 28px}
+.welcome{display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 20px}
 .welcome-logo{width:34px;height:34px;margin-bottom:16px;background:var(--logo) center/contain no-repeat}
 .welcome h1{margin:0;font-size:var(--t-hero);font-weight:500;letter-spacing:var(--track-page);line-height:var(--lh-tight);max-width:24ch;text-wrap:balance}
 .welcome-sub{margin:10px 0 0;text-wrap:balance;font-size:var(--t-body);color:var(--muted)}
 .welcome-sub button{padding:4px 2px;border:0;border-radius:var(--r-ctl);background:none;color:var(--text);text-align:left;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line-strong)}
 
-/* ways to start: under the prompt box, until the window is wide enough for the right column */
-.home-lists{width:min(var(--chat-w),calc(100% - 48px));margin:28px auto 0;border-top:1px solid var(--line)}
-.home-list{padding-top:16px}
-@media (min-width:769px){
-  .home-lists .home-list{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}
-  .home-lists h2{grid-column:1/-1}
-}
-/* on wide windows: what's planned, what's in progress and ways to start, down the right side */
-.home-side{display:none}
-@media (min-width:1180px){
-  .home-lists{display:none}
-  .main.empty:has(.home-side:not([hidden])){padding-right:clamp(300px,24vw,480px)}
-  .home-side:not([hidden]){display:block;position:absolute;top:56px;right:0;bottom:0;width:clamp(300px,24vw,480px);overflow-y:auto;border-left:1px solid var(--line)}
-  .home-side .home-list{padding:18px 14px 14px;border-bottom:1px solid var(--line)}
-}
-.home-list h2{margin:0 0 6px;padding:0 10px;font-size:var(--t-sm);font-weight:400;color:var(--faint)}
-.home-list p{margin:0 0 6px;padding:0 10px;font-size:var(--t-ui);line-height:var(--lh-ui);color:var(--muted);text-wrap:pretty}
-.home-list button{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:7px 10px;border:0;border-radius:var(--r-ctl);background:none;color:var(--text);font-size:var(--t-ui);line-height:var(--lh-ui);text-align:left}
-.home-list button:hover{background:var(--hover)}
-.home-list button>.ti{color:var(--text)}
-.home-list button>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.home-list small{display:block;overflow:hidden;text-overflow:ellipsis;font-size:var(--t-sm);color:var(--faint)}
-@media (max-height:640px){.home-lists{display:none}}
-@media (min-width:1800px){:root:not([data-width=wide]) .main.empty{--chat-w:860px}}
 
 .message{position:relative;display:flex}
 .message:nth-last-child(-n+2){animation:enter .2s var(--ease)}
@@ -507,7 +491,7 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 .files{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
 .code-head .code-btns{display:flex;gap:2px}
 /* HTML preview: a panel on the right, like an artifact viewer; full screen on phones */
-.preview-panel{flex:0 0 min(46vw,760px);min-width:360px;height:100dvh;display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--bg)}
+.preview-panel{flex:0 0 min(calc(var(--vw)*.46),760px);min-width:360px;height:var(--vh);display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--bg)}
 .preview-panel[hidden]{display:none}
 .preview-head{height:56px;flex:none;display:flex;align-items:center;gap:4px;padding:0 10px 0 18px;border-bottom:1px solid var(--line)}
 .preview-title{flex:1;min-width:0;font-size:var(--t-ui);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -516,7 +500,8 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 body.playing .preview-panel{position:fixed;inset:0;min-width:0;border:0}
 .preview-home{flex:none;font-size:var(--t-sm);color:var(--muted)}
 /* where Orion tries out a page it made: in view, because browsers slow down frames that aren't, but never seen */
-.page-test{position:fixed;top:0;left:0;width:min(760px,100vw);height:100dvh;border:0;opacity:0;z-index:-1;pointer-events:none}
+.page-test{position:fixed;top:0;left:0;width:min(760px,var(--vw));height:var(--vh);border:0;opacity:0;z-index:-1;pointer-events:none}
+.preview-panel iframe,.page-test{zoom:calc(1/var(--ui))} /* pages Orion makes keep their own size */
 .preview-panel iframe{flex:1;width:100%;border:0;background:#fff}
 .preview-panel iframe[hidden],.preview-code[hidden]{display:none}
 .preview-code{flex:1;margin:0;padding:16px 18px;overflow:auto;font:var(--t-sm)/1.6 var(--mono);color:var(--muted);white-space:pre-wrap;word-break:break-word}
@@ -531,7 +516,7 @@ body.playing .preview-panel{position:fixed;inset:0;min-width:0;border:0}
 
 /* ---------- overlays ---------- */
 .modal{position:fixed;inset:0;background:var(--scrim);display:grid;place-items:center;z-index:50;padding:20px;animation:fadein .15s ease-out}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-panel);width:100%;max-width:480px;max-height:90vh;overflow:auto;display:flex;flex-direction:column;box-shadow:var(--float);animation:pop .18s var(--ease)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-panel);width:100%;max-width:480px;max-height:calc(var(--vh)*.90);overflow:auto;display:flex;flex-direction:column;box-shadow:var(--float);animation:pop .18s var(--ease)}
 @keyframes pop{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:none}}
 .hdr{display:flex;justify-content:space-between;align-items:center;padding:18px 16px 6px 24px;position:sticky;top:0;background:var(--surface);z-index:1}
 .card h2{margin:0;font-size:var(--t-title);font-weight:600;letter-spacing:var(--track-title);line-height:var(--lh-tight)}
@@ -588,7 +573,7 @@ body.playing .preview-panel{position:fixed;inset:0;min-width:0;border:0}
 .sp>label{display:block;font-size:var(--t-sm);color:var(--muted);font-weight:500;margin-bottom:6px}
 .study-composer{display:flex;flex-direction:column;gap:10px;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-composer);padding:14px 10px 10px 18px;box-shadow:var(--rest);transition:border-color .15s}
 .study-composer:focus-within{border-color:var(--field-focus)}
-.sf{display:block;width:100%;min-height:96px;max-height:45vh;resize:none;field-sizing:content;padding:0;border:0;background:none;font-size:var(--t-body);line-height:var(--lh-ui);color:var(--text);outline:none}
+.sf{display:block;width:100%;min-height:96px;max-height:calc(var(--vh)*.45);resize:none;field-sizing:content;padding:0;border:0;background:none;font-size:var(--t-body);line-height:var(--lh-ui);color:var(--text);outline:none}
 .sf::placeholder{color:var(--faint)}
 .study-composer-actions{margin-left:-8px;display:flex;align-items:center;gap:8px;justify-content:space-between}
 .study-image-preview{display:flex;flex-wrap:wrap;gap:8px}
@@ -646,7 +631,7 @@ a.ask::before{content:"\e0a2";display:inline-block;margin-right:.35em;vertical-a
 #studyChatStatus:empty{display:none}
 
 /* ---------- calculator & notepad ---------- */
-.calc{position:fixed;right:20px;bottom:20px;z-index:20;width:min(300px,calc(100vw - 24px));padding:14px;border:1px solid var(--line-strong);border-radius:var(--r-panel);background:var(--surface);box-shadow:var(--float)}
+.calc{position:fixed;right:20px;bottom:20px;z-index:20;width:min(300px,calc(var(--vw) - 24px));padding:14px;border:1px solid var(--line-strong);border-radius:var(--r-panel);background:var(--surface);box-shadow:var(--float)}
 .ch{display:flex;justify-content:space-between;align-items:center;margin:-2px -2px 12px;padding:2px 2px 2px 4px;cursor:grab;touch-action:none;user-select:none}
 .calc.dragging .ch{cursor:grabbing}
 .ch strong{font-weight:600;font-size:var(--t-sm)}
@@ -659,8 +644,8 @@ a.ask::before{content:"\e0a2";display:inline-block;margin-right:.35em;vertical-a
 .ck button:hover{background:var(--hover-strong)}
 .ck button[data-k="="]{background:var(--rigel);color:var(--rigel-ink);font-weight:600}
 .ck button[data-k="="]:hover{background:var(--rigel-hover)}
-.calc.note{right:340px;width:min(360px,calc(100vw - 24px))}
-.calc.note textarea{width:100%;min-height:240px;max-height:50vh;resize:none;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-field);background:var(--sunken);font-size:var(--t-body);line-height:1.6;color:var(--text);outline:none}
+.calc.note{right:340px;width:min(360px,calc(var(--vw) - 24px))}
+.calc.note textarea{width:100%;min-height:240px;max-height:calc(var(--vh)*.50);resize:none;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-field);background:var(--sunken);font-size:var(--t-body);line-height:1.6;color:var(--text);outline:none}
 .calc.note textarea:focus{border-color:var(--focus)}
 .note-meta{display:flex;justify-content:space-between;align-items:center;margin-top:10px;color:var(--faint);font-size:var(--t-sm)}
 .note-meta .alt{padding:4px 8px}
@@ -808,12 +793,6 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
   .project{padding:8px 16px 32px}
   .project-name{font-size:24px}
   .chat{padding:16px 16px 24px}
-  /* the prompt box stays by the thumb, on the home screen too */
-  .main.empty .chat{flex:1;overflow-y:auto;display:flex;flex-direction:column;justify-content:safe center}
-  .main.empty .welcome{padding-top:0}
-  .main.empty .cw{order:1}
-  .home-lists{width:100%;margin:0 0 10px;padding:0 6px;overflow:hidden}
-  .home-lists button:nth-of-type(n+5){display:none}
   .cw{padding:4px 10px calc(10px + env(safe-area-inset-bottom))}
   .welcome h1{font-size:28px}
   .message.user .uwrap{max-width:88%}
@@ -851,7 +830,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
 :root[data-motion=reduce] *,:root[data-motion=reduce] *::before,:root[data-motion=reduce] *::after{animation-duration:0s!important;transition-duration:0s!important}
 
 /* ---------- settings ---------- */
-.set-card{max-width:900px;height:min(640px,calc(100dvh - 40px));overflow:hidden}
+.set-card{max-width:900px;height:min(640px,calc(var(--vh) - 40px));overflow:hidden}
 .set-card .hdr{position:static;padding-bottom:14px;border-bottom:1px solid var(--line)}
 .set-body{flex:1;min-height:0;display:flex}
 .set-nav{width:220px;flex:0 0 220px;padding:12px 10px;border-right:1px solid var(--line);overflow-y:auto;display:flex;flex-direction:column;gap:2px}
@@ -900,7 +879,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
 #memClear{align-self:flex-start}
 .set-empty{color:var(--faint);font-size:var(--t-sm);padding:20px 0}
 @media (max-width:700px){
-  .set-card{height:calc(100dvh - 24px)}
+  .set-card{height:calc(var(--vh) - 24px)}
   .set-body{flex-direction:column}
   .set-nav{width:auto;flex:0 0 auto;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:8px}
   .set-nav hr,.set-find{display:none}
@@ -1281,8 +1260,6 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
       <p class="note" id="composerNote">Orion can make mistakes. Check important info.</p>
     </div>
 
-    <div id="homeLists" class="home-lists" hidden></div>
-    <aside id="homeSide" class="home-side" aria-label="Scheduled and projects" hidden></aside>
 
     <section id="studyView" hidden>
       <div class="si">
@@ -2514,7 +2491,6 @@ function fillAskForm(ask = null, draft = null) {
 }
 
 function renderAsks() {
-  paintHomeLists(); // it lists them too
   $('askList').hidden = !asks.length;
   $('askForm').hidden = asks.length >= 3 && !editingAsk && $('askNow').hidden; // a sentence typed in the chat box must stay in reach
   $('askSave').disabled = asks.length >= 3 && !editingAsk;
@@ -2622,7 +2598,6 @@ function listGroup(name, items) {
 function renderList() {
   paintTitle();
   paintAsks();
-  paintHomeLists();
   const list = $('hist');
   list.replaceChildren();
   const loose = chats.filter(c => !c.project_id); // chats in a project are listed on its page
@@ -2901,10 +2876,10 @@ function menuItem(label, iconName, fn, cls = '') {
 function showMenu(anchor) {
   const menu = $('rowMenu');
   menu.hidden = false;
-  const r = anchor.getBoundingClientRect();
+  const r = anchor.getBoundingClientRect(), ui = uiScale(); // the screen's pixels; styles are in the page's
   const h = menu.offsetHeight;
-  menu.style.left = Math.min(r.left, innerWidth - menu.offsetWidth - 8) + 'px';
-  menu.style.top = Math.max(8, Math.min(r.bottom + 4, innerHeight - h - 8)) + 'px';
+  menu.style.left = Math.min(r.left / ui, innerWidth / ui - menu.offsetWidth - 8) + 'px';
+  menu.style.top = Math.max(8, Math.min(r.bottom / ui + 4, innerHeight / ui - h - 8)) + 'px';
   menu.querySelector('button')?.focus();
 }
 
@@ -3232,70 +3207,6 @@ function bubble(role, text, images, index = null, files = null, sources = null, 
   return target;
 }
 
-// The home screen's lists: this person's own chats, schedule and projects, and ways to start.
-function homeList(title, rows, note) {
-  const box = document.createElement('section');
-  box.className = 'home-list';
-  box.innerHTML = '<h2></h2>';
-  box.firstChild.textContent = title;
-  if (note) {
-    const p = document.createElement('p');
-    p.textContent = note;
-    box.append(p);
-  }
-  for (const { text, sub, iconName, run } of rows) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.innerHTML = (iconName ? icon(iconName) : '') + '<span></span>';
-    const label = b.querySelector('span');
-    label.textContent = text;
-    if (sub) {
-      const small = document.createElement('small');
-      small.textContent = sub;
-      label.append(small);
-    }
-    b.onclick = run;
-    box.append(b);
-  }
-  return box;
-}
-
-function paintHomeLists() {
-  const home = document.body.dataset.view === 'chat' && !!user && !cur?.messages.length && !document.body.classList.contains('shared');
-  const lists = $('homeLists'), side = $('homeSide');
-  lists.hidden = !home || !chatsReady;
-  side.hidden = !home;
-  if (!home) return;
-  if (!chatsReady) return side.replaceChildren(); // the column keeps its place, so nothing jumps when the account loads
-  const count = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
-
-  const start = text => { const input = $('messageInput'); input.value = text + input.value; growInput(); paintSend(); input.focus(); }; // keeps what was already typed
-  const starters = () => homeList('Start something', [
-    { text: 'Make a game to play here', iconName: 'sparkles', run: () => start('Make me a game about ') },
-    { text: 'Draw a picture', iconName: 'image', run: () => { if (!imgOn) $('imgBtn').click(); } },
-    { text: 'Turn notes into flashcards', iconName: 'graduation-cap', run: () => { showView('study'); setStudyMode('flashcards'); } },
-    ...(user.guest ? [] : [{ text: 'Research a question in depth', iconName: 'text-search', run: () => { if (!researchOn) $('researchBtn').click(); } }]),
-    { text: 'Talk instead of typing', iconName: 'audio-lines', run: () => $('voiceBtn').click() },
-  ]);
-  lists.replaceChildren(starters());
-
-  if (user.guest) return side.replaceChildren(starters());
-  side.replaceChildren(
-    homeList('Scheduled', [
-      ...asks.map(a => {
-        const chat = chats.find(c => c.id === a.chat_id);
-        return { text: a.question, sub: a.unread && chat ? 'Answer ready' : askWhen(a), iconName: 'clock', run: () => chat ? openChat(chat) : openAsks() };
-      }),
-      ...(asks.length < 3 ? [{ text: 'Schedule a question', iconName: 'plus', run: () => openAsks() }] : []),
-    ], asks.length ? '' : 'Orion can look something up on the days you pick and have the answer waiting here.'),
-    homeList('Projects', [
-      ...projects.slice(0, 5).map(p => ({ text: p.name, iconName: 'folder', run: () => showProject(p.id),
-        sub: [count(chats.filter(c => c.project_id === p.id).length, 'chat'), ...(p.files.length ? [count(p.files.length, 'file')] : [])].join(', ') })),
-      { text: 'New project', iconName: 'plus', run: createProject },
-    ], projects.length ? '' : 'Keep the chats, files and instructions for one subject together.'),
-    starters());
-}
-
 function renderThread() {
   stopSpeaking();
   if (!$('previewPanel').hidden && (cur?.id ?? null) !== previewChat) closePreview(); // the preview belongs to the chat it came from
@@ -3304,7 +3215,6 @@ function renderThread() {
 
   const empty = !cur || !cur.messages.length;
   document.querySelector('.main')?.classList.toggle('empty', empty);
-  paintHomeLists();
 
   const priv = !!(cur && cur.private);
   document.body.classList.toggle('private', priv);
@@ -5374,9 +5284,9 @@ function makeDraggable(popup, handle) {
   handle.addEventListener('pointerdown', event => {
     if (event.target.closest('button')) return;
 
-    const rect = popup.getBoundingClientRect();
-    popup.style.left = rect.left + 'px';
-    popup.style.top = rect.top + 'px';
+    const rect = popup.getBoundingClientRect(), ui = uiScale();
+    popup.style.left = rect.left / ui + 'px';
+    popup.style.top = rect.top / ui + 'px';
     popup.style.right = 'auto';
     popup.style.bottom = 'auto';
 
@@ -5392,8 +5302,9 @@ function makeDraggable(popup, handle) {
   handle.addEventListener('pointermove', event => {
     if (!popup.classList.contains('dragging')) return;
 
-    const left = Math.min(Math.max(0, originX + event.clientX - startX), innerWidth - popup.offsetWidth);
-    const top = Math.min(Math.max(0, originY + event.clientY - startY), innerHeight - popup.offsetHeight);
+    const ui = uiScale();
+    const left = Math.min(Math.max(0, (originX + event.clientX - startX) / ui), innerWidth / ui - popup.offsetWidth);
+    const top = Math.min(Math.max(0, (originY + event.clientY - startY) / ui), innerHeight / ui - popup.offsetHeight);
 
     popup.style.left = left + 'px';
     popup.style.top = top + 'px';
@@ -5491,7 +5402,6 @@ function showView(view) {
 
   document.getElementById('sidebar')?.classList.remove('open');
   paintTitle();
-  paintHomeLists();
 }
 
 function applyTheme() {
