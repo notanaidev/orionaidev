@@ -268,3 +268,33 @@ test("a source's logo is fetched by site name only, and anything else is refused
     assert.equal((await icon("b.com")).status, 404);
   } finally { globalThis.fetch = real; }
 });
+
+const run = "11111111-2222-4333-8444-555555555555";
+const runAsk = id => { sent.length = calls.length = 0; return fetch(`http://127.0.0.1:${server.address().port}/api/ask`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ run: id }) }); };
+test("a scheduled ask is searched, answered and saved with its sources, without using up the person's messages", async () => {
+  answers = { claim_ask: [{ user_id: "u1", question: "Hockey scores", tz: "America/Toronto" }], finish_ask: true };
+  try {
+    const r = await runAsk(run);
+    assert.equal(await r.text(), ""); // the answer goes to the chat, not to whoever called
+    assert.match(notes(), /runs by itself[\s\S]*Fresh fact|Fresh fact[\s\S]*runs by itself/);
+    assert.equal(sent.length, 1);
+    const saved = calls.find(c => c[0] === "finish_ask")[1];
+    assert.equal(saved.p_run, run);
+    assert.equal(saved.p_reply.content, "Hello there");
+    assert.deepEqual(saved.p_reply.sources, ["https://news.test/a"]);
+    assert.match(saved.p_reply.thinking.steps[0].q, /^Hockey scores \w+ \d+, \d{4}$/);
+    assert.ok(!calls.some(c => c[0] === "add_quota"));
+  } finally { answers = {}; }
+});
+
+test("a scheduled ask with an unknown id does nothing, and a failed one saves nothing", async () => {
+  answers = { claim_ask: [] };
+  assert.equal((await runAsk(run)).status, 404);
+  assert.equal((await runAsk("nope")).status, 404);
+  assert.equal(sent.length, 0);
+  answers = { claim_ask: [{ user_id: "u1", question: "A fun fact", tz: "UTC" }] };
+  const real = globalThis.fetch;
+  globalThis.fetch = (input, init) => /groq|openrouter/.test(String(input)) ? Promise.resolve(json({ error: { message: "busy" } }, { status: 400 })) : real(input, init);
+  try { await (await runAsk(run)).text(); } finally { globalThis.fetch = real; answers = {}; }
+  assert.ok(!calls.some(c => c[0] === "finish_ask"));
+});

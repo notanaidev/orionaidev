@@ -374,13 +374,13 @@ const siteOf = url => { try { return new URL(url).hostname.replace(/^www\./, "")
 
 // Rewrites the provider's stream: raw reasoning is removed, and labels of it are sent as {"orion_step": "..."} events.
 // One label request runs at a time; reasoning that arrives meanwhile waits for the next one.
-function stepNarrator(emit) {
+function stepNarrator(emit, max = 3) {
   let pending = "";
   let busy = null;
   let tools = 0; // browser steps started so far; a label says how many came before its thinking
   const labels = [];
   const label = min => {
-    if (busy || labels.length >= 3 || pending.trim().length < min) return; // each label is an extra model call
+    if (busy || labels.length >= max || pending.trim().length < min) return; // each label is an extra model call
     const chunk = pending.slice(-1500);
     const at = tools;
     pending = "";
@@ -591,7 +591,48 @@ const LOCATION_PROBLEMS = {
   old: "this page is an old version of Orion; refreshing it lets Orion find their city."
 };
 
-app.post("/api/chat", requireUser, async (req, res) => {
+// A scheduled ask that is due (supabase/migrations/*_scheduled_asks.sql). The database calls this with a one-time id; the question is then
+// answered like any chat message, except that the reply is collected and saved instead of being sent.
+const ASK_RULE = "This is a scheduled question that runs by itself. The user reads your answer later and can't reply now, so never ask them anything or offer more. " +
+  "Give the newest facts there are right now, in at most 150 words, starting with the answer itself. If you couldn't find them, say so in one sentence.";
+async function claimAsk(req, res, next) {
+  const run = String(req.body?.run || "");
+  if (!supabase || !/^[0-9a-f-]{36}$/.test(run)) return res.status(404).end();
+  const { data, error } = await supabase.rpc("claim_ask", { p_run: run });
+  if (error) console.error("claim_ask:", error.message);
+  const ask = data?.[0];
+  if (!ask) return res.status(404).end();
+  req.user = { id: ask.user_id, is_anonymous: false };
+  req.scheduled = true;
+  req.body = { tz: ask.tz, max_tokens: 1000, messages: [{ role: "system", content: ASK_RULE }, { role: "user", content: ask.question }] };
+
+  let stream = "";
+  const end = res.end.bind(res);
+  res.write = chunk => { stream += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"); return true; };
+  res.end = (...args) => {
+    saveAsk(run, stream).catch(e => console.error("scheduled ask failed:", e.message)).finally(() => end(...args)); // saved first: Cloudflare stops all work after the reply ends
+    return res;
+  };
+  next();
+}
+
+// The stream as the page would save it: the text, the pages used and the searches made. Without a finished answer nothing is saved, and the database tries again.
+async function saveAsk(run, stream) {
+  const events = stream.split("\n").filter(l => l.startsWith("data: {")).map(l => JSON.parse(l.slice(6)));
+  const deltas = events.map(e => e.choices?.[0]?.delta || {});
+  const content = deltas.map(d => d.content || "").join("").replace(/<(remember|image)\b[\s\S]*?<\/\1>/g, "").trim();
+  if (!content || !stream.includes("[DONE]")) throw new Error("no answer");
+  const steps = deltas.flatMap(d => d.executed_tools || []).filter(t => t.name === "browser.search" && t.search_results?.results)
+    .map(t => ({ t: "search", q: JSON.parse(t.arguments || "{}").query || "", results: t.search_results.results.map(({ title, url }) => ({ title, url })) }));
+  const sources = [...new Set(steps.flatMap(s => s.results.map(p => p.url)))].slice(0, 6);
+  const { error } = await supabase.rpc("finish_ask", { p_run: run, p_reply: { content, ...(sources.length ? { sources, thinking: { secs: 0, steps } } : {}) } });
+  if (error) throw new Error(error.message);
+}
+
+app.post("/api/ask", claimAsk, chat);
+app.post("/api/chat", requireUser, chat);
+
+async function chat(req, res) {
   const startedAt = Date.now();
   if (!groqApiKey && !openrouterKey) {
     return res.status(500).json({ error: "No AI provider is configured. Add OPENROUTER_API_KEY or GROQ_API_KEY on Render." });
@@ -641,7 +682,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
 
   // Chats are counted before anything is sent to a model. The page's own chat titles have their own count, so they don't use up messages.
   const title = req.body?.max_tokens <= 300 && messages.reduce((n, m) => n + textOf(m).length, 0) <= 2000 && !messages.some(m => Array.isArray(m.content));
-  if (!await takeChat(req, title ? "title" : "chat").catch(e => { console.error("takeChat:", e.message); return true; })) {
+  if (!req.scheduled && !await takeChat(req, title ? "title" : "chat").catch(e => { console.error("takeChat:", e.message); return true; })) {
     return res.status(429).json({ error: req.user.is_anonymous ? "Create a free account to keep chatting with Orion." : "You've reached today's message limit. Try again tomorrow." });
   }
 
@@ -704,6 +745,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     // "Wordle answer today" often returns yesterday's pages. Search by the explicit date instead.
     const query = /\bwordle\b/i.test(lastText) && /\b(today|answer|solution)\b/i.test(lastText)
       ? `Wordle answer ${dateIn(req.body?.tz, { month: "long", day: "numeric", year: "numeric" })}`
+      : req.scheduled ? `${lastText} ${dateIn(req.body?.tz, { month: "long", day: "numeric", year: "numeric" })}` // it repeats, so it is about now
       : freshQuery(await searchQueryFor(asked, lastText), req.body?.tz);
     doing("Searching", query);
     return { query, results: await tavilyFetch(query, tavilyKey).catch(error => ({ error })) };
@@ -1055,7 +1097,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     const collected = sseTextCollector();
     // Whole events only, so step labels can be slipped in between them safely.
     const send = text => { if (!res.destroyed) res.write(text); };
-    const narrator = stepNarrator(event => send("data: " + JSON.stringify(event) + "\n\n"));
+    const narrator = stepNarrator(event => send("data: " + JSON.stringify(event) + "\n\n"), req.scheduled ? 0 : 3); // nobody is watching a scheduled ask
     const decoder = new TextDecoder();
     let partial = "";
     let done = false;
@@ -1182,7 +1224,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
       res.end();
     }
   }
-});
+}
 
 export const server = app.listen(PORT, "0.0.0.0", () => {
   console.log(`Lazarus backend listening on port ${PORT}`);

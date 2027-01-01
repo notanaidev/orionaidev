@@ -89,6 +89,7 @@ svg{display:block}
 .loc-mark .ti{width:22px;height:22px}
 .th .ti,.fchip .ti,.study-image-item .ti{width:12px;height:12px}
 .ti-arrow-up{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 7-7 7 7'/%3E %3Cpath d='M12 19V5'/%3E%3C/svg%3E")}
+.ti-calendar-clock{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 2v3'/%3E %3Cpath d='M17 15.5v1.7l1 .625'/%3E %3Cpath d='M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935'/%3E %3Cpath d='M3 9h9.873'/%3E %3Cpath d='M8 2v3'/%3E %3Ccircle cx='17' cy='17' r='5'/%3E%3C/svg%3E")}
 .ti-brain{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 18V5'/%3E %3Cpath d='M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4'/%3E %3Cpath d='M17.707 6.294A3 3 0 1 0 12 5a3 3 0 1 0-5.707 1.294'/%3E %3Cpath d='M17.996 5.125a4 4 0 0 1 2.526 5.77'/%3E %3Cpath d='M18 18a4 4 0 0 0 2-7.465'/%3E %3Cpath d='M19.967 17.482a4 4 0 1 1-7.967.517 4 4 0 1 1-7.967-.517'/%3E %3Cpath d='M6 18a4 4 0 0 1-2-7.465'/%3E %3Cpath d='M6.004 5.125a4 4 0 0 0-2.526 5.77'/%3E%3C/svg%3E")}
 .ti-chevron-right{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E")}
 .ti-chevron-down{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
@@ -143,12 +144,12 @@ svg{display:block}
 .go.quiet:hover{background:var(--hover)}
 .alt{background:none;border:0;color:var(--muted);font-size:13.5px;font-weight:500;padding:6px 2px;border-radius:var(--r-ctl)}
 .alt:hover{color:var(--text)}
-.field,#auth input,.card input,.card textarea,.project-panel textarea,.share-link input{
+.field,#auth input,.card input,.card textarea,.card select,.project-panel textarea,.share-link input{
   width:100%;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-field);
   padding:11px 13px;font-size:15px;color:var(--text);outline:none;
 }
 #auth input::placeholder,.card input::placeholder,.card textarea::placeholder,.project-panel textarea::placeholder{color:var(--faint)}
-#auth input:focus,.card input:focus,.card textarea:focus,.project-panel textarea:focus{border-color:var(--focus);box-shadow:none;outline:none}
+#auth input:focus,.card input:focus,.card textarea:focus,.card select:focus,.project-panel textarea:focus{border-color:var(--focus);box-shadow:none;outline:none}
 .card textarea{resize:vertical;min-height:84px;line-height:1.5}
 .seg{display:flex;padding:3px;gap:2px;border-radius:var(--r-field);background:var(--sunken);border:1px solid var(--line)}
 .seg button{flex:1;background:none;border:0;border-radius:7px;padding:7px 10px;color:var(--muted);font-size:13.5px;font-weight:500}
@@ -191,6 +192,8 @@ body.private #privBtn .icon-wrap{color:var(--betel)}
 .hist-label button:hover{color:var(--text)}
 .hist-label .ti{width:13px;height:13px;transition:transform .15s}
 .hist-label [aria-expanded=false] .ti{transform:rotate(-90deg)}
+.count{margin-left:auto;min-width:20px;padding:0 6px;border-radius:10px;background:var(--hover-strong);font-size:12px;line-height:20px;text-align:center}
+.ho.new{font-weight:600}
 .hist-empty{margin:2px 0 4px;padding:4px 10px;font-size:13px;line-height:1.45;color:var(--faint)}
 .ho-edit{flex:1;min-width:0;margin:1px 0;padding:6px 9px;border:1px solid var(--focus);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:13.5px;outline:none}
 .row-menu{position:fixed;z-index:60;min-width:200px;max-width:260px;max-height:calc(100dvh - 16px);overflow-y:auto;padding:5px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);box-shadow:var(--float);animation:pop .12s var(--ease)}
@@ -297,6 +300,7 @@ body.private .top-title{color:var(--betel)}
 .welcome-logo{width:38px;height:38px;margin-bottom:18px;background:var(--logo) center/contain no-repeat}
 .welcome h1{margin:0;font-family:var(--serif);font-size:42px;font-weight:400;letter-spacing:-.02em;line-height:1.1;max-width:24ch;text-wrap:balance}
 .welcome-sub{margin:10px 0 0;font-size:15px;color:var(--muted)}
+.welcome-sub button{padding:4px 2px;border:0;border-radius:6px;background:none;color:var(--text);text-align:left;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line-strong)}
 
 .message{display:flex;margin-bottom:22px;animation:enter .2s var(--ease)}
 @keyframes enter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
@@ -796,6 +800,19 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
 }
 
 /* Location consent dialog */
+.ask-body{display:flex;flex-direction:column;gap:14px;padding:18px 24px 22px}
+.ask-body p{margin:0;font-size:14px;line-height:1.5;color:var(--muted)}
+.ask-body .mem-list{max-height:none}
+.ask-body .mem-list li{flex-wrap:wrap}
+.ask-body .mem-list span{flex:1 1 100%}
+.ask-body .mem-list small{display:block;margin-top:2px;font-size:12.5px;color:var(--muted)}
+.ask-body .mem-list li button{padding:4px 8px 4px 0;color:var(--muted)}
+.ask-body form{display:flex;flex-direction:column;gap:12px}
+.ask-when{display:flex;gap:10px}
+.ask-when .fl{flex:1;min-width:0;margin:0}
+.ask-when select,.ask-when input{height:48px}
+.ask-foot{display:flex;align-items:center;justify-content:flex-end;gap:16px}
+#askErr{color:var(--err)}
 .location-card{width:min(100%,440px);padding:28px}
 .loc-head{display:flex;align-items:center;gap:13px;margin-bottom:14px}
 .loc-mark{width:42px;height:42px;display:grid;place-items:center;flex:0 0 42px;border-radius:13px;background:var(--hover);color:var(--text)}
@@ -942,6 +959,35 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
   </div>
 </div>
 
+<!-- Scheduled asks -->
+<div id="askModal" class="modal" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="askTitle">
+    <div class="hdr">
+      <h2 id="askTitle">Scheduled</h2>
+      <button class="x" id="askClose" type="button" aria-label="Close"><i class="ti ti-x" aria-hidden="true"></i></button>
+    </div>
+    <div class="ask-body">
+      <p>Orion asks these by itself, and the answer waits here for you. You can have 3.</p>
+      <ul class="mem-list" id="askList"></ul>
+      <form id="askForm">
+        <label class="fl" for="askText"><span id="askLabel">What should Orion look up?</span><textarea id="askText" rows="2" maxlength="500" placeholder="e.g. Last night's NHL scores, or the weather in Toronto" required></textarea></label>
+        <div class="ask-when">
+          <label class="fl" for="askDays"><span>Day</span><select id="askDays">
+            <option value="0,1,2,3,4,5,6">Every day</option><option value="1,2,3,4,5">Weekdays</option><option value="0,6">Weekends</option>
+            <option value="1">Mondays</option><option value="2">Tuesdays</option><option value="3">Wednesdays</option><option value="4">Thursdays</option><option value="5">Fridays</option><option value="6">Saturdays</option><option value="0">Sundays</option>
+          </select></label>
+          <label class="fl" for="askTime"><span>Time</span><input id="askTime" type="time" value="08:00" required></label>
+        </div>
+        <div class="ask-foot">
+          <button class="alt" type="button" id="askNow" hidden>Just ask now</button>
+          <button class="go" id="askSave">Schedule</button>
+        </div>
+      </form>
+      <p id="askErr" role="alert"></p>
+    </div>
+  </div>
+</div>
+
 <!-- Location consent -->
 <div id="locationConsentModal" class="modal" hidden>
   <div class="card location-card" role="dialog" aria-modal="true" aria-labelledby="locationConsentTitle" aria-describedby="locationConsentExplain">
@@ -981,6 +1027,11 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
     <button class="sidebar-action" id="studyBtn" title="Study">
       <span class="icon-wrap"><i class="ti ti-graduation-cap" aria-hidden="true"></i></span>
       <span>Study</span>
+    </button>
+    <button class="sidebar-action" id="askBtn" title="Scheduled" aria-haspopup="dialog" hidden>
+      <span class="icon-wrap"><i class="ti ti-calendar-clock" aria-hidden="true"></i></span>
+      <span>Scheduled</span>
+      <span class="count" id="askCount" hidden></span>
     </button>
     <button class="sidebar-action" id="privBtn" title="Private chat — not saved or remembered">
       <span class="icon-wrap"><i class="ti ti-lock" aria-hidden="true"></i></span>
@@ -2234,11 +2285,138 @@ async function openChat(chat) {
   $('sidebar').classList.remove('open');
 }
 
+// ---------- scheduled asks: questions Orion answers by itself; the answers wait in the ask's own chat ----------
+let asks = [];
+let editingAsk = null; // the ask being changed in the dialog
+const waiting = () => asks.filter(a => a.unread && chats.some(c => c.id === a.chat_id));
+
+async function loadAsks() {
+  if (user.guest) return [];
+  const res = await sb('/rest/v1/asks?select=id,question,days,at_time,tz,paused,unread,chat_id&order=created_at');
+  if (!res.ok) throw new Error('Could not load your scheduled asks (' + res.status + ').');
+  return res.json();
+}
+
+function paintAsks() {
+  const read = cur && !document.hidden && asks.find(a => a.unread && a.chat_id === cur.id);
+  if (read) {
+    read.unread = 0;
+    sb('/rest/v1/asks?id=eq.' + read.id, { method: 'PATCH', body: '{"unread":0}' }).catch(console.error);
+  }
+  const ready = waiting().length;
+  $('askCount').hidden = !ready;
+  $('askCount').textContent = ready;
+  $('askCount').setAttribute('aria-label', ready + ' new');
+}
+
+// "Every morning, send me the hockey scores": what to ask, and when. null for anything else.
+function askFrom(text) {
+  const EACH = '(?:(?:every|each) (?:single )?(morning|day|night|evening|weekday|weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|daily)(?: (?:morning|evening|night))?(?: at (\\d{1,2})(?::(\\d\\d))? ?([ap])?\\.?(?:m\\b)?\\.?)?';
+  const first = text.match(new RegExp('^(?:hey |hi |ok |please |orion[, ]+)*' + EACH + ',? (?:please |can you )*(?:send|give|show|get|tell) me (.+)$', 'i'));
+  const last = first ? null : text.match(new RegExp('^(?:hey |hi |ok |please |orion[, ]+|can you |could you )*(send|give|show|get) me (.+?),? ' + EACH + '[.!? ]*$', 'i'));
+  // "give me a workout I can do every morning" is a question for now
+  if (!first && (!last || (!/^send/i.test(last[1]) && !last[4] && /\b(i|to|that|for)\b/i.test(last[2])))) return null;
+  const [day, hour, minute, half] = first ? first.slice(1, 5) : last.slice(3, 7);
+  const question = (first ? first[5] : last[2]).trim().replace(/[.!]+$/, '');
+  if (question.length > 500 || Number(hour) > 23 || Number(minute) > 59) return null;
+  const named = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'].indexOf(day?.toLowerCase());
+  const days = named >= 0 ? String(named) : /weekday/i.test(day) ? '1,2,3,4,5' : /weekend/i.test(day) ? '0,6' : '0,1,2,3,4,5,6';
+  const late = /evening|night/i.test(text.replace(question, ''));
+  let h = hour ? Number(hour) : /night/i.test(day) ? 21 : late ? 18 : 8;
+  if (hour && h <= 12 && (half || late)) h = h % 12 + (/p/i.test(half) || (!half && late) ? 12 : 0);
+  return { question: question[0].toUpperCase() + question.slice(1), days, time: String(h).padStart(2, '0') + ':' + (minute || '00') };
+}
+
+const askTime = a => new Date('2000-01-01T' + a.at_time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+function askWhen(a) {
+  const option = [...$('askDays').options].find(o => o.value === [...a.days].sort().join(','));
+  const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return (option?.text || 'Some days') + ' at ' + askTime(a) + (a.tz === here ? '' : ' (' + a.tz.split('/').pop().replace(/_/g, ' ') + ' time)') +
+    (a.paused ? ' \u00b7 Paused' : a.unread >= 3 ? ' \u00b7 Waiting until you open the last answers' : '');
+}
+
+function fillAskForm(ask = null, draft = null) {
+  editingAsk = ask;
+  $('askText').value = ask?.question || draft?.question || '';
+  $('askDays').value = ask ? [...ask.days].sort().join(',') : draft?.days || '0,1,2,3,4,5,6';
+  $('askTime').value = ask?.at_time.slice(0, 5) || draft?.time || '08:00';
+  $('askSave').textContent = ask ? 'Save' : 'Schedule';
+  $('askNow').hidden = !draft;
+  $('askErr').textContent = '';
+}
+
+function renderAsks() {
+  $('askList').hidden = !asks.length;
+  $('askForm').hidden = asks.length >= 3 && !editingAsk && $('askNow').hidden; // a sentence typed in the chat box must stay in reach
+  $('askSave').disabled = asks.length >= 3 && !editingAsk;
+  if ($('askSave').disabled && !$('askForm').hidden) $('askErr').textContent = 'You have 3 already. Delete one to add this.';
+  $('askList').replaceChildren(...asks.map(a => {
+    const li = document.createElement('li');
+    const text = document.createElement('span');
+    text.textContent = a.question;
+    const when = document.createElement('small');
+    when.textContent = askWhen(a);
+    text.append(when);
+    const action = (label, run) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.setAttribute('aria-label', label + ': ' + a.question);
+      b.onclick = run;
+      return b;
+    };
+    const chat = chats.find(c => c.id === a.chat_id);
+    li.append(text, ...(chat ? [action(a.unread ? 'Read answer' : 'Open', () => { $('askModal').hidden = true; openChat(chat); })] : []),
+      action('Edit', () => { fillAskForm(a); renderAsks(); $('askText').focus(); }),
+      action(a.paused ? 'Resume' : 'Pause', () => changeAsk('?id=eq.' + a.id, 'PATCH', { paused: !a.paused })),
+      action('Delete', () => confirm('Delete this scheduled ask? Its chat stays.') && changeAsk('?id=eq.' + a.id, 'DELETE')));
+    return li;
+  }));
+}
+
+// One change on the server, then the list as the server has it. True when it worked.
+async function changeAsk(query, method, fields) {
+  $('askErr').textContent = '';
+  try {
+    const res = await sb('/rest/v1/asks' + query, { method, ...(fields ? { body: JSON.stringify(fields) } : {}) });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).code === 'P0001' ? 'You can have 3 scheduled asks. Delete one first.' : 'Could not save that (' + res.status + '). Try again.');
+    asks = await loadAsks();
+    if (method === 'DELETE') fillAskForm();
+    return true;
+  } catch (err) {
+    $('askErr').textContent = err.message;
+    return false;
+  } finally { renderAsks(); paintAsks(); }
+}
+
+function openAsks(draft = null) {
+  $('askModal').hidden = false;
+  fillAskForm(null, draft);
+  renderAsks();
+  ($('askForm').hidden ? $('askClose') : draft ? $('askSave') : $('askText')).focus();
+  loadAsks().then(rows => { asks = rows; renderAsks(); }, err => { $('askErr').textContent = err.message; });
+}
+
+async function saveAsk(event) {
+  event.preventDefault();
+  const question = $('askText').value.trim();
+  if (!question) return;
+  const typed = !$('askNow').hidden;
+  $('askSave').disabled = true;
+  const ok = await changeAsk(editingAsk ? '?id=eq.' + editingAsk.id : '', editingAsk ? 'PATCH' : 'POST', { question, days: $('askDays').value.split(',').map(Number), at_time: $('askTime').value,
+    tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' });
+  if (ok) {
+    fillAskForm();
+    if (typed) { $('messageInput').value = ''; $('messageInput').style.height = 'auto'; paintSend(); }
+  }
+  renderAsks();
+}
+
 function chatRow(chat) {
   const row = document.createElement('div');
   row.className = 'hi';
   const open = document.createElement('button');
-  open.className = 'ho' + ((opening || cur)?.id === chat.id ? ' sel' : '');
+  open.className = 'ho' + ((opening || cur)?.id === chat.id ? ' sel' : '') + (asks.some(a => a.unread && a.chat_id === chat.id) ? ' new' : '');
   open.innerHTML = '<span></span>';
   open.firstChild.textContent = chat.title || 'New chat';
   open.title = open.textContent;
@@ -2274,6 +2452,7 @@ function listGroup(name, items) {
 
 function renderList() {
   paintTitle();
+  paintAsks();
   const list = $('hist');
   list.replaceChildren();
   const loose = chats.filter(c => !c.project_id); // chats in a project are listed on its page
@@ -2913,6 +3092,19 @@ function renderThread() {
       const sub = welcome.querySelector('.welcome-sub');
       const n = project.files.length;
       sub.textContent = 'New chat in this project' + (project.instructions || n ? ' · uses its instructions' + (n ? ' and ' + n + (n === 1 ? ' file' : ' files') : '') : '');
+    }
+
+    const ready = project ? [] : waiting();
+    if (ready.length) {
+      const sub = welcome.querySelector('.welcome-sub');
+      sub.textContent = 'Ready for you: ';
+      ready.forEach((a, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = a.question;
+        b.onclick = () => openChat(chats.find(c => c.id === a.chat_id));
+        sub.append(i ? ', ' : '', b);
+      });
     }
 
     container.appendChild(welcome);
@@ -3864,7 +4056,7 @@ function syncLocationConsentSettings() {
   $('locationConsentToggle').textContent = allowed ? 'Turn off' : 'Ask again next time';
 }
 
-async function send(regenIndex = null) {
+async function send(regenIndex = null, asIs = false) {
   if (ctrl) { ctrl.abort(); return; }
 
   const input = $('messageInput');
@@ -3880,6 +4072,10 @@ async function send(regenIndex = null) {
     openAuth();
     return;
   }
+
+  // "Every morning, send me the scores" opens the schedule filled in; "Just ask now" there sends it as a message.
+  const repeat = !asIs && !isRegen && !isEdit && !user.guest && !cur?.private && !pend.length && !pendFiles.length && !voice && askFrom(text);
+  if (repeat) return openAsks(repeat);
 
   stopSpeaking();
   if (listening) recognition.stop();
@@ -4938,7 +5134,7 @@ function paintUser() {
   $('av').textContent = (name[0] || 'G').toUpperCase();
   $('outl').textContent = user.guest ? 'Sign in' : 'Sign out';
   $('whoSub').textContent = user.guest ? 'Not signed in' : '';
-  $('projBtn').hidden = user.guest;
+  $('projBtn').hidden = $('askBtn').hidden = user.guest;
   $('acctMail').textContent = user.guest ? '' : (user.email || '');
 }
 
@@ -4964,7 +5160,7 @@ function setSignup(enabled) {
 function paintHome(account) {
   ctrl?.abort();
   user = account;
-  [chats, projects, cur, chatsReady] = [[], [], null, false];
+  [chats, projects, asks, cur, chatsReady] = [[], [], [], null, false];
   paintUser();
   renderThread();
   renderList();
@@ -4983,9 +5179,10 @@ async function enter(account) {
   paintUser();
 
   try {
-    const [loaded, loadedProjects] = await Promise.all([Store.load(), Store.loadProjects().catch(() => [])]);
+    const [loaded, loadedProjects, loadedAsks] = await Promise.all([Store.load(), Store.loadProjects().catch(() => []), loadAsks().catch(() => [])]);
     chats = [...chats, ...loaded.filter(c => !chats.some(o => o.id === c.id))]; // a chat may have been started meanwhile
     projects = loadedProjects;
+    asks = loadedAsks;
   } catch (err) {
     alert(err.message);
   }
@@ -5150,6 +5347,12 @@ function wire() {
 
   click('projBtn', openProjects);
   click('studyBtn', () => showView('study'));
+  click('askBtn', () => openAsks());
+  click('askClose', () => { $('askModal').hidden = true; });
+  click('askNow', () => { $('askModal').hidden = true; send(null, true); });
+  listen('askForm', 'submit', saveAsk);
+  listen('askModal', 'click', event => { if (event.target === $('askModal')) $('askModal').hidden = true; });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') $('askModal').hidden = true; });
 
   click('privBtn', () => {
     if (ctrl) return;
@@ -5496,6 +5699,11 @@ async function syncRows(table, id, deleted) {
   const shown = cur && !cur.private ? JSON.stringify(cur.messages) : null;
   let changed = false;
   try {
+    if (table !== 'projects' && asks.length) {
+      const rows = await loadAsks();
+      changed = JSON.stringify(rows) !== JSON.stringify(asks);
+      asks = rows;
+    }
     if (table !== 'projects') {
       const rows = deleted ? [] : await Store.load(filter);
       const newer = (row, chat) => chat?.messages && !chat.unsaved && Date.parse(row.updated_at) > Date.parse(chat.updated_at || 0);
@@ -5528,6 +5736,7 @@ async function syncRows(table, id, deleted) {
   const renaming = $('hist').contains(document.activeElement) && document.activeElement.tagName === 'INPUT';
   if (!renaming) renderList();
   if (document.body.dataset.view === 'project') renderProject();
+  if (!cur && document.body.dataset.view === 'chat') renderThread(); // a scheduled answer may have arrived
   if (shown !== null && !chatBusy(cur) && JSON.stringify(cur.messages) !== shown) renderThread();
 }
 
