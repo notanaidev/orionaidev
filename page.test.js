@@ -662,3 +662,18 @@ test("photos from the web: each links to its page, one that won't load gives its
   await page.waitForSelector(".photos-none");
   assert.equal(await page.locator(".photos").count(), 0);
 });
+
+test("type: only the font the page needs is fetched, from this site, and an old saved serif default doesn't stick", { skip }, async () => {
+  const { page } = await open({ chats: two() });
+  const fonts = () => page.evaluate(async () => { await document.fonts.ready; return performance.getEntriesByType("resource").map(r => r.name).filter(n => /font|woff/.test(n)); });
+  assert.deepEqual(await fonts(), ["http://app.test/fonts/inter-latin.woff2"]);
+  await page.evaluate(() => { localStorage.setItem("lz_prefs", '{"font":"serif","size":"large"}'); });
+  await page.reload();
+  await page.waitForFunction(() => user && chats.length);
+  await openFirst(page);
+  const reply = () => page.evaluate(() => { const s = getComputedStyle(document.querySelector(".message.ai .mc")); return s.fontFamily.split(",")[0] + " " + s.fontSize; });
+  assert.equal(await reply(), "Inter 18px");
+  await page.evaluate(() => document.querySelector('#fontSeg [data-v="serif"]').click());
+  assert.equal(await reply(), "Newsreader 19px");
+  for (const [, file] of fs.readFileSync(new URL("./index.html", import.meta.url), "utf8").matchAll(/url\((fonts\/[^)]+)\)/g)) assert.ok(fs.existsSync(new URL("./" + file, import.meta.url)), file);
+});
