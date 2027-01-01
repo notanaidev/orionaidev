@@ -610,7 +610,7 @@ test("every icon the page names has its drawing in the stylesheet", () => {
   const html = fs.readFileSync(new URL("./index.html", import.meta.url), "utf8");
   const drawn = new Set([...html.matchAll(/\.ti-([\w-]+)\{--i:/g)].map(m => m[1]));
   const labels = html.match(/ACTION_ICONS = \{(.*?)\}/)[1];
-  const named = [/class="[^"]*\bti ti-([a-z][\w-]*)"/g, /\bicon\('([\w-]+)'\)/g, /(?:menuItem|\bitem)\([^,]+, (?:[^,']+\? )?'([\w-]+)'/g, /\? '[\w-]+' : '(pin)'/g]
+  const named = [/class="[^"]*\bti ti-([a-z][\w-]*)"/g, /\bicon\('([\w-]+)'\)/g, /(?:menuItem|\bitem)\([^,]+, (?:[^,']+\? )?'([\w-]+)'/g, /\? '[\w-]+' : '(pin)'/g, /iconName: '([\w-]+)'/g]
     .flatMap(re => [...html.matchAll(re)].map(m => m[1])).concat([...labels.matchAll(/: '([\w-]+)'/g)].map(m => m[1]));
   assert.ok(named.length > 50, String(named.length));
   assert.deepEqual([...new Set(named)].filter(name => !drawn.has(name)), []);
