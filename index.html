@@ -429,6 +429,8 @@ details[open]>summary>.chev{transform:rotate(90deg)}
 .preview-head .topbar-btn[hidden],body:not(.playing) .preview-home,body.playing .sidebar,body.playing .main,body.playing #previewDownload,body.playing #previewClose{display:none}
 body.playing .preview-panel{position:fixed;inset:0;min-width:0;border:0}
 .preview-home{flex:none;font-size:13px;color:var(--muted)}
+/* where Orion tries out a page it made: in view, because browsers slow down frames that aren't, but never seen */
+.page-test{position:fixed;top:0;left:0;width:min(760px,100vw);height:100dvh;border:0;opacity:0;z-index:-1;pointer-events:none}
 .preview-panel iframe{flex:1;width:100%;border:0;background:#fff}
 .preview-panel iframe[hidden],.preview-code[hidden]{display:none}
 .preview-code{flex:1;margin:0;padding:16px 18px;overflow:auto;font:12.5px/1.55 var(--mono, ui-monospace, monospace);color:var(--muted);white-space:pre-wrap;word-break:break-word}
@@ -2796,7 +2798,8 @@ function visibleSteps(steps) {
 const stepsSummary = thinking => {
   const searches = thinking.steps.filter(s => s.t === 'search').length;
   const time = thinking.secs ? thinking.secs + 's' : 'a moment';
-  return searches ? 'Searched the web · ' + time : 'Thought for ' + time;
+  const tested = thinking.steps.find(s => s.tested);
+  return (searches ? 'Searched the web · ' + time : 'Thought for ' + time) + (tested ? ' · ' + tested.text : '');
 };
 // A search query as a few plain words: no years or month names, at most six words.
 const shortQuery = q => String(q || '')
@@ -3571,10 +3574,19 @@ function togglePreview(button) {
   if (!$('previewPanel').hidden && code === previewCode) return closePreview();
   showPanel(code, true);
 }
+// The first HTML page in a reply: its code, and whether its block is closed.
+function pageIn(text) {
+  const m = text.match(/```html[^\n]*\n([\s\S]*?)(\n[ \t]*```|$)/i); // only ``` on its own line ends the block
+  return m && /<!doctype html|<html[\s>]/i.test(m[1]) ? { code: m[1].replace(/\n$/, ''), closed: !!m[2] } : null;
+}
+const isWhole = code => /<\/\w+>\s*$|-->\s*$/.test(code); // not stopped or cut off inside its styles or script
+
 // While Orion writes a whole HTML page, the panel opens and shows the code as it streams in, then runs the page
-// once its code block is finished (like an artifact). On phones, where the panel would cover the chat, only when asked to.
+// once it has been tested (like an artifact). On phones, where the panel would cover the chat, only when asked to.
 function livePreview() {
-  let state = 'idle'; // idle → writing → shown, or dismissed if the user closes the panel
+  let state = 'idle'; // idle → writing → testing → shown, or dismissed if the user closes the panel
+  let page = '';
+  const chatId = cur?.id ?? null;
   livePage = null;
   const write = code => {
     $('previewTitle').textContent = 'Writing ' + (pageTitle(code) || 'the page') + '…';
@@ -3590,19 +3602,22 @@ function livePreview() {
     showPanel(code, false);
     write(code);
   };
-  return (text, done = false) => {
+  const follow = (text, done = false) => {
     if (state === 'writing' && $('previewPanel').hidden) state = 'dismissed';
-    const m = text.match(/```html[^\n]*\n([\s\S]*?)(\n[ \t]*```|$)/i); // only ``` on its own line ends the block
-    if (!m || !/<!doctype html|<html[\s>]/i.test(m[1])) return;
-    const code = m[1].replace(/\n$/, '');
-    const finished = !!m[2] || done;
+    const found = pageIn(text);
+    if (!found) return;
+    const { code } = found;
+    const finished = found.closed || done;
     livePage = { code, finished, follow: () => state === 'writing' && !$('previewPanel').hidden ? closePreview() : start(code) };
-    if (state === 'shown' || state === 'dismissed') return;
+    if (state === 'testing' || state === 'shown' || state === 'dismissed') return;
     if (state === 'idle' && (innerWidth <= 900 || prefs.autoPreview === false)) return;
-    if (finished && /<\/\w+>\s*$|-->\s*$/.test(code)) {
-      state = 'shown';
-      showPanel(code, true);
-    } else if (finished) { // stopped or cut off inside its styles or script: running it would only show a white screen
+    if (finished && isWhole(code)) {
+      if (state === 'idle') start(code);
+      write(code);
+      state = 'testing';
+      page = code;
+      follow.say('Testing');
+    } else if (finished) { // running it would only show a white screen
       if (state === 'idle') start(code);
       write(code);
       state = 'shown';
@@ -3611,6 +3626,221 @@ function livePreview() {
     } else if (state === 'idle') start(code);
     else write(code);
   };
+  // What is happening to the finished page, then the page itself, unless the user closed the panel or is already trying it.
+  follow.say = verb => { if (state === 'testing' && !previewCode) $('previewTitle').textContent = verb + ' ' + (pageTitle(page) || 'the page') + '…'; };
+  follow.show = (code = page) => {
+    if (state !== 'testing') return;
+    state = 'shown';
+    if (!$('previewPanel').hidden && previewChat === chatId && previewCode !== code) showPanel(code, true);
+  };
+  return follow;
+}
+
+// ---------- Orion tries out its own pages ----------
+// Runs inside the tested page, before its own code: reports errors, then presses what a person could press and looks for
+// a blank screen. Nothing typed, sent or played for real. Written as a function but sent as text, so it can't use anything outside it.
+function pageTester() {
+  const later = setTimeout.bind(window), parentWindow = parent, wait = ms => new Promise(r => later(r, ms));
+  const ownLines = document.currentScript.textContent.split('\n').length - 1;
+  const tell = message => parentWindow.postMessage({ orionTest: message }, '*');
+  const report = (error, line, message) => {
+    // What the sandbox, autoplay rules or a bad connection refuse isn't the page's fault.
+    if (error instanceof DOMException && (/^(NotAllowed|Security|Abort|NotSupported|Network)Error$/.test(error.name) || /in the preview/.test(error.message))) return;
+    const text = error?.message ? error.name + ': ' + error.message : String(message || error);
+    if (/^Script error|ResizeObserver loop|Failed to fetch|NetworkError|Load failed|permissions policy|user gesture|not allowed/i.test(text)) return;
+    if (!(line > ownLines)) line = [...String(error?.stack).matchAll(/srcdoc:(\d+)/g)].map(m => +m[1]).find(n => n > ownLines) || 0;
+    tell({ text, line });
+  };
+  addEventListener('error', e => {
+    if (e instanceof ErrorEvent) report(e.error, /^about:srcdoc/.test(e.filename) ? e.lineno : 0, e.message);
+    else if (e.target.tagName === 'SCRIPT' && navigator.onLine) tell({ text: 'This script could not be loaded: ' + e.target.src, line: 0 });
+  }, true);
+  addEventListener('unhandledrejection', e => report(e.reason));
+  const clock = performance.now.bind(performance), opened = clock(), date = Date.now(), every = setInterval.bind(window);
+  let turn = clock(), rounds = 0; // `turn`: when the page last let anything else run
+  const beat = () => { turn = clock(); tell({ beat: true }); };
+  beat();
+  every(beat, 500);
+  window.orionRound = () => { if (++rounds % 1000 === 0 && clock() - turn > 4000) throw new Error('A loop never ends, so the page freezes'); };
+
+  // The page's time runs 4 times as fast, so a few seconds are often enough to reach "game over".
+  performance.now = () => opened + (clock() - opened) * 4;
+  Date.now = () => Math.round(date + (clock() - opened) * 4);
+  window.setTimeout = (run, ms, ...rest) => later(run, ms / 4, ...rest);
+  window.setInterval = (run, ms, ...rest) => every(run, ms / 4, ...rest);
+  window.requestAnimationFrame = draw => later(() => draw(performance.now()), 4); // some browsers pause the real one here
+  window.cancelAnimationFrame = id => clearTimeout(id);
+  window.prompt = () => 'Test';
+  window.confirm = () => true;
+  const nothing = () => {};
+  HTMLElement.prototype.focus = nothing; // the user may be typing in Orion
+  HTMLMediaElement.prototype.play = async () => {};
+  Element.prototype.setPointerCapture = Element.prototype.releasePointerCapture = nothing; // refuse made-up presses
+  navigator.sendBeacon = () => true;
+  const reads = method => /^(get|head)$/i.test(method || 'GET'), realFetch = fetch;
+  window.fetch = (input, options) => reads(options?.method || input?.method) ? realFetch(input, options) : Promise.reject(new TypeError('Failed to fetch'));
+  const open = XMLHttpRequest.prototype.open, send = XMLHttpRequest.prototype.send, sends = new WeakSet();
+  XMLHttpRequest.prototype.open = function (method, ...rest) { if (!reads(method)) sends.add(this); return open.call(this, method, ...rest); };
+  XMLHttpRequest.prototype.send = function (body) { if (!sends.has(this)) send.call(this, body); };
+  const drawnBy = new WeakMap(), getContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { const c = getContext.call(this, kind, ...rest); if (c) drawnBy.set(this, kind); return c; };
+
+  const painted = () => !!document.body?.innerText.trim() || [...document.querySelectorAll('body *')].some(el => {
+    const box = el.getBoundingClientRect();
+    if (box.width < 2 || box.height < 2) return false;
+    if (el.tagName === 'CANVAS') {
+      if (!drawnBy.has(el)) return false;
+      if (drawnBy.get(el) !== '2d') return true; // 3D can't be read back
+      const small = document.createElement('canvas');
+      small.width = small.height = 200;
+      const c = getContext.call(small, '2d');
+      try { c.drawImage(el, 0, 0, 200, 200); return c.getImageData(0, 0, 200, 200).data.some(v => v); } catch { return true; }
+    }
+    if (/^(img|svg|video|input|button|select|textarea|iframe)$/i.test(el.tagName)) return true;
+    const style = getComputedStyle(el);
+    return style.backgroundImage !== 'none' || !/, 0\)$/.test(style.backgroundColor);
+  });
+  const press = (el, x, y) => {
+    const at = { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 };
+    for (const [Kind, name] of [[PointerEvent, 'pointerdown'], [MouseEvent, 'mousedown'], [PointerEvent, 'pointerup'], [MouseEvent, 'mouseup'], [MouseEvent, 'click']]) el.dispatchEvent(new Kind(name, at));
+  };
+  const middle = el => { const b = el.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
+  const play = async () => {
+    const canvas = document.querySelector('canvas');
+    if (canvas) press(canvas, ...middle(canvas));
+    for (const [key, code, keyCode] of [['ArrowUp', 'ArrowUp', 38], ['ArrowRight', 'ArrowRight', 39], ['ArrowDown', 'ArrowDown', 40], ['ArrowLeft', 'ArrowLeft', 37],
+      [' ', 'Space', 32], ['Enter', 'Enter', 13], ['w', 'KeyW', 87], ['d', 'KeyD', 68], ['s', 'KeyS', 83], ['a', 'KeyA', 65]]) {
+      for (const name of ['keydown', 'keyup']) {
+        (document.activeElement || document.body).dispatchEvent(new KeyboardEvent(name, { key, code, keyCode, which: keyCode, bubbles: true, cancelable: true }));
+        await wait(25);
+      }
+    }
+  };
+  const tryOut = async () => {
+    await wait(400);
+    let drawn = painted();
+    const pressed = new Set(), starts = b => /\b(start|play|begin|new game)\b/i.test(b.innerText || b.value || '');
+    const pressAll = async () => { for (let i = 0; i < 12; i++) {
+      const next = [...document.querySelectorAll('button, [role=button], input[type=button], [onclick]:not(a)')].filter(b => {
+        if (pressed.has(b) || b.disabled) return false;
+        const top = document.elementFromPoint(...middle(b)); // only what a person could press now, not what is under a start screen
+        return top && b.contains(top);
+      }).sort((a, b) => starts(b) - starts(a))[0];
+      if (!next) break;
+      pressed.add(next);
+      press(next, ...middle(next));
+      await wait(60);
+      if (pressed.size === 1) await play();
+    } };
+    await pressAll();
+    if (!pressed.size) await play();
+    await wait(2500);
+    await pressAll(); // what has appeared since, like "Play again"
+    await wait(400);
+    drawn = drawn || painted();
+    if (!drawn) tell({ text: 'Nothing shows: the page is a blank screen', line: 0 });
+    tell({ done: true });
+  };
+  let begun = false;
+  const begin = () => { if (!begun) { begun = true; tryOut(); } };
+  addEventListener('load', begin);
+  later(begin, 5000); // a slow picture can hold up "load"
+}
+const TEST_SHIM = '<script>(' + pageTester + ')()<\/script>';
+const SHIM_LINES = TEST_SHIM.split('\n').length - 1;
+
+// Has every loop check in with the tester: in browsers that run the frame together with Orion (phones, Safari, Firefox),
+// one that never ends would freeze Orion too. Adds no lines, and does nothing where the tester isn't (a worker).
+const watchLoops = code => code
+  .replace(/(?<![.\w$])while\s*\(/g, '$&globalThis.orionRound?.(),')
+  .replace(/(?<![.\w$])(for\s*\([^;()]*;)([^;]*);/g, (_, start, test) => start + 'globalThis.orionRound?.(),' + (test.trim() ? test : 'true') + ';');
+
+// Tries out a page where nobody sees it, sealed off like the preview (no allow-same-origin) and without pop-ups, forms or dialogs.
+// Answers with up to 3 problems, [{ text, line }]. shortcut: a few seconds of play, so bugs further into a game are missed.
+function testPage(code, signal) {
+  return new Promise(resolve => {
+    const frame = document.createElement('iframe'), problems = [];
+    let beat = 0, loads = 0;
+    const add = (text, line) => { if (problems.length < 3 && !problems.some(p => p.text === text)) problems.push({ text, line }); };
+    const end = () => {
+      clearTimeout(timer);
+      removeEventListener('message', hear);
+      signal.removeEventListener('abort', end);
+      frame.remove();
+      resolve(problems);
+    };
+    const hear = ({ source, data }) => { // the page could send these itself, so they are only ever used as short text
+      const said = source === frame.contentWindow && data?.orionTest;
+      if (!said) return;
+      beat = Date.now();
+      if (said.text) add(String(said.text).slice(0, 300), Math.max(0, Math.floor(said.line - SHIM_LINES) || 0));
+      if (said.done) end();
+    };
+    const timer = setTimeout(() => {
+      if (beat && Date.now() - beat > 5000 && !document.hidden) add('The page froze, probably in a loop that never ends', 0);
+      end();
+    }, 12000);
+    if (signal.aborted) return end();
+    addEventListener('message', hear);
+    signal.addEventListener('abort', end);
+    frame.className = 'page-test';
+    frame.sandbox = 'allow-scripts';
+    frame.tabIndex = -1;
+    frame.setAttribute('aria-hidden', 'true');
+    frame.srcdoc = PAGE_SHIM + TEST_SHIM + watchLoops(code);
+    frame.onload = () => { if (++loads > 1) end(); }; // it restarted itself or left for another page
+    document.body.append(frame);
+  });
+}
+
+// Small changes cost far fewer tokens than writing the page again.
+const fixPrompt = ({ code, problems }) => 'I ran this HTML page and found ' + (problems.length === 1 ? 'a problem' : 'problems') + ':\n' +
+  problems.map(p => '- ' + p.text + (p.line ? ' (line ' + p.line + ': `' + (code.split('\n')[p.line - 1] || '').trim().slice(0, 160) + '`)' : '')).join('\n') +
+  '\n\nFix the cause without removing any feature. Reply with only the changes, no other text. Write each change exactly like this, as small as possible, ' +
+  'with the old lines copied exactly from the page and enough of them to appear only once:\n' +
+  '<<<<<<< SEARCH\nold lines\n=======\nnew lines\n>>>>>>> REPLACE\n\nThe page:\n```html\n' + code + '\n```';
+
+// The page with the changes made, or null if any of them doesn't fit: half a fix can be worse than none.
+function applyEdits(code, answer) {
+  const edits = [...answer.replace(/\r/g, '').matchAll(/^<{5,} ?SEARCH[ \t]*\n([\s\S]*?)\n={5,}[ \t]*\n([\s\S]*?)\n?^>{5,} ?REPLACE/gm)];
+  for (const [, from, to] of edits) {
+    const lines = code.split('\n'), old = from.split('\n').map(l => l.trim());
+    if (!old.join('')) return null;
+    const places = lines.flatMap((_, i) => old.every((l, j) => lines[i + j]?.trim() === l) ? [i] : []); // models often get the indent wrong
+    if (places.length === 1) lines.splice(places[0], old.length, ...(to ? to.split('\n') : []));
+    else if (code.split(from).length !== 2) return null;
+    code = places.length === 1 ? lines.join('\n') : code.replace(from, () => to);
+  }
+  return edits.length && isWhole(code) && !/^[ \t]*```/m.test(code) ? code : null;
+}
+
+// Tests a page Orion made and has the AI fix it, only when the test finds a problem and at most twice.
+// Answers { code, note }; no note when it was stopped.
+async function checkPage(code, signal, say) {
+  say('Testing');
+  let now = { code, problems: await testPage(code, signal) };
+  const found = now.problems.length;
+  for (let tries = 0; now.problems.length && tries < 2 && !signal.aborted; tries++) {
+    say('Fixing');
+    let answer = '';
+    try {
+      await stream([{ role: 'user', content: fixPrompt(now) }], delta => { answer += delta; }, signal, { extra: { json: true } }); // json: no standing prompt, search or memory
+    } catch (err) {
+      if (err.name !== 'AbortError') console.error('fixing the page:', err.message);
+      break;
+    }
+    const fixed = applyEdits(now.code, answer);
+    if (!fixed) continue;
+    say('Testing');
+    const problems = await testPage(fixed, signal);
+    if (signal.aborted) break;
+    // Another error further on is progress. The same one, or a page that no longer runs at all, isn't.
+    const noBetter = problems.length >= now.problems.length &&
+      problems.some(p => now.problems.some(q => q.text === p.text) || /^(SyntaxError|Nothing shows|The page froze|Error: A loop)/.test(p.text));
+    if (!noBetter) now = { code: fixed, problems };
+  }
+  const left = now.problems[0];
+  return { code: now.code, note: signal.aborted ? '' : left ? 'tested, but it still has a problem: ' + left.text : found ? 'tested and fixed ' + (found > 1 ? found + ' problems' : 'a problem') : 'tested, no problems found' };
 }
 
 function closePreview() {
@@ -4169,11 +4399,36 @@ async function send(regenIndex = null) {
       target._msg = reply;
       enhance(target); // pictures are kept with the message, so it has to exist first
       target._act.querySelector('.regen').dataset.index = chat.messages.length - 1;
+
+      const page = pageIn(accumulated);
+      if (page && isWhole(page.code) && !failure && !spoken && !user.guest && !ctrl.signal.aborted) { // a guest has no messages left for a fix
+        if (!chat.private && chats.includes(chat)) await Store.save(chat).catch(console.error); // a page that freezes the browser must not lose the reply
+        const { code, note } = await checkPage(page.code, ctrl.signal, verb => {
+          renderSteps(panel, thinking, verb + ' the page');
+          panel.hidden = false;
+          pagePreview.say(verb);
+        });
+        if (code !== page.code) {
+          accumulated = accumulated.replace(page.code, () => code);
+          reply.content = target._raw = accumulated;
+          target.innerHTML = md(accumulated);
+          enhance(target);
+          if (previewCode === page.code) showPanel(code, true); // already being tried
+        }
+        if (note) {
+          thinking.steps.push({ t: 'note', text: note, tested: true });
+          reply.thinking = thinking;
+        }
+        redraw();
+        pagePreview.show(code);
+        if (cur === chat && !target.isConnected) renderThread(); // the user left and came back meanwhile
+      }
     }
   } finally { // whatever went wrong above, Orion must be able to send again
     if (spoken) spoken.done = true;
     clearInterval(ticker);
     cancelAnimationFrame(frame);
+    pagePreview.show(); // not tested, or stopped
     msgEl.classList.remove('gen');
     livePage = null;
     ctrl = null;
