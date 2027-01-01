@@ -1203,7 +1203,7 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
       </button>
     </div>
     <!-- No allow-same-origin: the page runs in an isolated origin and can't read Orion's storage or sign-in. -->
-    <iframe id="previewFrame" title="HTML preview" sandbox="allow-scripts allow-forms allow-modals"></iframe>
+    <iframe id="previewFrame" title="HTML preview" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox"></iframe>
     <pre class="preview-code" id="previewCode" hidden></pre>
   </aside>
 </div>
@@ -1889,7 +1889,7 @@ function md(src, final = true) {
   const math = [];
   const slot = (tex, display) => { math.push([tex, display]); return 'ORIONMATH' + (math.length - 1) + 'X'; };
   // Pull maths out first (never from code), so Markdown can't mangle backslashes or underscores.
-  const text = stripMemoryTags(src).split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/g).map((part, i) => i % 2 ? part : part
+  const text = stripMemoryTags(src).split(/(```[^`\n]*```|```[\s\S]*?(?:\n[ \t>]*```|$)|`[^`\n]*`)/g).map((part, i) => i % 2 ? part : part
     .replace(IMAGE_TAG, (_, w, h, p, end) => { mdSlots.push(imageCard(p, !!end, final, imageSize(w, h))); return '\n\nORIONSLOT' + (mdSlots.length - 1) + 'X\n\n'; })
     .replace(/\]\s?\(#(?:ask)?\s+"/g, '](#ask "') // models sometimes put a space before a follow-up's address, or forget its "ask"
     .replace(/\$\$([\s\S]+?)\$\$/g, (_, t) => slot(t, true))
@@ -3465,56 +3465,83 @@ function withFiles(m) {
   return parts.join('\n\n') + '\n\n' + (m.content || 'Summarise the attached file.');
 }
 
-// The sandbox has no storage, and generated games often save high scores, so give them a throwaway in-memory one.
-const STORAGE_SHIM = '<script>for(const k of["localStorage","sessionStorage"])try{window[k]}catch(e){const m=new Map();' +
+// The sandbox has no storage, and code that touches it stops with an error, often before drawing anything. So pages get
+// throwaway in-memory storage and cookies, an IndexedDB that reports it is unavailable, and a service worker that never installs.
+// Links would load Orion's own address in the frame: "#part" scrolls, web addresses open a new tab, and links to other files do nothing.
+const PAGE_SHIM = '<script>{for(const k of["localStorage","sessionStorage"])try{window[k]}catch(e){const m=new Map();' +
   'Object.defineProperty(window,k,{value:{getItem:x=>m.has(String(x))?m.get(String(x)):null,setItem:(x,v)=>{m.set(String(x),String(v))},' +
-  'removeItem:x=>{m.delete(String(x))},clear:()=>m.clear(),key:i=>[...m.keys()][i]??null,get length(){return m.size}}})}<\/script>';
+  'removeItem:x=>{m.delete(String(x))},clear:()=>m.clear(),key:i=>[...m.keys()][i]??null,get length(){return m.size}}})}' +
+  'const c=new Map(),no=()=>new DOMException("Not available in the preview","InvalidStateError"),' +
+  'fail=()=>{const r=new EventTarget();r.error=no();setTimeout(()=>{const e=new Event("error");r.onerror?.call(r,e);r.dispatchEvent(e)});return r};' +
+  'Object.defineProperty(document,"cookie",{get:()=>[...c].map(p=>p.join("=")).join("; "),set:v=>{const[p,...o]=String(v).split(";"),i=p.indexOf("="),' +
+  'k=p.slice(0,i).trim();o.some(x=>/^\\s*(max-age=(0|-)|expires=.*1970)/i.test(x))?c.delete(k):c.set(k,p.slice(i+1).trim())}});' +
+  'Object.defineProperty(window,"indexedDB",{value:{open:fail,deleteDatabase:fail,databases:async()=>[]}});' +
+  'Object.defineProperty(navigator,"serviceWorker",{value:{register:async()=>{throw no()},getRegistrations:async()=>[],ready:new Promise(()=>{}),addEventListener(){}}});' +
+  'addEventListener("click",e=>{const a=e.target.closest?.("a[href]"),h=a?.getAttribute("href").trim();if(!a||e.defaultPrevented)return;' +
+  'if(/^(https?:)?\\/\\//i.test(h)){a.target="_blank";a.rel="noopener"}else if(!/^(mailto|tel|javascript|blob|data):/i.test(h)){e.preventDefault();if(h[0]==="#")location.hash=h}})}<\/script>';
 // The code block's page opens in the panel on the right; its Preview button closes it again.
 let previewCode = '', previewChat = null;
-function togglePreview(button) {
-  const code = button.closest('.codeblock').querySelector('code').textContent;
-  if (!$('previewPanel').hidden && code === previewCode) return closePreview();
-  previewCode = code;
+let livePage = null; // the page Orion is writing now: { code, finished, follow }
+const pageTitle = code => code.match(/<title[^>]*>([^<]*)/i)?.[1].trim();
+function showPanel(code, run) {
   previewChat = cur?.id ?? null;
-  $('previewTitle').textContent = code.match(/<title[^>]*>([^<]*)/i)?.[1].trim() || 'Preview';
-  $('previewCode').hidden = true;
-  $('previewFrame').hidden = false;
-  $('previewFrame').srcdoc = STORAGE_SHIM + code;
-  $('previewPanel').hidden = false;
+  $('previewCode').hidden = run;
+  $('previewFrame').hidden = !run;
+  $('previewPanel').hidden = false; // before the page starts, so it can measure its space
+  if (!run) return;
+  previewCode = code;
+  $('previewTitle').textContent = pageTitle(code) || 'Preview';
+  $('previewFrame').srcdoc = PAGE_SHIM + code;
+}
+function togglePreview(button) {
+  let code = button.closest('.codeblock').querySelector('code').textContent;
+  // A block still being written holds only the start of the page, which runs as a white screen: wait for the rest.
+  if (livePage?.code.startsWith(code) && button.closest('.message.gen')) {
+    if (!livePage.finished) return livePage.follow();
+    code = livePage.code;
+  }
+  if (!$('previewPanel').hidden && code === previewCode) return closePreview();
+  showPanel(code, true);
 }
 // While Orion writes a whole HTML page, the panel opens and shows the code as it streams in, then runs the page
-// once its code block is finished (like an artifact). Not on phones, where the panel would cover the chat.
+// once its code block is finished (like an artifact). On phones, where the panel would cover the chat, only when asked to.
 function livePreview() {
   let state = 'idle'; // idle → writing → shown, or dismissed if the user closes the panel
-  return (text, done = false) => {
-    if (state === 'shown' || state === 'dismissed' || innerWidth <= 900 || prefs.autoPreview === false) return;
-    if (state === 'writing' && $('previewPanel').hidden) { state = 'dismissed'; return; }
-    const m = text.match(/```html[^\n]*\n([\s\S]*?)(```|$)/i);
-    if (!m || !/<!doctype html|<html[\s>]/i.test(m[1])) return;
-    const code = m[1].replace(/\n$/, '');
-    if (m[2] || done) {
-      state = 'shown';
-      $('previewCode').hidden = true;
-      previewCode = '';
-      previewChat = cur?.id ?? null;
-      $('previewTitle').textContent = code.match(/<title[^>]*>([^<]*)/i)?.[1].trim() || 'Preview';
-      $('previewFrame').hidden = false;
-      $('previewFrame').srcdoc = STORAGE_SHIM + code;
-      previewCode = code;
-      return;
-    }
-    if (state === 'idle') {
-      state = 'writing';
-      previewChat = cur?.id ?? null;
-      $('previewFrame').hidden = true;
-      $('previewCode').hidden = false;
-      $('previewPanel').hidden = false;
-    }
-    $('previewTitle').textContent = 'Writing ' + (code.match(/<title[^>]*>([^<]*)/i)?.[1].trim() || 'the page') + '…';
+  livePage = null;
+  const write = code => {
+    $('previewTitle').textContent = 'Writing ' + (pageTitle(code) || 'the page') + '…';
     const view = $('previewCode');
     const stick = view.scrollHeight - view.scrollTop - view.clientHeight < 60;
     view.textContent = code;
     if (stick) view.scrollTop = view.scrollHeight;
+  };
+  const start = code => {
+    state = 'writing';
+    previewCode = '';
+    $('previewFrame').srcdoc = '';
+    showPanel(code, false);
+    write(code);
+  };
+  return (text, done = false) => {
+    if (state === 'writing' && $('previewPanel').hidden) state = 'dismissed';
+    const m = text.match(/```html[^\n]*\n([\s\S]*?)(\n[ \t]*```|$)/i); // only ``` on its own line ends the block
+    if (!m || !/<!doctype html|<html[\s>]/i.test(m[1])) return;
+    const code = m[1].replace(/\n$/, '');
+    const finished = !!m[2] || done;
+    livePage = { code, finished, follow: () => state === 'writing' && !$('previewPanel').hidden ? closePreview() : start(code) };
+    if (state === 'shown' || state === 'dismissed') return;
+    if (state === 'idle' && (innerWidth <= 900 || prefs.autoPreview === false)) return;
+    if (finished && /<\/\w+>\s*$|-->\s*$/.test(code)) {
+      state = 'shown';
+      showPanel(code, true);
+    } else if (finished) { // stopped or cut off inside its styles or script: running it would only show a white screen
+      if (state === 'idle') start(code);
+      write(code);
+      state = 'shown';
+      previewCode = code;
+      $('previewTitle').textContent = (pageTitle(code) || 'Page') + ' (unfinished)';
+    } else if (state === 'idle') start(code);
+    else write(code);
   };
 }
 
@@ -4080,6 +4107,7 @@ async function send(regenIndex = null) {
     clearInterval(ticker);
     cancelAnimationFrame(frame);
     msgEl.classList.remove('gen');
+    livePage = null;
     ctrl = null;
     setBusy(false);
   }
@@ -4992,7 +5020,7 @@ function wire() {
     else if (event.key === 'Escape' && !$('previewPanel').hidden && !event.target.closest?.('input, textarea')) closePreview();
   });
   click('previewClose', closePreview);
-  click('previewReload', () => { $('previewFrame').srcdoc = ''; requestAnimationFrame(() => { $('previewFrame').srcdoc = STORAGE_SHIM + previewCode; }); });
+  click('previewReload', () => { if (previewCode) showPanel(previewCode, true); });
   click('previewDownload', () => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([previewCode], { type: 'text/html' }));

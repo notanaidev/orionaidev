@@ -337,3 +337,55 @@ test("sources open into page titles, and a site without a logo keeps the globe",
   assert.equal(await box.locator("a .ti-globe").first().isVisible(), true);
   assert.equal(await box.locator("img.ok").count(), 0);
 });
+
+// A reply that arrives in pieces: `write` sends one, `end` finishes it.
+const streamed = page => page.evaluate(() => {
+  const real = window.fetch, encoder = new TextEncoder();
+  let out;
+  const body = new ReadableStream({ start: c => { out = c; } });
+  window.fetch = (url, ...rest) => String(url).includes("/api/chat") ? Promise.resolve(new Response(body, { headers: { "content-type": "text/event-stream" } })) : real(url, ...rest);
+  window.write = content => out.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`));
+  window.end = () => { out.enqueue(encoder.encode("data: [DONE]\n\n")); out.close(); };
+  window.sending = send();
+});
+const inPreview = page => page.frameLocator("#previewFrame").locator("body");
+const webPage = script => "```html\n<!DOCTYPE html>\n<html><head><title>Game</title>\n<style>\nbody { color: red }\n</style></head>\n<body><a href=\"#x\">jump</a><p id=\"x\"></p>\n<script>\n" + script + "\ndocument.getElementById('x').textContent = 'drawn ' + innerWidth;\n</script>\n</body></html>\n```\n";
+
+test("the preview runs pages that use what its sandbox blocks, and links stay on the page", { skip }, async () => {
+  const script = "document.cookie = 'best=5; path=/'; if (document.cookie !== 'best=5') throw 1; localStorage.setItem('a', 1);\n" +
+    "indexedDB.open('db').onerror = () => { document.title = 'no db'; }; navigator.serviceWorker.register('sw.js').catch(() => {});\nconst fence = '```js', price = '$5 and $6';";
+  const { page, db } = await open({ chats: two(), reply: webPage(script) });
+  await openFirst(page);
+  await page.evaluate(() => { $("messageInput").value = "make a game"; return send(); });
+  await page.locator("#previewPanel").waitFor({ timeout: 3000 }); // also when the reply arrives all at once
+  const drawn = inPreview(page).getByText(/^drawn [1-9]/);
+  await drawn.waitFor({ timeout: 3000 });
+  assert.equal(await inPreview(page).evaluate(() => new Promise(r => setTimeout(() => r(document.title), 50))), "no db");
+  await inPreview(page).getByText("jump").click();
+  assert.equal(await inPreview(page).evaluate(() => location.href), "about:srcdoc#x");
+  await page.locator("#previewReload").click();
+  await drawn.waitFor({ timeout: 3000 });
+  assert.deepEqual(db.errors, []);
+});
+
+test("Preview pressed while the page is being written runs the whole page, not its start", { skip }, async () => {
+  const { page } = await open({ chats: two() });
+  await openFirst(page);
+  await page.evaluate(() => { prefs.autoPreview = false; $("messageInput").value = "make a game"; });
+  await streamed(page);
+  const text = webPage(""), half = text.indexOf("color: red");
+  await page.evaluate(t => write(t), text.slice(0, half));
+  await page.locator(".message.gen .code-run").click();
+  assert.match(await page.locator("#previewCode").innerText(), /<style>/);
+  await page.evaluate(t => { write(t); end(); return sending; }, text.slice(half));
+  await inPreview(page).getByText(/^drawn [1-9]/).waitFor({ timeout: 3000 });
+});
+
+test("a page cut off in its styles shows its code instead of a white screen", { skip }, async () => {
+  const text = webPage("");
+  const { page } = await open({ chats: two(), reply: text.slice(0, text.indexOf("color: red")) });
+  await openFirst(page);
+  await page.evaluate(() => { $("messageInput").value = "make a game"; return send(); });
+  assert.equal(await page.locator("#previewTitle").innerText(), "Game (unfinished)");
+  assert.match(await page.locator("#previewCode").innerText(), /<style>/);
+});
