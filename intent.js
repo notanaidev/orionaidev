@@ -10,6 +10,10 @@ const FOR_PEOPLE = /\b(movie|film|play|skit|scene|video|podcast|speech|wedding|w
 
 export const isBuild = text => BUILD_APP.test(text);
 export const isCoding = text => CODE_WORD.test(text) || BUILD_APP.test(text) || (WRITE_CODE.test(text) && !FOR_PEOPLE.test(text));
+// "Add sound", "it's broken": a change to code Orion wrote in its last two replies, in words that don't mention code.
+const EDIT = /\b(add|change|fix|make|remove|delete|replace|rename|move|update|improve|continue|finish|keep going|go on|longer|bigger|smaller|faster|slower|harder|easier|rewrite|convert|optimi[sz]e|code|bugs?|errors?|broken|crash(es|ed)?|(not|isn['’]?t|doesn['’]?t|don['’]?t|won['’]?t|stopped) (?:it |this |that )?(work|load|start|run|show)(ing|s)?)\b/i;
+export const editsCode = messages => EDIT.test(messages.at(-1)?.text || "") &&
+  messages.slice(0, -1).filter(m => m.role === "assistant").slice(-2).some(m => m.text.includes("```"));
 
 // Questions worth a moment of thinking first: maths, logic and careful decisions.
 const HARD = /\b(solve|prove|proof|calculate|equation|integral|derivative|probability|riddle|puzzle|logic|step[- ]by[- ]step|think (hard|carefully)|pros and cons|trade-?offs?|how many .{0,60}\b(if|left|each|total)|word problem)\b|\d\s*[-+*\/×÷^]\s*\d.*[-+*\/×÷^=]/i;

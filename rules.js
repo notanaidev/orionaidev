@@ -1,6 +1,6 @@
 // The short standing prompt, and the one-line rules code adds only when a message calls for them.
 // When code isn't sure, it adds nothing: a missing line costs little, a wrong one spoils the answer.
-import { isCoding, isHard, isBuild } from "./intent.js";
+import { isCoding, editsCode, isHard, isBuild } from "./intent.js";
 
 export const basePrompt = today => `You are Orion, an AI assistant made by notanaidev, running on the Auren model. Today is ${today}.
 Answer first, then explain only as much as the question needs. Be warm, plain and direct.
@@ -150,12 +150,14 @@ const VOICE = "This is a spoken conversation: reply in a few short, natural sent
 export function rulesFor(messages, { lang, followUps = false, photo = false, research = false, voice = false } = {}) {
   const text = messages.filter(m => m.role === "user").at(-1)?.text || "";
   const settings = messages.filter(m => m.role === "system").map(m => m.text).join("\n");
-  const coding = !photo && !research && isCoding(text), maths = isMaths(text), advice = !coding && isAdvice(text);
+  const edit = !photo && !research && editsCode(messages.filter(m => m.role !== "system"));
+  const coding = edit || (!photo && !research && isCoding(text)), maths = isMaths(text), advice = !coding && isAdvice(text);
   const quick = !coding && !maths && !advice && !research && !photo && !isHard(text) && isQuick(text);
   return [
     languageRule(messages, lang),
     quick && !settings.includes("Give thorough, detailed answers") ? "Answer in one or two sentences." : "", // the user's own reply length wins
-    !coding ? "" : isBuild(text) ? "Give complete, working code. Put a web page, game or app in one HTML file." // the live preview shows one file
+    !coding ? "" : isBuild(text) ? "Give complete, working code. Build the full version, not a minimal demo: usually 400 or more lines, with every feature people expect from such a thing, polished design and animation, and nothing left as a stub. Put a web page, game or app in one HTML file." // the live preview shows one file
+      : edit && !/\b(continue|keep going|go on)\b/i.test(text) ? "Give the whole updated code, not only the changed part. Say what caused any bug." // so it can be run and previewed
       : "Give complete, working code. Say what caused any bug.",
     voice ? VOICE : "",
     maths && !coding && !voice ? "Write maths in LaTeX." : "",

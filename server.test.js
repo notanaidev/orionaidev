@@ -9,6 +9,7 @@ const sent = []; // chat requests that reached a model
 const calls = []; // database functions called, with their input
 let answers = {}; // database function -> its answer, or an Error
 let planned = null; // what the memory planner answers
+const parts = []; // what the models answer next, in order
 let refuse = null; // makes the main model refuse the next request
 const json = (data, init) => new Response(JSON.stringify(data), { headers: { "Content-Type": "application/json" }, ...init });
 const wait = (ms, value) => new Promise(r => setTimeout(r, ms, value));
@@ -25,6 +26,7 @@ globalThis.fetch = async (input, init) => {
   const body = JSON.parse(init.body);
   if (!body.stream) return wait(SMALL_MODEL, json({ choices: [{ message: { content: planned || "rewritten query" } }] }));
   sent.push({ url, body });
+  if (parts.length) return wait(20, parts.shift());
   if (refuse) { const r = refuse; refuse = null; return wait(20, r); }
   return wait(MODEL, new Response('data: {"choices":[{"delta":{"content":"Hello there"}}]}\n\ndata: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'));
 };
@@ -202,4 +204,33 @@ test("the page hears about a search as it starts, and about a failure once the s
     assert.equal(failed.status, 200);
     assert.match(failed.text, /orion_error/);
   } finally { globalThis.fetch = real; }
+});
+
+const part = (content, finish_reason = "stop") => new Response(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\ndata: ${JSON.stringify({ choices: [{ delta: {}, finish_reason }] })}\n\ndata: [DONE]\n\n`);
+const said = r => r.text.split("\n").filter(l => l.startsWith("data: {")).map(l => JSON.parse(l.slice(6)).choices?.[0]?.delta?.content || "").join("");
+
+test("code cut off by a length limit is carried on by the free coding model as one reply", async () => {
+  parts.push(part("```html\n<p>one</p>\n<p>tw", "length"), part("```html\n<p>two</p>\n<p>thr", "length"), part("<p>three</p>"));
+  const r = await chat([{ role: "user", content: "make a snake game" }]);
+  assert.equal(said(r), "```html\n<p>one</p>\n<p>two</p>\n<p>three</p>\n```\n");
+  assert.deepEqual(sent.map(s => s.body.model), ["openai/gpt-oss-120b", "z-ai/glm-5.3:free", "z-ai/glm-5.3:free"]);
+  assert.equal(sent[1].body.max_tokens, 16000);
+  assert.equal(sent[1].body.messages.at(-2).content, "```html\n<p>one</p>\n");
+  assert.match(r.text, /\[DONE\]/);
+});
+
+test("code that no model can carry on ends with a closed block and a way to continue", async () => {
+  parts.push(part("```html\n<p>one</p>\n<p", "length"), ...Array.from({ length: 4 }, () => json({ error: { message: "busy" } }, { status: 503 })));
+  const r = await chat([{ role: "user", content: "make a snake game" }]);
+  assert.match(said(r), /<p>one<\/p>\n\n```\n\nThis reply was cut off.*#ask "Continue the code/);
+  assert.equal(parts.length, 0);
+});
+
+test("a change to long code goes to a model that gets all of it", async () => {
+  const code = "```html\n" + "x".repeat(30000) + "\n```";
+  await chat([{ role: "user", content: "make a snake game" }, { role: "assistant", content: code }, { role: "user", content: "what are the controls" }, { role: "assistant", content: "Arrow keys." }, { role: "user", content: "add sound effects" }]);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].body.model, "z-ai/glm-5.3:free");
+  assert.ok(sent[0].body.messages.some(m => m.content === code));
+  assert.match(notes(), /whole updated code/);
 });

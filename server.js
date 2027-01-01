@@ -3,7 +3,8 @@ import cors from "cors";
 import { createClient } from "@supabase/supabase-js";
 import { userDb, buildMemoryContext, extractRememberTags, sseTextCollector } from "./memory.js";
 import { findLinks, linkNote, readPage, wikiSearch, tavilySearch, tavilyFetch } from "./links.js";
-import { isCoding, isHard, dateIn, freshQuery, clockNote, asksClock, timesIn } from "./intent.js";
+import { CONTINUE, wholeParts, joinAfter, openBlock } from "./continue.js";
+import { isCoding, editsCode, isHard, dateIn, freshQuery, clockNote, asksClock, timesIn } from "./intent.js";
 import { basePrompt, rulesFor, RESULTS_RULE } from "./rules.js";
 
 const app = express();
@@ -23,6 +24,9 @@ const CURRENT_RE = /\b(who('?s| is| are| was| won)|current(ly)?|latest|newest|re
 // openrouter/free picks a free model that supports what the request needs (tools, images).
 // shortcut: free models allow 50 requests a day per account (1,000 after a one-time $10 top-up); past that Groq answers.
 const openrouterModels = (process.env.OPENROUTER_MODELS || "openrouter/free").split(",").map(m => m.trim()).filter(Boolean);
+// Code that doesn't fit Groq's per-minute limits goes to this free model (1M tokens of context, made for coding), then to the ones above.
+const codeModel = process.env.OPENROUTER_CODE_MODEL || "z-ai/glm-5.3:free";
+const CODE_TOKENS = 16000; // reply budget there
 // Any image model your Pollinations balance can pay for; see enter.pollinations.ai/models.
 const imageModel = process.env.IMAGE_MODEL || "zimage";
 const speechifyKey = process.env.SPEECHIFY_API_KEY;
@@ -31,7 +35,8 @@ const speechifyVoice = process.env.SPEECHIFY_VOICE || "chase"; // young American
 // Auren is Qwen; the gpt-oss models back it up when it's out of free use. OpenRouter's free models come last: they can take 10+ seconds to start.
 // `small` is for short jobs (titles, search wording, memory): a small model, so they don't use up Auren's daily requests.
 // `long` is for code, essays and reports: Groq's free plan stops Auren after 1,000 tokens (about 750 words) a minute, so gpt-oss-120b writes those.
-function providers(hasImages, small = false, long = false) {
+// `coding` adds the free coding model; `bigCode` puts OpenRouter first, for code too long for Groq.
+function providers(hasImages, small = false, long = false, coding = false, bigCode = false) {
   const groqModels = small ? ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
     : hasImages ? ["qwen/qwen3.8-27b"] // the only Groq model that reads images
     : long ? ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
@@ -50,10 +55,10 @@ function providers(hasImages, small = false, long = false) {
     };
   });
   // Not for small jobs like memory, to save OpenRouter's daily requests.
-  if (openrouterKey && !small) for (const model of openrouterModels)
-    list.push({ name: "OpenRouter", url: "https://openrouter.ai/api/v1/chat/completions", key: openrouterKey, model, handoff: true,
-      extra: { reasoning: { effort: "low", exclude: true } } }); // some free models think for minutes otherwise
-  return list;
+  const free = !openrouterKey || small ? [] : [...new Set([...(coding ? [codeModel] : []), ...openrouterModels])].map(model =>
+    ({ name: "OpenRouter", url: "https://openrouter.ai/api/v1/chat/completions", key: openrouterKey, model, handoff: true,
+      extra: { reasoning: { effort: "low", exclude: true } } })); // some free models think for minutes otherwise
+  return bigCode ? [...free, ...list] : [...list, ...free];
 }
 
 // OpenRouter's free models have no built-in web search, so they get a tool; calling it hands the question to Groq's searching models.
@@ -98,10 +103,11 @@ const MAX_PAGES = 2; // opened per reply
 // Reads a streamed reply until it shows what it is: text (returned for forwarding, nothing lost) or a tool call.
 // Free models on OpenRouter are sometimes very slow to start; past this, the next model is tried instead.
 const FIRST_WORDS_MS = 15000;
+const CODE_WORDS_MS = 30000; // coding models think before they write
 const PHOTO_WAIT_MS = 12000; // only one Groq model sees photos, so it is worth a longer wait
-async function peekStream(body) {
+async function peekStream(body, firstWordsMs = FIRST_WORDS_MS) {
   const chunks = body[Symbol.asyncIterator]();
-  const deadline = Date.now() + FIRST_WORDS_MS;
+  const deadline = Date.now() + firstWordsMs;
   const seen = [];
   const decoder = new TextDecoder();
   let text = "", said = "", calling = false, args = "";
@@ -168,6 +174,9 @@ export function fitPhotos(messages) {
   }
   return list;
 }
+
+// Groq's free plan refuses a request whose words, photos (2,048 each) and reply budget add up to more than 8k tokens.
+const roomFor = list => Math.floor(7600 - list.reduce((n, m) => n + textOf(m).length / 3.8 + (Array.isArray(m.content) ? m.content.filter(p => p.type === "image_url").length * PHOTO_TOKENS : 0), 0));
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // Notes that change per message go right before the latest message: Groq caches the unchanged start of a request
@@ -638,7 +647,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
   const requestedTokens = Number(req.body?.max_tokens);
   let maxTokens = Number.isFinite(requestedTokens) && requestedTokens > 0 ? Math.min(Math.floor(requestedTokens), 4000) : 2000;
   const small = maxTokens <= 300; // a chat title
-  const coding = !research && !hasImages && isCoding(lastText);
+  const coding = !research && !hasImages && !small && (isCoding(lastText) || editsCode(messages.map(m => ({ role: m.role, text: textOf(m) }))));
 
   // The city the user's device reported (the page looks it up, with permission), or why there isn't one. Never guessed
   // from the internet connection: that can be hundreds of km off. Pages opened before this changed send location_ip_allowed.
@@ -687,7 +696,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
   if (linked) doing("Reading", siteOf(linked));
   const [folded, links, memory, searched] = await Promise.all([
     // Long chats: the page sends the running summary plus the messages after it; fold more when that grows.
-    firstChat >= 0 ? foldHistory(asked.slice(firstChat), summary).catch(e => { console.error("fold failed:", e.message); }) : null, // trimHistory below still keeps the request small
+    firstChat >= 0 && !(coding && openrouterKey) ? foldHistory(asked.slice(firstChat), summary).catch(e => { console.error("fold failed:", e.message); }) : null, // trimHistory below still keeps the request small
     // Pages the user linked to in their latest message.
     req.body?.read_links === true && messages.at(-1).role === "user" ? linkNote(lastText).catch(e => { console.error("links failed:", e.message); }) : null,
     db ? buildMemoryContext({ db, complete, messages: asked, chatId, msgIndex }) : null,
@@ -723,9 +732,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
   const hard = !coding && !small && !plain && !research && isHard(lastText);
   // Qwen answers at once unless asked to think, so it only thinks about hard questions. OpenRouter has its own setting (see providers).
   const reasoning = model => model.startsWith("openai/gpt-oss") ? (coding || hard ? "medium" : "low") : model.startsWith("qwen/") && hard ? "low" : undefined;
-  // Groq's free plan refuses a request whose words, photos (2,048 each) and reply budget add up to more than 8k tokens.
-  const photos = messages.reduce((n, m) => n + (Array.isArray(m.content) ? m.content.filter(part => part.type === "image_url").length : 0), 0);
-  const room = 7600 - photos * 2048 - Math.ceil((messages.reduce((n, m) => n + textOf(m).length, 0)) / 3.8);
+  const room = roomFor(messages);
   const long = coding || research || (!small && !plain && LONG_RE.test(lastText));
   if (coding || hard || (long && !research)) maxTokens = Math.min(6000, room);
   maxTokens = Math.max(small ? maxTokens : 1000, Math.min(maxTokens, room));
@@ -851,6 +858,10 @@ app.post("/api/chat", requireUser, async (req, res) => {
 
     const trimmed = trimHistory(messages); // after the location notes above, or the model never sees them
     const outgoing = hasImages ? fitPhotos(trimmed) : trimmed;
+    // OpenRouter has no per-minute token limit, so there code gets the earlier code in full and a much bigger reply.
+    const wide = coding ? trimHistory(messages, 100000) : outgoing;
+    const bigCode = coding && !!openrouterKey && roomFor(wide) < 3000;
+    const groqTokens = coding ? Math.max(1000, Math.min(6000, roomFor(outgoing))) : maxTokens;
     if (coding) doing("Writing the code");
     else if (hard) doing("Working it out");
     // If every model is rate-limited, wait the few seconds Groq asks for (max 8s) and try once more.
@@ -874,7 +885,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
       else if (waitMs) { doing("Waiting for a free spot"); await sleep(waitMs); waitMs = 0; }
       else break;
     }
-    for (const p of providers(hasImages, small, long)) {
+    for (const p of providers(hasImages, small, long, coding, bigCode)) {
       if (mustSearch && !p.web) continue;
       const asTool = p.handoff || (!tavilyDown && p.web); // gets Orion's web_search tool instead of Groq's browser
       if (p.name === "Groq" && cooling(p.model)) { // out of free use for now
@@ -884,6 +895,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
       }
       if (hasImages && waitMs && !attempt) continue; // a short wait for the photo model beats OpenRouter's slow start
       try {
+        const roomy = coding && p.name === "OpenRouter";
         const canSearch = !newImages && !searchUnavailable && !research && !coding && !plain && !small; // code answers don't need a web search
         const canLocate = asTool && req.body?.can_locate === true && !deviceCity && !locationProblem && !newImages && !research && !coding && !plain && !small;
         const canTell = asTool && !timesNote && !newImages && !research && !coding && !plain && !small;
@@ -897,9 +909,9 @@ app.post("/api/chat", requireUser, async (req, res) => {
         const openHint = canOpen && (searchNote || pages.size) ? "If the text you have been given doesn't contain the exact answer, call open_page on the most promising address before answering, instead of telling the user to check a site themselves. If it does, just answer." : null;
         const body = asTool ? {
           model: p.model,
-          messages: [note, timesNote, pagesNote, openHint].filter(Boolean).reduce((list, content) => beforeLast(list, { role: "system", content }), outgoing),
+          messages: [note, timesNote, pagesNote, openHint].filter(Boolean).reduce((list, content) => beforeLast(list, { role: "system", content }), roomy ? wide : outgoing),
           temperature: 0.7,
-          max_tokens: maxTokens,
+          max_tokens: roomy ? CODE_TOKENS : groqTokens,
           stream: true,
           reasoning_effort: reasoning(p.model),
           ...p.extra,
@@ -909,7 +921,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
           model: p.model,
           messages: p.web && !research && !plain ? beforeLast(outgoing, webNote) : outgoing,
           temperature: 0.7,
-          max_completion_tokens: maxTokens,
+          max_completion_tokens: groqTokens,
           stream: true,
           reasoning_effort: reasoning(p.model),
           ...p.extra,
@@ -928,7 +940,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
         });
 
         if (r.ok && r.body && asTool) {
-          const peek = await peekStream(r.body);
+          const peek = await peekStream(r.body, roomy ? CODE_WORDS_MS : undefined);
           if (peek.slow) { console.error(`${p.name} ${p.model} too slow, trying the next model`); continue; }
           if (peek.empty) { console.error(`${p.name} ${p.model} sent an empty reply, trying the next model`); continue; }
           if (peek.locate && canLocate) {
@@ -1031,16 +1043,24 @@ app.post("/api/chat", requireUser, async (req, res) => {
     const decoder = new TextDecoder();
     let partial = "";
     let done = false;
+    let cut = false; // stopped by the length limit, not because it was finished
+    const canGrow = long && !small && !plain && !hasImages; // code, essays and reports
+    const whole = wholeParts(coding);
     const forward = async line => {
       if (!line.startsWith("data:")) return;
       if (line.slice(5).trim() === "[DONE]") { done = true; return; } // held until the last labels are in
       if (line.includes('"usage"')) logUsage(provider.model, line);
-      const out = narrator.line(line);
+      if (/"finish_reason":\s*"length"/.test(line)) cut = true;
+      let out = narrator.line(line);
+      if (out && canGrow) try {
+        const event = JSON.parse(out.slice(5)), delta = event.choices?.[0]?.delta;
+        if (delta?.content) { delta.content = whole.push(delta.content); out = "data: " + JSON.stringify(event); }
+      } catch {}
+      if (out) collected.push(out + "\n");
       if (out && !res.destroyed && !res.write(out + "\n\n")) await new Promise(resolve => res.once("drain", resolve));
     };
 
     for await (const chunk of upstream.body) {
-      collected.push(chunk);
       if (res.destroyed) break;
       partial += decoder.decode(chunk, { stream: true });
       const lines = partial.split("\n");
@@ -1048,6 +1068,82 @@ app.post("/api/chat", requireUser, async (req, res) => {
       for (const line of lines) await forward(line.trim());
     }
     await forward(partial.trim());
+
+    // A reply that hit its length limit is carried on by the next model with room for it, as one reply.
+    const write = async content => {
+      if (!content) return;
+      const line = "data: " + JSON.stringify({ choices: [{ index: 0, delta: { content } }] }) + "\n\n";
+      collected.push(line);
+      if (!res.destroyed && !res.write(line)) await new Promise(resolve => { res.once("drain", resolve); res.once("close", resolve); });
+    };
+    if (canGrow && !cut) await write(whole.rest());
+    // True once a model added something; `cut` then says whether that part was cut off too.
+    const carryOn = async () => {
+      whole.rest(); // the unfinished line or word is written again
+      const soFar = collected.text();
+      for (const p of providers(false, false, true, coding, coding)) {
+        const free = p.name === "OpenRouter";
+        if (p.model.startsWith("qwen/") || (!free && cooling(p.model))) continue; // Auren's 1,000 tokens a minute are too few here
+        const list = [...(free ? wide : outgoing), { role: "assistant", content: soFar }, { role: "user", content: CONTINUE }];
+        const budget = free ? CODE_TOKENS : Math.min(6000, roomFor(list));
+        if (budget < 1500) continue;
+        let started = false;
+        try {
+          const r = await fetch(p.url, { method: "POST", signal: controller.signal, headers: { Authorization: `Bearer ${p.key}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ model: p.model, messages: list, temperature: 0.7, max_tokens: budget, stream: true, reasoning_effort: free ? undefined : "low", ...p.extra, tools: undefined, tool_choice: undefined }) });
+          if (!r.ok || !r.body) {
+            const details = await r.json().catch(() => ({}));
+            if (r.status === 429 && !free) noteLimit(p.model, r, details?.error?.message);
+            console.error(`continuing with ${p.model}: error ${r.status}:`, details?.error?.message || details);
+            continue;
+          }
+          const peek = await peekStream(r.body, CODE_WORDS_MS);
+          if (!peek.body) { console.error(`continuing with ${p.model}: no text`); continue; }
+          let head = "", rest = "", ended = false, again = false;
+          const text = new TextDecoder();
+          const take = async line => {
+            if (!line.startsWith("data:")) return;
+            if (line.includes('"usage"')) logUsage(p.model, line);
+            if (/"finish_reason":\s*"length"/.test(line)) again = true;
+            let content = "";
+            try { content = JSON.parse(line.slice(5))?.choices?.[0]?.delta?.content || ""; } catch {}
+            if (started) return write(whole.push(content));
+            head += content;
+            if (head.length < 800 && !ended) return; // enough to see what it repeats
+            const joined = joinAfter(soFar, head);
+            if (!joined?.trim()) return; // it started the file again
+            started = true;
+            await write(whole.push(joined));
+          };
+          for await (const chunk of peek.body) {
+            rest += text.decode(chunk, { stream: true });
+            const lines = rest.split("\n");
+            rest = lines.pop();
+            for (const line of lines) await take(line.trim());
+            if (res.destroyed || (!started && head.length >= 800)) break; // it started the file again
+          }
+          ended = true;
+          await take(rest.trim() || "data: {}");
+          if (!started) { console.error(`continuing with ${p.model}: nothing new`); continue; }
+          cut = again;
+          console.log(`continued by ${p.model}: ${soFar.length} to ${collected.text().length} characters${again ? ", cut again" : ""}`);
+          return true;
+        } catch (error) {
+          if (error.name === "AbortError") throw error;
+          console.error(`continuing with ${p.model} failed:`, error.message);
+          if (started) return true; // `cut` is still set, so the next part picks it up from here
+        }
+      }
+      return false;
+    };
+    if (canGrow && cut) {
+      for (let part = 0; cut && part < 3 && !res.destroyed; part++) if (!await carryOn()) break;
+      if (!cut) {
+        await write(whole.rest());
+        if (openBlock(collected.text()) !== null) await write("\n```\n"); // models often forget to close a block they didn't open
+      }
+      else await write(`${openBlock(collected.text()) === null ? "" : "\n```"}\n\nThis reply was cut off because it got too long. [Continue](#ask "Continue the ${coding ? "code" : "answer"} from where it stopped")`);
+    }
 
     // Facts Orion chose to remember in its reply (<remember> tags). Saved before the reply ends: Cloudflare stops all work after that.
     if (db) await Promise.all(extractRememberTags(collected.text()).map(m =>

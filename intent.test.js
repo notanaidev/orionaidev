@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isCoding, isHard, dateIn, freshQuery, clockNote, asksClock, timesIn } from "./intent.js";
+import { isCoding, editsCode, isHard, dateIn, freshQuery, clockNote, asksClock, timesIn } from "./intent.js";
 
 test("spots coding requests", () => {
   for (const q of ["Make a snake game in html", "make me a simple budget app", "build a website for my bakery", "write a function that adds two numbers",
@@ -49,4 +49,11 @@ test("knows the time where the user is, and in the zones a model asks for", () =
 test("answers clock questions without a search", () => {
   for (const q of ["what time is it", "What time is it right now?", "whats the date today", "what day is it", "what time is it in rome right now"]) assert.ok(asksClock(q), q);
   for (const q of ["what time is the game today", "what time is it on in the news", "what's the date of the next election"]) assert.ok(!asksClock(q), q);
+});
+
+test("spots a change to code Orion just wrote", () => {
+  const after = (text, reply = "```html\n<p>\n```") => editsCode([{ role: "user", text: "make a game" }, { role: "assistant", text: reply }, { role: "user", text }]);
+  for (const q of ["add sound", "it's broken", "make it longer", "the button doesn't work", "continue", "why isn’t it working"]) assert.ok(after(q), q);
+  for (const q of ["thanks!", "what's the weather today", "who won the game", "tell me more about Paris"]) assert.ok(!after(q), q);
+  assert.ok(!after("add a paragraph", "Dear Sam,"));
 });
