@@ -645,3 +645,20 @@ test("the corner button starts a private chat, comes back to it from Study, and 
   await button.click();
   assert.deepEqual(await state(), [false, "false", "chat"]);
 });
+
+test("photos from the web: each links to its page, one that won't load gives its place to the next, and they come back with the chat", { skip }, async () => {
+  const photos = [1, 2, 3, 4, 5, 6, 7, 8].map(n => ({ src: `https://pics.test/${n}.jpg`, sig: "s", page: n === 3 ? "javascript:alert(1)" : `https://www.zoo${n}.test/p`, alt: `<b>Cat</b> ${n}` }));
+  const messages = [{ role: "user", content: "show me cats" }, { role: "assistant", content: "Cats.", photos }];
+  const { page } = await open({ chats: [{ id: "c1", title: "First chat", messages, updated_at: at, pinned: false, project_id: null }] });
+  await page.route("**/api/web-photo**", route => /\/2\.jpg/.test(new URL(route.request().url()).searchParams.get("src")) ? route.fulfill({ status: 404 })
+    : route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"/>' }));
+  await openFirst(page);
+  await page.waitForFunction(() => document.querySelectorAll(".photos img.ok").length === 6);
+  assert.deepEqual(await page.locator(".photos .ph-site").allInnerTexts(), ["zoo1.test", "zoo8.test", "zoo4.test", "zoo5.test", "zoo6.test", "zoo7.test"]);
+  assert.equal(await page.locator(".photos a").first().getAttribute("href"), "https://www.zoo1.test/p");
+  assert.equal(await page.locator(".photos img").first().getAttribute("alt"), "<b>Cat</b> 1");
+  await page.route("**/api/web-photo**", route => route.fulfill({ status: 404 }));
+  await page.evaluate(() => { cur.messages[1].photos.forEach(p => { p.src += "?new"; }); renderThread(); }); // new addresses: the browser keeps loaded ones
+  await page.waitForSelector(".photos-none");
+  assert.equal(await page.locator(".photos").count(), 0);
+});

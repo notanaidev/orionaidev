@@ -331,3 +331,47 @@ test("a scheduled ask with an unknown id does nothing, and a failed one saves no
   try { await (await runAsk(run)).text(); } finally { globalThis.fetch = real; answers = {}; }
   assert.ok(!calls.some(c => c[0] === "finish_ask"));
 });
+
+test("asking to see something shows signed photos from the web, and the server fetches nothing else", async () => {
+  const real = globalThis.fetch, asked = [], got = [];
+  let type = "image/jpeg", status = 200, location = "";
+  const image = (url, description) => ({ url, description });
+  globalThis.fetch = (input, init) => {
+    const url = String(input?.url || input);
+    if (url.includes("tavily")) { asked.push(JSON.parse(init.body)); return Promise.resolve(json({
+      images: [image("https://1.1.1.1/a.jpg", "A snow leopard"), image("https://1.1.1.1/logo.png", "Zoo logo"), image("http://[::1]/x.jpg", "bad")],
+      results: [{ title: "Zoo", url: "https://zoo.test/leopards", content: "Cats", images: [image("https://1.1.1.1/a.jpg?w=2", "same"), image("https://1.1.1.1/b.jpg", "Two snow leopards"), image("https://1.1.1.1/c.jpg", "A car park")] }] })); }
+    if (/1\.1\.1\.1|\[::1\]/.test(url)) { got.push(url); return Promise.resolve(new Response("pic", { status, headers: { "Content-Type": type, ...(location && { location }) } })); }
+    return real(input, init);
+  };
+  const load = p => realFetch(`http://127.0.0.1:${server.address().port}/api/web-photo?` + new URLSearchParams(p));
+  try {
+    const ask = [{ role: "user", content: "show me pictures of snow leopards" }];
+    const r = await chat(ask, { photos: true });
+    assert.deepEqual([asked[0].query, asked[0].include_images, asked[0].safe_search], ["snow leopards photos", true, true]);
+    assert.match(notes(), /already on screen above your reply/);
+    const { orion_photos: photos } = r.text.split("\n").filter(l => l.startsWith("data: {")).map(l => JSON.parse(l.slice(6))).find(e => e.orion_photos);
+    assert.deepEqual(photos.map(p => [p.src, p.page]), [["https://1.1.1.1/a.jpg", "https://1.1.1.1/a.jpg"], ["http://[::1]/x.jpg", "http://[::1]/x.jpg"], ["https://1.1.1.1/b.jpg", "https://zoo.test/leopards"]]);
+    assert.ok(!JSON.stringify(sent[0].body).includes("b.jpg")); // addresses cost tokens and the model has no use for them
+    const ok = await load(photos[0]);
+    assert.deepEqual([ok.status, ok.headers.get("content-type"), await ok.text()], [200, "image/jpeg", "pic"]);
+    assert.equal((await load({ src: "https://1.1.1.1/other.jpg", sig: photos[0].sig })).status, 400);
+    assert.equal((await load({ src: photos[0].src })).status, 400);
+    assert.equal((await load(photos[1])).status, 404); // signed, but the server's own network
+    type = "text/html";
+    assert.equal((await load(photos[0])).status, 404);
+    status = 302; location = "http://127.0.0.1/secret";
+    assert.equal((await load(photos[0])).status, 404);
+    assert.ok(got.every(u => u === "https://1.1.1.1/a.jpg"), got.join());
+    await chat(ask); // an older page, or a scheduled ask
+    assert.doesNotMatch(notes(), /on screen above/);
+  } finally { globalThis.fetch = real; }
+});
+
+test("the model can ask for photos itself, in any language", async () => {
+  const call = { choices: [{ delta: { tool_calls: [{ function: { name: "web_search", arguments: '{"query":"axolotl","photos":true}' } }] } }] };
+  parts.push(new Response(`data: ${JSON.stringify(call)}\n\ndata: [DONE]\n\n`));
+  await chat([{ role: "user", content: "enséñame un ajolote" }], { photos: true });
+  assert.ok(sent[0].body.tools[0].function.parameters.properties.photos);
+  assert.match(notes(), /No photos turned up/); // the fake search has none
+});

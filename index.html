@@ -706,6 +706,17 @@ a.ask::before{content:"\e0a2";display:inline-block;margin-right:.35em;vertical-a
 .site-icon{position:relative;flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;overflow:hidden;background:var(--raised);color:var(--muted);font-size:13px}
 .site-icon img{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:3px;border:0;border-radius:0;object-fit:contain;background:#fff;opacity:0}
 .site-icon img.ok{opacity:1}
+.photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px;margin:2px 0 16px;font-family:var(--sans)}
+.mc .photos a{display:block;min-width:0;color:var(--muted);font-size:12px;text-decoration:none}
+.photos .ph-pic{display:block;aspect-ratio:4/3;border-radius:var(--r-field);overflow:hidden;background:var(--raised)}
+.photos img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 30%;opacity:0;transition:opacity .2s}
+.photos img.ok{opacity:1}
+.photos .ph-site{display:block;margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc .photos a:hover{color:var(--text)}
+.photos a:hover img.ok{opacity:.88}
+.photos a:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-field)}
+.photos-none{margin:2px 0 12px;color:var(--muted);font-size:13px}
+@media (max-width:600px){.photos{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .src-list{display:grid;gap:2px;margin:6px 0 4px -10px}
 .mc .sources a{display:flex;align-items:center;gap:12px;min-height:40px;padding:6px 10px;border-radius:var(--r-ctl);color:var(--text);text-decoration:none}
 .mc .sources a:hover{background:var(--hover)}
@@ -1496,7 +1507,7 @@ function sysPrompt() {
     prefs.about ? 'The user also asked you to follow these instructions: ' + prefs.about : '',
     projectPrompt(),
     imgOn ? 'You can make pictures. When the user asks you to draw, generate, create or show an image, reply with one short sentence, then <image ratio="W:H">description</image>. Pick the ratio that fits the request: any ratio works, for example 16:9 for a desktop wallpaper or landscape, 9:16 for a phone wallpaper or story, 4:5 for a portrait post, 21:9 for a banner. Use 1:1 when the user does not say or imply a shape. Write the description in English as one coherent scene: the main subject first, then a few supporting elements, the setting, the art style and the lighting. Keep it to the elements that matter (crowds of tiny extra objects come out garbled), and give characters clear, well-proportioned faces. Leave out logos, brand names and written text. If the user shared a picture and wants one like it, first study that picture closely, then write a description of 120 to 220 words: the layout from foreground to background and left to right, each main character with their position, pose, clothing, colors and expression, the setting, the color palette and the exact art style (for example, detailed hand-painted storybook illustration). The image model cannot see their picture, only your words. One image per reply. Never say you cannot make images.'
-      : 'You cannot make pictures right now. If the user asks for one, tell them to turn on Image (the button below the message box) and ask again.'
+      : 'You cannot draw pictures right now. If the user asks you to draw or make one, tell them to turn on Image (the button below the message box) and ask again.'
   ].filter(Boolean).join(' ');
 }
 
@@ -2169,6 +2180,44 @@ function showSources(target, urls, steps = []) {
   target.parentNode.insertBefore(box, target.nextSibling);
 }
 
+// Photos a search found, above the reply. They load through Orion's server, so the sites never see the reader. One that won't load
+// (many sites refuse) gives its place to the next; shared chats are written by others, but the server only fetches addresses it signed.
+function showPhotos(target, photos) {
+  target.parentNode.querySelectorAll('.photos,.photos-none').forEach(el => el.remove());
+  const left = (Array.isArray(photos) ? photos : []).flatMap(p => {
+    try { return /^https?:/i.test(p.page) ? [{ ...p, host: new URL(p.page).hostname.replace(/^www\./, '') }] : []; } catch { return []; }
+  });
+  if (!left.length) return;
+  const box = document.createElement('div');
+  box.className = 'photos';
+  const fill = old => {
+    const p = left.shift();
+    if (!p) {
+      old?.remove();
+      if (box.children.length) return;
+      const note = document.createElement('p');
+      note.className = 'photos-none';
+      note.textContent = 'The photos couldn’t be loaded.';
+      return box.replaceWith(note);
+    }
+    const a = document.createElement('a');
+    a.href = p.page;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.title = p.alt || p.host;
+    a.innerHTML = '<span class="ph-pic"><img></span><span class="ph-site"></span>';
+    a.lastChild.textContent = p.host;
+    const img = a.querySelector('img');
+    img.alt = p.alt || 'Photo from ' + p.host;
+    img.onload = () => img.naturalWidth < 120 ? fill(a) : img.classList.add('ok'); // tiny ones are icons
+    img.onerror = () => fill(a);
+    img.src = CFG.API.replace(/chat$/, 'web-photo?') + new URLSearchParams({ src: p.src, sig: p.sig });
+    old ? old.replaceWith(a) : box.append(a);
+  };
+  for (let n = Math.min(6, left.length); n--;) fill();
+  target.before(box);
+}
+
 async function getGuestToken() {
   const cached = LS.get('lz_guest_session');
   if (cached?.access_token && (cached.expires_at || 0) * 1000 > Date.now() + 60000) {
@@ -2258,6 +2307,7 @@ async function stream(messages, onDelta, signal, opts = {}) {
       if (event?.orion_doing) opts.onDoing?.(String(event.orion_doing), String(event.what || '')); // what is under way right now
       if (event?.orion_error) refused = String(event.orion_error);
       if (typeof event?.orion_summary === 'string') opts.onSummary?.(event.orion_summary, Number(event.count) || 0);
+      if (Array.isArray(event?.orion_photos)) opts.onPhotos?.(event.orion_photos);
       if (event?.orion_need_location) opts.onNeedLocation?.();
       if (typeof event?.orion_model === 'string') opts.onModel?.(event.orion_model);
       const d = event?.choices?.[0]?.delta || {};
@@ -2723,7 +2773,7 @@ function openShare() {
     row: async () => {
       if (!chats.includes(chat)) throw new Error('Send a message first.');
       await Store.save(chat); // the share must point at a saved chat
-      return { chat_id: chat.id, title: chat.title || 'Shared chat', messages: chat.messages.map(({ role, content, images, files, sources, pics }) => ({ role, content, ...(images ? { images } : {}), ...(files ? { files: files.map(f => ({ name: f.name, text: '' })) } : {}), ...(sources ? { sources } : {}), ...(pics ? { pics } : {}) })) };
+      return { chat_id: chat.id, title: chat.title || 'Shared chat', messages: chat.messages.map(({ role, content, images, files, sources, pics, photos }) => ({ role, content, ...(images ? { images } : {}), ...(files ? { files: files.map(f => ({ name: f.name, text: '' })) } : {}), ...(sources ? { sources } : {}), ...(pics ? { pics } : {}), ...(photos ? { photos } : {}) })) };
     }
   });
 }
@@ -3153,6 +3203,7 @@ function bubble(role, text, images, index = null, files = null, sources = null, 
 
   target.innerHTML = text ? md(text) : '';
   if (thinking?.steps?.length) renderSteps(message.querySelector('.steps'), thinking);
+  if (msg?.photos) showPhotos(target, msg.photos);
   if (sources) showSources(target, sources, thinking?.steps);
   showModel(target._act, model);
   enhance(target);
@@ -4582,6 +4633,7 @@ async function send(regenIndex = null, asIs = false) {
   let accumulated = '';
   let answeredBy = '';
   const sources = [];
+  let photos = null;
   let frame = 0;
   let shown = 0;
   const chunks = [];
@@ -4657,9 +4709,12 @@ async function send(regenIndex = null, asIs = false) {
             lang: navigator.language || undefined,
             followups: prefs.followups !== false,
             voice: !!spoken || undefined,
+            photos: true, // this page can show them
+            drawing: imgOn || undefined,
             research: research || undefined,
             ...place
           },
+          onPhotos: found => { photos = found; showPhotos(target, photos); },
           onNeedLocation: () => { needPlace = true; },
           onModel: provider => { answeredBy = modelName(provider); },
           onSummary: (text, count) => {
@@ -4764,7 +4819,7 @@ async function send(regenIndex = null, asIs = false) {
       const searched = thinking.steps.some(st => st.t === 'search');
       const model = answeredBy && answeredBy + (research ? ' · researched' : searched ? ' · searched' : '');
       showModel(target._act, model);
-      const reply = { role: 'assistant', content: accumulated, ...(sources.length ? { sources } : {}), ...(thinking.steps.length ? { thinking } : {}), ...(model ? { model } : {}) };
+      const reply = { role: 'assistant', content: accumulated, ...(photos ? { photos } : {}), ...(sources.length ? { sources } : {}), ...(thinking.steps.length ? { thinking } : {}), ...(model ? { model } : {}) };
       chat.messages.push(reply);
       target._chat = chat;
       target._msg = reply;

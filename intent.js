@@ -87,3 +87,21 @@ export function needsSearch(text) {
   if (SURELY.test(t) && !PAST.test(t)) return true;
   return MAYBE.test(t) && !PERSONAL.test(t) && !MEANING.test(t) && !PAST.test(t) && !isHard(t);
 }
+
+// ---- Does it ask to see pictures that already exist? ----
+// "Show me photos of snow leopards", "what does a quokka look like". Anything unclear goes to the model, which can ask for photos when it searches.
+const PIC = "(?:pictures?|pics?|photos?|photographs?|images?)(?! (?:frame|editor|editing|book|album|format|size|quality|gallery|viewer|generator|model|ideas?|prompts?|file)s?\\b)";
+const SHOW = new RegExp(`\\b(?:show|find|get|give|see|look up|search (?:for )?|google|pull up|want|need)\\b(?: [\\w'’-]+){0,6}? ${PIC}(?= (?:of|from|showing|with)\\b|(?: (?:please|pls|from|on) ?.*)?\\W*$)`, "i");
+const PICS_OF = new RegExp(`^\\W*(?:(?:hey|hi|ok|orion|please|can i have|some|an?|more|real|actual|good|nice|the)\\W+)*${PIC} of\\b`, "i");
+const LOOKS = /\b(?:what|how) (?:do|does|did) (?!(?:an? |the )?(?:good|bad|typical|ideal|perfect|normal|average|healthy|life|code)\b)(?:[\p{L}\p{N}'’-]+ ){1,7}?looks?(?: like)?(?: (?:now|today|in real life|irl))?\W*$|\bshow me (?:what|how) .{2,60} looks?(?: like)?\W*$/iu;
+// Making or changing a picture, and the person's own ones.
+const NOT_PHOTOS = /\b(draw|paint|sketch|make|made|generate|create|design|edit|crop|resize|convert|compress|upload|describe|caption|take|taking|took|write|print|my|mine|our|your|yourself|you look|this|these|those|big picture)\b|^\W*how (?:do|can|to|would) (?:i|you|we)?\b.*\b(?:find|get|see|show)\b/i;
+const FROM_WEB = /\b(web|internet|online|google|real|actual|search|find|look up)\b/i;
+// `drawing`: Orion's own pictures are switched on, so only a clear ask for real ones counts.
+export const wantsPhotos = (text, drawing = false) => text.length <= 200 && !NOT_PHOTOS.test(text) &&
+  (SHOW.test(text) || PICS_OF.test(text) || LOOKS.test(text)) && (!drawing || FROM_WEB.test(text));
+// "Can you show me some photos of snow leopards please" -> "snow leopards"
+export const photoTopic = text => (text.match(/\b(?:pictures?|pics?|photos?|photographs?|images?) of (.+)/i)?.[1] ||
+  text.match(/\b(?:what|how) (?:do|does|did) (.+?) looks?\b/i)?.[1] || text.match(/\bshow me (?:what|how) (.+?) looks?\b/i)?.[1] ||
+  text.replace(/^.*?\b(?:show|find|get|give) (?:me |us )?(?:some |an? |the )?/i, "").replace(/\b(?:pictures?|pics?|photos?|photographs?|images?)\b.*$/i, ""))
+  .replace(/\b(?:please|pls|for me|from the (?:web|internet)|online|on google)\b/gi, " ").replace(/[?!.\s]+$/, "").replace(/\s+/g, " ").trim() || text.slice(0, 200);

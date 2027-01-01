@@ -1,6 +1,7 @@
 // Reads web pages the user links to in their message, so Orion can answer about them.
 import dns from "node:dns/promises";
 import net from "node:net";
+import { createHmac, timingSafeEqual } from "node:crypto";
 
 const URL_RE = /https?:\/\/[^\s<>"'`)\]]+/gi;
 const MAX_LINKS = 2;
@@ -48,17 +49,23 @@ export function htmlToText(html) {
   return [title && "Title: " + title, desc && "Description: " + desc, body].filter(Boolean).join("\n");
 }
 
-export async function readLink(raw, max = MAX_CHARS) {
+// Opens an address from the web, checking every redirect on the way.
+async function openUrl(raw, accept) {
   let url = await safeUrl(raw);
   let r;
   for (let hop = 0; hop < 4; hop++) { // follow redirects ourselves so each hop is checked
-    r = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(8000), headers: { "User-Agent": "Mozilla/5.0 (compatible; OrionAI link reader)", Accept: "text/html,text/plain;q=0.9,*/*;q=0.1" } });
+    r = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(8000), headers: { "User-Agent": "Mozilla/5.0 (compatible; OrionAI link reader)", Accept: accept } });
     if (r.status < 300 || r.status >= 400) break;
     const next = r.headers.get("location");
     if (!next || hop === 3) throw new Error("too many redirects");
     url = await safeUrl(new URL(next, url).href);
   }
   if (!r.ok) throw new Error(`the site answered ${r.status}`);
+  return r;
+}
+
+export async function readLink(raw, max = MAX_CHARS) {
+  const r = await openUrl(raw, "text/html,text/plain;q=0.9,*/*;q=0.1");
   const type = r.headers.get("content-type") || "";
   if (!/text\/(html|plain)|application\/(xhtml|json)/i.test(type)) throw new Error(`it is a ${type.split(";")[0] || "file"}, not a web page`);
   let bytes = 0, text = "";
@@ -160,15 +167,54 @@ export async function wikiSearch(query) {
   }));
 }
 
+// Photos from the web are loaded through Orion's server, so the sites never see the reader. Each address is signed when a search finds it,
+// so nobody can use the server to fetch anything else.
+// shortcut: signed with the search key, so changing that key stops photos in old chats from loading; give it its own secret if that happens.
+export const signPhoto = (src, key) => createHmac("sha256", key).update("photo:" + src).digest("base64url").slice(0, 32);
+export const photoSigned = (src, sig, key) => {
+  const want = Buffer.from(signPhoto(src, key)), got = Buffer.from(String(sig));
+  return want.length === got.length && timingSafeEqual(want, got);
+};
+const MAX_PHOTO = 8_000_000;
+export async function readPhoto(src) {
+  const r = await openUrl(src, "image/avif,image/webp,image/png,image/jpeg,image/gif");
+  const type = (r.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  if (!/^image\/(jpeg|jpg|png|webp|gif|avif)$/.test(type) || Number(r.headers.get("content-length")) > MAX_PHOTO) { r.body?.cancel().catch(() => {}); throw new Error("not a photo, or too big"); }
+  const chunks = [];
+  let bytes = 0;
+  for await (const chunk of r.body) {
+    bytes += chunk.length;
+    if (bytes > MAX_PHOTO) throw new Error("too big");
+    chunks.push(chunk);
+  }
+  return { type, data: Buffer.concat(chunks) };
+}
+
+// The photos in a search's answer, best first: {src, sig, page, alt}. The page shows six and keeps the rest for ones that won't load.
+const JUNK = /\.svg\b|\.ico\b|logo|icon|sprite|avatar|favicon|placeholder|spacer|pixel|badge|button|banner/i;
+export function photosIn(data, query, key) {
+  const words = String(query).toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) || [];
+  const entry = x => typeof x === "string" ? { url: x, description: "" } : { url: String(x?.url || ""), description: String(x?.description || "") };
+  const results = data.results || [], onPages = results.flatMap(p => (p.images || []).map(x => ({ ...entry(x), page: p.url, title: p.title })));
+  const pageOf = new Map(onPages.map(x => [x.url, x]));
+  const best = (data.images || []).map(entry).map(x => ({ ...x, ...pageOf.get(x.url), description: x.description }));
+  const more = onPages.filter(x => words.some(w => x.description.toLowerCase().includes(w.replace(/s$/, "")))); // a page also holds pictures of other things
+  const seen = new Set();
+  return [...best, ...more].filter(x => {
+    const id = x.url.split("?")[0];
+    return /^https?:\/\//.test(x.url) && x.url.length < 1500 && !JUNK.test(id) && !seen.has(id) && seen.add(id);
+  }).slice(0, 10).map(x => ({ src: x.url, sig: signPhoto(x.url, key), page: /^https?:/.test(x.page || "") ? x.page : x.url, alt: (x.description || x.title || String(query)).replace(/\s+/g, " ").slice(0, 200) }));
+}
+
 // Tavily: a search engine made for AI apps (1,000 free searches a month). Results come back as text snippets.
 // Same query within an hour (people re-ask, regenerate, or several users ask the same thing): reuse the results.
 // shortcut: in-memory, so it empties when Render restarts or sleeps; fine at this size.
 const searchCache = new Map();
-export async function tavilySearch(query, key) {
-  const k = query.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+export async function tavilySearch(query, key, photos = false) {
+  const k = (photos ? "photos " : "") + query.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   const hit = searchCache.get(k);
   if (hit && Date.now() - hit.at < 3600 * 1000) return hit.results;
-  const results = await tavilyFetch(query, key);
+  const results = await tavilyFetch(query, key, photos);
   if (results.length) {
     searchCache.set(k, { at: Date.now(), results });
     if (searchCache.size > 500) searchCache.delete(searchCache.keys().next().value);
@@ -176,15 +222,18 @@ export async function tavilySearch(query, key) {
   return results;
 }
 
-export async function tavilyFetch(query, key) {
+export async function tavilyFetch(query, key, photos = false) {
   const r = await fetch("https://api.tavily.com/search", {
     method: "POST",
     signal: AbortSignal.timeout(10000),
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ query, search_depth: "basic", max_results: 5, topic: "general", include_answer: false })
+    body: JSON.stringify({ query, search_depth: "basic", max_results: 5, topic: "general", include_answer: false,
+      ...(photos ? { include_images: true, include_image_descriptions: true, safe_search: true } : {}) }) // same price as a search without photos
   });
   if (!r.ok) throw Object.assign(new Error(`tavily answered ${r.status}`), { status: r.status });
   const data = await r.json();
-  return (data.results || []).filter(x => /^https?:/.test(x.url || ""))
-    .map(x => ({ title: String(x.title || x.url).slice(0, 200), url: x.url, content: String(x.content || "").replace(/\s+/g, " ").slice(0, 700) }));
+  const results = (data.results || []).filter(x => /^https?:/.test(x.url || ""))
+    .map(x => ({ title: String(x.title || x.url).slice(0, 200), url: x.url, content: String(x.content || "").replace(/\s+/g, " ").slice(0, photos ? 300 : 700) })); // for photos the text only helps to introduce them
+  if (photos) results.photos = photosIn(data, query, key);
+  return results;
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isCoding, editsCode, isHard, dateIn, freshQuery, clockNote, asksClock, timesIn, needsSearch, aboutOrion, scheduledQuery } from "./intent.js";
+import { isCoding, editsCode, isHard, dateIn, freshQuery, clockNote, asksClock, timesIn, needsSearch, aboutOrion, scheduledQuery, wantsPhotos, photoTopic } from "./intent.js";
 
 test("spots coding requests", () => {
   for (const q of ["Make a snake game in html", "make me a simple budget app", "build a website for my bakery", "write a function that adds two numbers",
@@ -85,4 +85,16 @@ test("a scheduled ask for scores looks at yesterday in the morning and today in 
   assert.equal(q("Hockey scores", "2027-01-02T13:00:00Z"), "Hockey scores January 1, 2027"); // 8 AM
   assert.equal(q("Hockey scores", "2027-01-03T03:00:00Z"), "Hockey scores January 2, 2027"); // 10 PM
   assert.equal(q("Weather in Toronto", "2027-01-02T13:00:00Z"), "Weather in Toronto January 2, 2027");
+});
+
+test("knows when someone asks to see real photos, and of what", () => {
+  for (const [q, topic] of [["show me pictures of snow leopards", "snow leopards"], ["Can you show me some images of the northern lights please?", "the northern lights"], ["pics of lamborghinis", "lamborghinis"],
+    ["show me golden retriever pictures", "golden retriever"], ["what does a quokka look like", "a quokka"], ["what does the new iPhone look like now", "the new iPhone"], ["show me what the Kaaba looks like", "the Kaaba"]]) {
+    assert.ok(wantsPhotos(q), q);
+    assert.equal(photoTopic(q), topic);
+  }
+  for (const q of ["draw a cat", "make a picture of a dog", "generate an image of a castle", "show me my photos", "how do i get pictures off my phone", "what does a good resume look like", "give me tips for taking photos",
+    "i need a picture frame", "describe this image", "get the big picture", "what do you look like", "who won the game", "write a caption for a picture of a beach", "does this look like a rash"]) assert.ok(!wantsPhotos(q), q);
+  assert.ok(!wantsPhotos("a picture of a castle at sunset", true)); // Image is on: that's one to draw
+  assert.ok(wantsPhotos("find real photos of Mars online", true));
 });
