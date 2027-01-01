@@ -57,6 +57,16 @@ test("a follow-up about current things gathers memory and search at the same tim
   assert.ok(r.ms < oneByOne - 2 * DB, `took ${Math.round(r.ms)} ms`);
 });
 
+test("asking Orion who it is never searches, on the main or a backup model", async () => {
+  for (const busy of [false, true]) {
+    if (busy) refuse = json({ error: { message: "too large" } }, { status: 429 });
+    const r = await chat([{ role: "user", content: "who are you" }]);
+    assert.match(r.text, /Hello there/);
+    assert.doesNotMatch(r.text, /Searching|executed_tools/);
+    for (const s of sent) assert.doesNotMatch(JSON.stringify(s.body), /web_search|browser_search/);
+  }
+});
+
 test("photo chats stay under the input limit, keeping the newest photo and the question", async () => {
   const old = Array.from({ length: 10 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: i ? "x".repeat(1100) : [{ type: "text", text: "old" }, photo] }));
   await chat([{ role: "system", content: "s".repeat(3000) }, ...old, { role: "user", content: [{ type: "text", text: "what is this" }, photo] }]);

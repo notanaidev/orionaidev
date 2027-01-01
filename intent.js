@@ -56,3 +56,30 @@ export function freshQuery(query, timeZone, now = new Date()) {
   const [month, year] = dateIn(timeZone, { month: "numeric", year: "numeric" }, now).split("/").map(Number);
   return `${query} ${month <= 3 ? `${year - 1} ${year}` : year}`;
 }
+
+// ---- Does it need a web search before answering? ----
+// Only yes when that's clear. Anything else goes to the model, which can still search by itself.
+// Questions about Orion or the person asking: the web can't know, and finds other things called Orion.
+const ABOUT_US = /\b(?:who|what|how)(?:['’]?s| is| are|['’]?re| r| am| was| were) (?:you|u|orion|i|we)\b(?! (?:guys|all)\b)(?: (?:doing|feeling|really|exactly|called|today|tonight|right now|this (?:morning|evening|week)))*|\b(?:who|what (?:company|team|person)) (?:made|created|built|designed|developed|trained|owns|runs|programmed) (?:you|u|orion)\b|\bwhat(?:['’]?s| is| are) your (?:current |latest )?(?:name|model|version|owner|creator|maker|purpose|job)\b|\b(?:what|which) (?:(?:ai|language|current|version) )*model (?:are you|do you (?:use|run on)|is this)(?: (?:running|using|based)(?: on)?)?\b|\bwho (?:is|are) your (?:owner|creator|maker|developer|boss|ceo)\b/gi;
+const FILLER = /\b(?:hey+|hi+|hello|yo|ok(?:ay)?|so|and|but|please|pls|orion|bro|man|then|tell me|wait|btw|actually|really|exactly|again|even|like)\b/gi;
+export const aboutOrion = text => text.search(ABOUT_US) >= 0 && !/[\p{L}\p{N}]/u.test(text.replace(ABOUT_US, " ").replace(FILLER, " "));
+
+// Phrases that hold a search word without asking about anything current.
+const NOT_CURRENT = /\b(?:(?:good|bad|great|big|amazing|exciting|some|have|got) news\b(?! (?:sites?|apps?|about|on))|under the weather|(?:electric(?:al)?|ocean|direct|alternating) currents?|as a result|at all costs?)\b|\b(?:can|could|would|will) you (?:please )?|\b(?:tell|show|give|get|find|remind|update|help) (?:me|us)\b|\bfor me\b|\b(?:i|we)(?:['’]?d)? (?:want|need|like|wanna)(?: to)? (?:know|find out|see)\b|\bi(?:['’]?m| am)? (?:wonder(?:ing)?|curious)\b/gi;
+// Always current, whoever is asking.
+const SURELY = /\b(latest|newest|news|weather|forecast|standings|league table|breaking|who(?:['’]?s| is| are)? (?:won|winning|playing)|who(?:['’]?s| is| are) the (?:current |new |latest )?(?:[\p{L}'’-]+ ){0,3}(?:captain|manager|coach|ceo|president|prime minister|owner|king|queen|mayor|champions?)|(?:stock|share|bitcoin|gas|gold) prices?|price of|scores? of|release dates?|(?:buy|sell|invest in) .{0,40}\b(?:stocks?|shares|crypto|bitcoin)|my (?:local )?(?:mp|mpp|mla|mayor|governor|senator|congress(?:man|woman)|councill?or|representative)|look (?:it |this |that )?up|search (?:for|the web|online|up)|google)\b/iu;
+// Often current, but not in a message about the person's own life or a piece of writing.
+const MAYBE = /\b(who(?:['’]?s| is| are)|current(?:ly)?|recent(?:ly)?|right now|today(?:['’]?s)?|tonight|yesterday|this (?:week|month|year|season)|scores?|results?|won|winners?|captain|manager|coach|ceo|president|prime minister|owner|prices?|costs?|stocks?|release[ds]?|transfers?|signed|rank(?:ing|ings|ed)?|squad|lineup|fixtures?|schedule|20[2-3]\d)\b/i;
+const PERSONAL = /\b(i|i['’](?:m|ve|ll|d)|im|ive|my|me|mine|we|our)\b/i;
+// "Write a poem about today", "translate this": made from the words given, unless it's about the news.
+const WRITING = /^\W*(?:(?:hey|hi|ok|orion|please|now)\W+)*(?:write|rewrite|draft|compose|translate|proofread|paraphrase|summari[sz]e|shorten|rephrase|correct|edit|fix|make|create|design|plan|brainstorm|suggest|imagine|pretend|roleplay|continue|define)\b/i;
+const NEWSY = /\b(latest|newest|news|recent|look (?:it |this |that )?up|search|google)\b/i;
+const MEANING = /^\W*what(?:['’]?s| is) an? [\p{L}'’-]+\W*$|\d\s*[*×÷+]\s*\d|\b(?:what (?:does|do|is meant by)\b.*\bmean|meaning of|definition of|synonyms?|difference between|who(?:['’]?s| is| are) the (?:main character|protagonist|villain|hero|author|narrator|(?:god|goddess|father|mother|patron saint) of))\b/iu;
+const PAST = /\b(first|original(?:ly)?|in history|invent(?:ed|or)|founded|founder|born|ancient|century)\b/i;
+export function needsSearch(text) {
+  if (asksClock(text)) return false;
+  const t = text.replace(ABOUT_US, " ").replace(NOT_CURRENT, " ");
+  if (WRITING.test(t)) return NEWSY.test(t) && !(PERSONAL.test(t) || /["“”\n]/.test(t));
+  if (SURELY.test(t) && !PAST.test(t)) return true;
+  return MAYBE.test(t) && !PERSONAL.test(t) && !MEANING.test(t) && !PAST.test(t) && !isHard(t);
+}
