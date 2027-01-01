@@ -615,3 +615,16 @@ test("every icon the page names has its drawing in the stylesheet", () => {
   assert.ok(named.length > 50, String(named.length));
   assert.deepEqual([...new Set(named)].filter(name => !drawn.has(name)), []);
 });
+
+test("the corner button starts a private chat, comes back to it from Study, and leaves it", { skip }, async () => {
+  const { page } = await open({ chats: two() });
+  const button = page.locator("#privBtn"), state = () => page.evaluate(() => [!!cur?.private, $("privBtn").getAttribute("aria-pressed"), document.body.dataset.view]);
+  await button.click();
+  assert.deepEqual(await state(), [true, "true", "chat"]);
+  const id = await page.evaluate(() => cur.id);
+  await page.locator("#studyBtn").click();
+  await button.click();
+  assert.deepEqual([...await state(), await page.evaluate(() => cur.id)], [true, "true", "chat", id]);
+  await button.click();
+  assert.deepEqual(await state(), [false, "false", "chat"]);
+});

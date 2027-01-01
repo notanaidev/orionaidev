@@ -205,8 +205,7 @@ svg{display:block}
 }
 .sidebar-action:hover{background:var(--hover)}
 /* where you are */
-body[data-view=study] #studyBtn,body[data-view=project] #projBtn,body.private #privBtn{background:var(--hover-strong);color:var(--text)}
-body.private #privBtn .icon-wrap{color:var(--betel)}
+body[data-view=study] #studyBtn,body[data-view=project] #projBtn{background:var(--hover-strong);color:var(--text)}
 
 .hist{flex:1;min-height:0;overflow-y:auto;margin:6px -6px 0;padding:0 6px 16px;
   -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent)}
@@ -273,10 +272,10 @@ body:not([data-view=chat]) .ho.sel{background:none}
 body:not(.shared) .top-logo{display:none}
 .top-logo{width:19px;height:19px;margin-right:4px;flex:none;background:var(--logo) center/contain no-repeat}
 .topbar-btn{width:34px;height:34px;border-radius:var(--r-ctl);border:0;background:none;color:var(--muted);display:none;place-items:center;padding:0}
-.top-new{margin-left:auto}
-.top-share:not([hidden])~.top-new{margin-left:0}
+#privBtn{display:grid}
+#privBtn[aria-pressed=true]{background:var(--betel-soft);color:var(--betel)}
 .topbar-btn:hover{background:var(--hover);color:var(--text)}
-.top-share{margin-left:auto;display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;border:0;border-radius:var(--r-ctl);background:none;color:var(--text);font-size:14px;font-weight:500}
+.top-share{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;border:0;border-radius:var(--r-ctl);background:none;color:var(--text);font-size:14px;font-weight:500}
 .top-share:hover{background:var(--hover)}
 .top-title .crumb{border:0;background:none;padding:0;font:inherit;color:var(--faint)}
 .top-title .crumb:hover{color:var(--text);text-decoration:underline;text-underline-offset:3px}
@@ -316,7 +315,7 @@ body:not(.shared) .top-logo{display:none}
 body.shared .sidebar,body.shared #composerWrap,body.shared .top-share,body.shared .topbar-btn,body.shared .act .regen,body.shared .act .edit{display:none!important}
 .shared-bar{position:sticky;bottom:0;display:flex;align-items:center;justify-content:center;gap:14px;padding:14px 20px 18px;background:linear-gradient(transparent,var(--bg) 35%);font-size:13px;color:var(--faint)}
 .shared-bar a{color:var(--text);font-weight:500}
-.top-title{margin:0;font-size:14px;font-weight:500;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw}
+.top-title{margin:0 auto 0 0;font-size:14px;font-weight:500;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw}
 
 /* ---------- conversation ---------- */
 /* text fades out under the title and the prompt box instead of being cut off */
@@ -750,6 +749,9 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
   .topbar-btn{display:grid}
   .topbar{padding:0 10px}
   .top-title{flex:1}
+  .topbar{gap:4px}
+  .top-share{width:38px;padding:0;justify-content:center;color:var(--muted)}
+  .top-share span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .top-new{display:grid}
   .calc.note{right:12px}
   .project{padding:8px 16px 32px}
@@ -1095,10 +1097,6 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
       <span>Scheduled</span>
       <span class="count" id="askCount" hidden></span>
     </button>
-    <button class="sidebar-action" id="privBtn" title="Private chat — not saved or remembered">
-      <span class="icon-wrap"><i class="ti ti-hat-glasses" aria-hidden="true"></i></span>
-      <span>Private chat</span>
-    </button>
 
     <div id="hist" class="hist"></div>
 
@@ -1129,10 +1127,13 @@ div.gen-img.loading,.gen-img.loading figcaption{aspect-ratio:var(--ar,1);display
       <h1 id="topTitle" class="top-title">New chat</h1>
       <button class="top-share" id="shareBtn" type="button" hidden>
         <i class="ti ti-share" aria-hidden="true"></i>
-        Share
+        <span>Share</span>
       </button>
       <button class="topbar-btn top-new" id="topNew" type="button" aria-label="New chat">
         <i class="ti ti-plus" aria-hidden="true"></i>
+      </button>
+      <button class="topbar-btn" id="privBtn" type="button" aria-pressed="false" aria-label="Private chat">
+        <i class="ti ti-hat-glasses" aria-hidden="true"></i>
       </button>
     </header>
 
@@ -3142,6 +3143,8 @@ function renderThread() {
 
   const priv = !!(cur && cur.private);
   document.body.classList.toggle('private', priv);
+  $('privBtn').setAttribute('aria-pressed', String(priv));
+  $('privBtn').title = priv ? 'Leave private chat' : 'Private chat: not saved or remembered';
   paintImage();
   paintSend();
 
@@ -5689,6 +5692,7 @@ function wire() {
 
   click('privBtn', () => {
     if (ctrl) return;
+    if (cur?.private) return document.body.dataset.view === 'chat' ? byId('newChat').click() : showView('chat'); // on: leave it, or go back to it
     cancelEdit();
     cur = { id: uid(), title: 'Private chat', messages: [], private: true };
     showView('chat');
