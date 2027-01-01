@@ -605,3 +605,13 @@ test("the way back to the latest message shows only when it's out of sight", { s
   await jump.waitFor({ state: "hidden" });
   assert.ok(await page.evaluate(() => { const v = $("chatView"); return v.scrollHeight - v.scrollTop - v.clientHeight < 200; }));
 });
+
+test("every icon the page names has its drawing in the stylesheet", () => {
+  const html = fs.readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  const drawn = new Set([...html.matchAll(/\.ti-([\w-]+)\{--i:/g)].map(m => m[1]));
+  const labels = html.match(/ACTION_ICONS = \{(.*?)\}/)[1];
+  const named = [/class="[^"]*\bti ti-([a-z][\w-]*)"/g, /\bicon\('([\w-]+)'\)/g, /(?:menuItem|\bitem)\([^,]+, (?:[^,']+\? )?'([\w-]+)'/g, /\? '[\w-]+' : '(pin)'/g]
+    .flatMap(re => [...html.matchAll(re)].map(m => m[1])).concat([...labels.matchAll(/: '([\w-]+)'/g)].map(m => m[1]));
+  assert.ok(named.length > 50, String(named.length));
+  assert.deepEqual([...new Set(named)].filter(name => !drawn.has(name)), []);
+});

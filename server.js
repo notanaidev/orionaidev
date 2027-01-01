@@ -5,6 +5,7 @@ import { userDb, buildMemoryContext, extractRememberTags, sseTextCollector } fro
 import { findLinks, linkNote, readPage, wikiSearch, tavilySearch, tavilyFetch } from "./links.js";
 import { CONTINUE, wholeParts, joinAfter, openBlock } from "./continue.js";
 import { isCoding, editsCode, isHard, dateIn, freshQuery, scheduledQuery, clockNote, timesIn, needsSearch, aboutOrion } from "./intent.js";
+import { aboutApp } from "./about.js";
 import { basePrompt, rulesFor, RESULTS_RULE } from "./rules.js";
 
 const app = express();
@@ -701,7 +702,8 @@ async function chat(req, res) {
   const requestedTokens = Number(req.body?.max_tokens);
   let maxTokens = Number.isFinite(requestedTokens) && requestedTokens > 0 ? Math.min(Math.floor(requestedTokens), 4000) : 2000;
   const small = maxTokens <= 300; // a chat title
-  const coding = !research && !hasImages && !small && (isCoding(lastText) || editsCode(messages.map(m => ({ role: m.role, text: textOf(m) }))));
+  const onApp = !small && !plain && aboutApp(messages.filter(m => m.role === "user").map(textOf)); // the facts about Orion go along (rules.js)
+  const coding = !research && !hasImages && !small && !onApp && (isCoding(lastText) || editsCode(messages.map(m => ({ role: m.role, text: textOf(m) }))));
 
   // The city the user's device reported (the page looks it up, with permission), or why there isn't one. Never guessed
   // from the internet connection: that can be hundreds of km off. Pages opened before this changed send location_ip_allowed.
@@ -736,7 +738,7 @@ async function chat(req, res) {
   const asked = [...messages]; // `messages` gets notes added below
   // Questions about things that change get searched straight away: models often think they already know.
   // Bypass the one-hour cache for time-sensitive questions so "today" is searched against the live index.
-  const searchFirst = tavilyKey && !cooling("tavily") && !deviceCity && !locationProblem && !newImages && !research && !coding && !small &&
+  const searchFirst = tavilyKey && !cooling("tavily") && !deviceCity && !locationProblem && !newImages && !research && !coding && !small && !onApp &&
     needsSearch(lastText) && !findLinks(lastText).length;
   const aboutSelf = aboutOrion(lastText); // "who are you": no model gets a way to search
   const firstSearch = searchFirst ? (async () => {
