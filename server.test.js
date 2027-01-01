@@ -67,6 +67,14 @@ test("asking Orion who it is never searches, on the main or a backup model", asy
   }
 });
 
+test("questions about the app get the facts about it, and aren't searched or treated as coding", async () => {
+  const r = await chat([{ role: "user", content: "where is the source code for your latest version" }]);
+  assert.match(notes(), /github\.com\/notanaidev\/orionaidev/);
+  assert.doesNotMatch(r.text, /Searching|Writing the code/);
+  await chat([{ role: "user", content: "how do planes fly" }]);
+  assert.doesNotMatch(notes(), /github\.com/);
+});
+
 test("photo chats stay under the input limit, keeping the newest photo and the question", async () => {
   const old = Array.from({ length: 10 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: i ? "x".repeat(1100) : [{ type: "text", text: "old" }, photo] }));
   await chat([{ role: "system", content: "s".repeat(3000) }, ...old, { role: "user", content: [{ type: "text", text: "what is this" }, photo] }]);
