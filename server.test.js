@@ -203,3 +203,19 @@ test("the page hears about a search as it starts, and about a failure once the s
     assert.match(failed.text, /orion_error/);
   } finally { globalThis.fetch = real; }
 });
+
+test("a source's logo is fetched by site name only, and anything else is refused", async () => {
+  const icon = host => realFetch(`http://127.0.0.1:${server.address().port}/api/site-icon?host=` + encodeURIComponent(host));
+  const real = globalThis.fetch, asked = [];
+  let type = "image/png";
+  globalThis.fetch = (input, init) => { asked.push(String(input)); return Promise.resolve(new Response("x", { headers: { "Content-Type": type } })); };
+  try {
+    const ok = await icon("youtube.com");
+    assert.equal(ok.status, 200);
+    assert.match(ok.headers.get("cache-control"), /public/);
+    for (const bad of ["", "localhost", "127.0.0.1", "a.com/x", "a.com&url=b.com", "http://a.com"]) assert.equal((await icon(bad)).status, 400, bad);
+    assert.deepEqual(asked, ["https://www.google.com/s2/favicons?domain=youtube.com&sz=64"]);
+    type = "text/html";
+    assert.equal((await icon("b.com")).status, 404);
+  } finally { globalThis.fetch = real; }
+});

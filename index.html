@@ -623,10 +623,25 @@ a.ask::before { content: ''; display: inline-block; width: .8em; height: .8em; m
 .katex{font-size:1.06em}
 
 /* memory note above a reply */
-.sources{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:12px 0 0;font-family:var(--sans);font-size:12.5px}
-.sources span{color:var(--faint);margin-right:2px}
-.sources a{padding:3px 10px;border:1px solid var(--line);border-radius:999px;color:var(--muted);text-decoration:none;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sources a:hover{color:var(--text);border-color:var(--line-strong)}
+.mc .sources{margin:14px 0 2px;padding:0;border:0;border-radius:0;font-family:var(--sans);font-size:13.5px}
+.mc .sources[open]{padding:0}
+.mc .sources>summary{display:inline-flex;align-items:center;gap:8px;min-height:32px;margin-left:-6px;padding:4px 10px 4px 6px;border-radius:999px;font-size:13px;font-weight:500;color:var(--muted);list-style:none;cursor:pointer}
+.mc .sources>summary::before{content:none}
+.mc .sources>summary:hover,.mc .sources[open]>summary{background:var(--hover);color:var(--text)}
+.sources>summary:focus-visible,.sources a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.src-stack{display:flex}
+.src-stack .site-icon+.site-icon{margin-left:-7px}
+.src-stack .site-icon{box-shadow:0 0 0 2px var(--bg)}
+.sources>summary:hover .site-icon,.sources[open]>summary .site-icon{box-shadow:0 0 0 2px var(--hover)}
+.site-icon{position:relative;flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;overflow:hidden;background:var(--raised);color:var(--muted);font-size:13px}
+.site-icon img{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:3px;border:0;border-radius:0;object-fit:contain;background:#fff;opacity:0}
+.site-icon img.ok{opacity:1}
+.src-list{display:grid;gap:2px;margin:6px 0 4px -10px}
+.mc .sources a{display:flex;align-items:center;gap:12px;min-height:40px;padding:6px 10px;border-radius:var(--r-ctl);color:var(--text);text-decoration:none}
+.mc .sources a:hover{background:var(--hover)}
+.src-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.src-host{flex:none;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--faint);font-size:12.5px}
+@media (max-width:600px){.mc .sources a{display:grid;grid-template-columns:auto 1fr;gap:1px 12px}.sources a .site-icon{grid-row:span 2}.src-host{max-width:none}}
 
 /* interactive options */
 .choice{margin:4px 0 2px;padding:16px;border:1px solid var(--line-strong);border-radius:var(--r-panel);background:var(--surface);font-family:var(--sans);max-width:560px;animation:enter .2s var(--ease)}
@@ -1949,28 +1964,52 @@ function markAnsweredChoices() {
   });
 }
 
-function showSources(target, urls) {
-  if (!urls?.length) return;
-  const box = document.createElement('div');
+// A site's logo, fetched through Orion's server so the sites (and the logo service) never see the reader. A globe stands in until it loads.
+function siteIcon(host) {
+  const icon = document.createElement('span');
+  icon.className = 'site-icon';
+  icon.setAttribute('aria-hidden', 'true');
+  icon.innerHTML = '<i class="ti ti-globe"></i>';
+  const img = document.createElement('img');
+  img.alt = '';
+  img.onload = () => img.classList.add('ok');
+  img.onerror = () => img.remove();
+  img.src = CFG.API.replace(/chat$/, 'site-icon?host=') + encodeURIComponent(host);
+  icon.appendChild(img);
+  return icon;
+}
+
+// Page titles come from the reply's search steps; shared chats don't carry those, so they show the address.
+function showSources(target, urls, steps = []) {
+  const titles = new Map(steps.flatMap(s => s.t === 'search' ? s.results || [] : s.t === 'open' ? [s] : []).filter(p => p.title).map(p => [p.url, p.title]));
+  const pages = (urls || []).flatMap(url => {
+    if (!/^https?:/i.test(url)) return [];
+    try {
+      const { hostname, pathname } = new URL(url);
+      const host = hostname.replace(/^www\./, '');
+      return [{ url, host, title: titles.get(url) || host + pathname.replace(/\/$/, '') }];
+    } catch { return []; }
+  });
+  if (!pages.length) return;
+  const box = document.createElement('details');
   box.className = 'sources';
-  const label = document.createElement('span');
-  label.textContent = 'Sources';
-  box.appendChild(label);
-  const seen = new Set();
-  for (const u of urls) {
-    let host;
-    if (!/^https?:/i.test(u)) continue;
-    try { host = new URL(u).hostname.replace(/^www\./, ''); } catch { continue; }
-    if (seen.has(host)) continue; // one chip per site
-    seen.add(host);
+  box.innerHTML = '<summary><span class="src-stack"></span><span>' + pages.length + (pages.length === 1 ? ' source' : ' sources') + '</span>' + CHEV + '</summary><div class="src-list"></div>';
+  box.querySelector('.src-stack').append(...[...new Set(pages.map(p => p.host))].slice(0, 4).map(siteIcon));
+  box.querySelector('.src-list').append(...pages.map(({ url, host, title }) => {
     const a = document.createElement('a');
-    a.href = u;
+    a.href = url;
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
-    a.textContent = host;
-    a.title = u;
-    box.appendChild(a);
-  }
+    a.title = url;
+    const name = document.createElement('span');
+    name.className = 'src-title';
+    name.textContent = title;
+    const site = document.createElement('span');
+    site.className = 'src-host';
+    site.textContent = host;
+    a.append(siteIcon(host), name, site);
+    return a;
+  }));
   target.parentNode.insertBefore(box, target.nextSibling);
 }
 
@@ -2764,7 +2803,7 @@ function bubble(role, text, images, index = null, files = null, sources = null, 
 
   target.innerHTML = text ? md(text) : '';
   if (thinking?.steps?.length) renderSteps(message.querySelector('.steps'), thinking);
-  if (sources) showSources(target, sources);
+  if (sources) showSources(target, sources, thinking?.steps);
   showModel(target._act, model);
   enhance(target);
 
@@ -4021,7 +4060,7 @@ async function send(regenIndex = null) {
       target._raw = accumulated;
       target.innerHTML = md(accumulated);
       target._act.hidden = false;
-      showSources(target, sources);
+      showSources(target, sources, thinking.steps);
       if (live) { live = false; thinking.secs = Math.max(1, Math.round((performance.now() - started) / 1000)); redraw(); }
       thinking.steps.forEach(s => delete s.running);
       thinking.steps = visibleSteps(thinking.steps); // save only what the panel can show
