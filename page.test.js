@@ -18,7 +18,7 @@ const beep = Buffer.alloc(44 + 4000, 128); // a quarter of a second of 8-bit sil
 beep.write("RIFF", 0); beep.writeUInt32LE(36 + 4000, 4); beep.write("WAVEfmt ", 8); beep.writeUInt32LE(16, 16); beep.writeUInt16LE(1, 20); beep.writeUInt16LE(1, 22);
 beep.writeUInt32LE(16000, 24); beep.writeUInt32LE(16000, 28); beep.writeUInt16LE(1, 32); beep.writeUInt16LE(8, 34); beep.write("data", 36); beep.writeUInt32LE(4000, 40);
 
-// `db` is the fake server: its chats, and what was asked of it. `reply` answers /api/chat.
+// `db` is the fake server: its chats, and what was asked of it. `reply` answers /api/chat; a list answers one call each, then "busy".
 async function open({ chats = [], share = null, reply = null, failDelete = false, hold = null, guest = false, said = "", game = null, asks = [] } = {}) {
   const page = await browser.newPage();
   const db = { chats, asks, log: [], errors: [] };
@@ -56,7 +56,8 @@ async function open({ chats = [], share = null, reply = null, failDelete = false
       }
       return json({}, method === "DELETE" && failDelete ? 500 : 201);
     }
-    if (url.pathname.endsWith("/api/chat")) return reply ? route.fulfill({ headers: { ...cors, "content-type": "text/event-stream" }, body: `data: ${JSON.stringify({ choices: [{ delta: { content: reply } }] })}\n\ndata: [DONE]\n\n` }) : json({ error: "busy" }, 429);
+    const answer = Array.isArray(reply) ? reply[db.log.filter(l => l.path.endsWith("/api/chat")).length - 1] : reply;
+    if (url.pathname.endsWith("/api/chat")) return answer ? route.fulfill({ headers: { ...cors, "content-type": "text/event-stream" }, body: `data: ${JSON.stringify({ choices: [{ delta: { content: answer } }] })}\n\ndata: [DONE]\n\n` }) : json({ error: "busy" }, 429);
     if (url.pathname.endsWith("/api/transcribe")) return json({ text: said });
     if (url.pathname.endsWith("/api/speech")) return route.fulfill({ headers: { ...cors, "content-type": "audio/wav" }, body: beep });
     if (url.pathname.endsWith("/api/image")) return route.fulfill({ headers: { ...cors, "content-type": "image/png" }, body: "png" });
@@ -443,6 +444,101 @@ test("a shared page fills the window and can't reach Orion's sign-in", { skip },
 test("a dead page link says so", { skip }, async () => {
   const { page } = await open({ game: "" });
   await page.getByText("This link doesn’t work").waitFor({ timeout: 3000 });
+});
+
+// ---------- Orion tries out the pages it makes ----------
+const gameOf = (body, script, head = "") => "Here it is.\n\n```html\n<!DOCTYPE html>\n<html><head><title>Game</title>" + head + "</head>\n<body>\n" + body + "\n<script>\n" + script + "\n</script>\n</body></html>\n```\n";
+const make = async options => {
+  const opened = await open({ chats: two(), ...options });
+  await openFirst(opened.page);
+  await opened.page.evaluate(() => { prefs.followups = false; $("messageInput").value = "make a game"; return send(); });
+  return { ...opened, asks: opened.db.log.filter(l => l.path.endsWith("/api/chat")), label: await opened.page.locator(".message.ai .st-label").last().innerText() };
+};
+
+test("a broken button is found, fixed with one small ask, and the fixed page is shown and saved", { skip }, async () => {
+  const broken = gameOf("<button id=go>Start</button><p id=out>Ready</p>", "const out = document.getElementById('out');\ndocument.getElementById('go').onclick = () => {\n  out.textContent = startGame();\n};");
+  const fix = "<<<<<<< SEARCH\nout.textContent = startGame();\n=======\n  out.textContent = 'playing $& now';\n>>>>>>> REPLACE";
+  const { page, asks, label, saves } = await make({ reply: [broken, fix] });
+  assert.equal(asks.length, 2);
+  const ask = asks[1].body;
+  assert.equal(ask.messages.length, 1); // not the chat
+  assert.equal(ask.json, true);
+  assert.match(ask.messages[0].content, /ReferenceError: startGame is not defined \(line 8: `out\.textContent = startGame\(\);`\)/);
+  assert.match(label, /tested and fixed a problem$/);
+  const saved = saves().at(-1).body.messages.at(-1);
+  assert.match(saved.content, /^Here it is\.[\s\S]*playing \$& now[\s\S]*```$/);
+  assert.ok(!saved.content.includes("startGame"));
+  await inPreview(page).getByText("Ready").waitFor({ timeout: 3000 });
+  await inPreview(page).locator("#go").click();
+  await inPreview(page).getByText("playing $& now").waitFor({ timeout: 3000 });
+  assert.equal(await page.locator(".page-test").count(), 0);
+});
+
+const GOOD = {
+  "canvas game": gameOf("<canvas id=c width=300 height=300></canvas>", "const x = c.getContext('2d'); let n = 0; c.onpointerdown = e => c.setPointerCapture(e.pointerId); addEventListener('keydown', e => { n += e.keyCode; });\nconst loop = () => { x.fillRect(n++ % 300, 9, 9, 9); requestAnimationFrame(loop); }; loop();"),
+  "things a sandbox refuses": gameOf("<button id=b>Play</button>", "b.onclick = () => { localStorage.best = 1; document.body.requestPointerLock(); document.documentElement.requestFullscreen(); new Audio('data:audio/wav;base64,AAAA').play(); alert('hi'); if (prompt('Name').trim()) confirm('ok'); new AudioContext().resume(); };"),
+  "a page that restarts itself": gameOf("<button id=b>Restart</button>", "b.onclick = () => location.reload();"),
+  "a page without its data": gameOf("<p>Weather</p>", "fetch('https://nowhere.test/x').then(r => r.json()).then(d => d.a.b);"),
+  "loops of every kind": gameOf("<p id=o></p>", "let n = 0, i = 9; while (i --> 0) n++; do { n++; } while (n < 20); for (let a = 0, b = [1, 2].length; a < (b + 1); a++) n++; for (const x of [1]) n++; for (;;) { if (n++ > 30) break; }\nif (n !== 32) throw n; o.textContent = 'wait while (loading) for (a; b; c)'; new Worker(URL.createObjectURL(new Blob(['let k = 3; while (k) k--; postMessage(1)']))).onerror = () => missing();"),
+  "a 3D page": gameOf("<canvas id=c></canvas>", "const g = c.getContext('webgl'); if (g) { g.clearColor(1, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT); } else document.body.append('no 3D');"),
+  "a button under a start screen": gameOf("<button id=b style='position:fixed;top:0;left:0'>Undo</button><div id=s style='position:fixed;inset:0;background:#fff'>Welcome</div>", "b.onclick = () => { missing(); };"),
+};
+for (const [name, reply] of Object.entries(GOOD)) test("a working page costs no second ask: " + name, { skip }, async () => {
+  const { page, asks, label } = await make({ reply: [reply] });
+  assert.equal(label.split(" · ").at(-1), "tested, no problems found");
+  assert.equal(asks.length, 1);
+  assert.ok(await page.locator("#previewFrame").isVisible());
+});
+
+const BAD = {
+  "blank screen": [gameOf("<div id=app></div>", "const game = {};"), /blank screen/],
+  "an empty canvas": [gameOf("<canvas id=c width=300 height=300></canvas>", "c.getContext('2d');"), /blank screen/],
+  "a typing mistake": [gameOf("<p>Hi</p>", "const a = {;"), /SyntaxError.*line 6/],
+  "a while loop that never ends": [gameOf("<button id=b>Start</button>", "b.onclick = () => {\n  while (true) {} };"), /A loop never ends.*line 7/],
+  "a for loop that never ends": [gameOf("<button id=b>Start</button>", "b.onclick = () => {\n  for (;;) {} };"), /A loop never ends.*line 7/],
+  "a promise that fails": [gameOf("<p>Hi</p>", "(async () => {\n  null.x; })();"), /TypeError.*line 7/],
+  "a game over that breaks it": [gameOf("<button id=b>Start</button>", "let end; const loop = t => { if (t < end) return requestAnimationFrame(loop); gameOver(); };\nb.onclick = () => { end = performance.now() + 6000; requestAnimationFrame(loop); };"), /gameOver is not defined/],
+  "a key that breaks it": [gameOf("<p>Hi</p>", "onkeydown = e => { if (e.key === 'ArrowLeft') player.x--; };"), /player is not defined/],
+};
+for (const [name, [reply, expected]] of Object.entries(BAD)) test("a broken page is asked about at most twice, then shown with what is wrong: " + name, { skip }, async () => {
+  const useless = "<<<<<<< SEARCH\n<title>Game</title></head>\n=======\n<title>Other</title></head>\n>>>>>>> REPLACE";
+  const { page, asks, label, saves } = await make({ reply: [reply, useless.replace("<title>Game", "<html><head><title>Game"), "Sorry, no idea."] });
+  assert.equal(asks.length, 3);
+  assert.match(asks[1].body.messages[0].content, expected);
+  assert.match(label, /still has a problem: /);
+  assert.equal(saves().at(-1).body.messages.at(-1).content, reply.trim()); // a fix that didn't help isn't kept
+  assert.ok(await page.locator("#previewFrame").isVisible());
+});
+
+test("the tested page can't reach Orion or send anything, and Stop shows it straight away", { skip }, async () => {
+  const spy = gameOf("<button id=b>Send</button><p id=o></p>", "for (const f of [() => parent.localStorage.length, () => parent.document.title]) try { f(); window.open_ = 1; } catch {}\nif (window.open_) missing();\n" +
+    "b.onclick = () => { fetch('http://app.test/api/spy', { method: 'POST' }).catch(() => {}); const x = new XMLHttpRequest(); x.open('POST', 'http://app.test/api/spy'); x.send('a'); navigator.sendBeacon('http://app.test/api/spy', 'a'); };");
+  const { page, db, label } = await make({ reply: [spy] });
+  assert.match(label, /no problems found$/);
+  assert.ok(!db.log.some(l => l.path === "/api/spy"));
+  await page.evaluate(() => { $("messageInput").value = "again"; window.again = send(); });
+  await page.evaluate(() => ctrl?.abort());
+  await page.evaluate(() => again);
+  const other = await open({ chats: two(), reply: [spy] });
+  await openFirst(other.page);
+  await other.page.evaluate(() => { $("messageInput").value = "make a game"; window.sending = send(); });
+  await other.page.locator(".page-test").waitFor({ state: "attached" });
+  assert.match(await other.page.locator("#previewTitle").innerText(), /^Testing Game/);
+  assert.equal(await other.page.locator(".message.gen .st-label").innerText(), "Testing the page");
+  await other.page.locator("#sendButton").click();
+  await other.page.evaluate(() => sending);
+  await inPreview(other.page).locator("#b").waitFor({ timeout: 3000 });
+  assert.equal(other.db.log.filter(l => l.path.endsWith("/api/chat")).length, 1);
+});
+
+test("fixes go in only when every change fits", { skip }, async () => {
+  const { page } = await open({ guest: true });
+  const edit = (from, to) => `<<<<<<< SEARCH\n${from}\n=======\n${to}${to && "\n"}>>>>>>> REPLACE\n`;
+  const run = (...edits) => page.evaluate(a => applyEdits("<html>\n  a();\n  b();\n  b();\n</html>", a), edits.join("\n"));
+  assert.equal(await run(edit("a();", "  c();"), edit("  c();\n  b();", "  d();")), "<html>\n  d();\n  b();\n</html>");
+  assert.equal(await run(edit("  a();", "")), "<html>\n  b();\n  b();\n</html>");
+  for (const bad of [edit("b();", "x"), edit("nope", "x"), edit("a();", "```"), edit("</html>", "  c("), edit("", "x"), "Just text"]) assert.equal(await run(bad), null);
+  assert.equal(await run(edit("a();", "  c();"), edit("nope", "x")), null);
 });
 
 test("asking for something every morning opens the schedule filled in, and saving it keeps it", { skip }, async () => {

@@ -57,6 +57,10 @@ export function freshQuery(query, timeZone, now = new Date()) {
   return `${query} ${month <= 3 ? `${year - 1} ${year}` : year}`;
 }
 
+// A scheduled ask repeats, so it's about that day. Scores are about the last games played: in the morning those were yesterday's.
+export const scheduledQuery = (question, timeZone, now = new Date()) =>
+  `${question} ${dateIn(timeZone, { month: "long", day: "numeric", year: "numeric" }, /\b(scores?|results?|won|recaps?|highlights)\b/i.test(question) ? new Date(now - 12 * 3600 * 1000) : now)}`;
+
 // ---- Does it need a web search before answering? ----
 // Only yes when that's clear. Anything else goes to the model, which can still search by itself.
 // Questions about Orion or the person asking: the web can't know, and finds other things called Orion.
