@@ -6,7 +6,7 @@ import { findLinks, linkNote, readPage, wikiSearch, tavilySearch, tavilyFetch } 
 import { CONTINUE, wholeParts, joinAfter, openBlock } from "./continue.js";
 import { isCoding, editsCode, isHard, dateIn, freshQuery, scheduledQuery, clockNote, timesIn, needsSearch, aboutOrion } from "./intent.js";
 import { aboutApp } from "./about.js";
-import { basePrompt, rulesFor, RESULTS_RULE } from "./rules.js";
+import { basePrompt, rulesFor, HONEST, RESULTS_RULE } from "./rules.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -702,7 +702,7 @@ async function chat(req, res) {
   const requestedTokens = Number(req.body?.max_tokens);
   let maxTokens = Number.isFinite(requestedTokens) && requestedTokens > 0 ? Math.min(Math.floor(requestedTokens), 4000) : 2000;
   const small = maxTokens <= 300; // a chat title
-  const onApp = !small && !plain && aboutApp(messages.filter(m => m.role === "user").map(textOf)); // the facts about Orion go along (rules.js)
+  const onApp = !small && !plain && aboutApp(messages.filter(m => m.role === "user").map(textOf)) === "only"; // the facts about Orion go along (rules.js)
   const coding = !research && !hasImages && !small && !onApp && (isCoding(lastText) || editsCode(messages.map(m => ({ role: m.role, text: textOf(m) }))));
 
   // The city the user's device reported (the page looks it up, with permission), or why there isn't one. Never guessed
@@ -740,7 +740,7 @@ async function chat(req, res) {
   // Bypass the one-hour cache for time-sensitive questions so "today" is searched against the live index.
   const searchFirst = tavilyKey && !cooling("tavily") && !deviceCity && !locationProblem && !newImages && !research && !coding && !small && !onApp &&
     needsSearch(lastText) && !findLinks(lastText).length;
-  const aboutSelf = aboutOrion(lastText); // "who are you": no model gets a way to search
+  const aboutSelf = onApp || aboutOrion(lastText); // "who are you": no model gets a way to search
   const firstSearch = searchFirst ? (async () => {
     // "Wordle answer today" often returns yesterday's pages. Search by the explicit date instead.
     const query = /\bwordle\b/i.test(lastText) && /\b(today|answer|solution)\b/i.test(lastText)
@@ -965,9 +965,10 @@ async function chat(req, res) {
             ? searchNote || wikiNote || "Web search is unavailable right now. Answer from what you know and say that it may be out of date."
             : canSearch ? `Today is ${today}. You have a web_search tool and your training data is out of date: call it whenever the answer could have changed since then (who holds a role or plays for a team, sports, news, prices, releases, anything "current" or "latest") or you aren't sure of a fact, and answer timeless questions directly. Never say you will search or check: call the tool right away or answer.` : null;
         const openHint = canOpen && (searchNote || pages.size) ? "If the text you have been given doesn't contain the exact answer, call open_page on the most promising address before answering, instead of telling the user to check a site themselves. If it does, just answer." : null;
+        const honest = small || plain || p.model.startsWith("qwen/") ? null : HONEST; // Auren does without
         const body = asTool ? {
           model: p.model,
-          messages: [note, timesNote, pagesNote, openHint].filter(Boolean).reduce((list, content) => beforeLast(list, { role: "system", content }), roomy ? wide : outgoing),
+          messages: [honest, note, timesNote, pagesNote, openHint].filter(Boolean).reduce((list, content) => beforeLast(list, { role: "system", content }), roomy ? wide : outgoing),
           temperature: 0.7,
           max_tokens: roomy ? CODE_TOKENS : groqTokens,
           stream: true,
@@ -977,7 +978,7 @@ async function chat(req, res) {
           ...(tools.length ? { tools, tool_choice: "auto" } : {})
         } : {
           model: p.model,
-          messages: p.web && !research && !plain && !aboutSelf ? beforeLast(outgoing, webNote) : outgoing,
+          messages: [honest && { role: "system", content: honest }, p.web && !research && !plain && !aboutSelf && webNote].filter(Boolean).reduce(beforeLast, outgoing),
           temperature: 0.7,
           max_completion_tokens: groqTokens,
           stream: true,

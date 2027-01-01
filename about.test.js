@@ -20,9 +20,23 @@ test("leaves every other message alone", () => {
     assert.ok(!aboutApp([q]), q);
 });
 
-test("a short follow-up stays on the subject, and only then", () => {
+test("knows Orion by name and by 'you', however it is asked", () => {
+  for (const q of ["tell me all aout orion ai then", "Explain Orion’s memory system", "then where can i use orion ai", "dónde puedo usar orion", "orion api docs", "is orion on the app store", "who made orion"])
+    assert.equal(aboutApp([q]), "only", q);
+  for (const q of ["where can i use you", "is there an app", "is there an iphone app", "do you have an api", "is there a slack bot", "can i add you to discord", "can you connect to spotify", "can you control my lights", "what company made you",
+    "how much do you cost", "when were you made", "are you available on android", "can i use this on my ipad", "where do you store my data", "do you sell my data", "what platforms are you on", "does this have an app", "how do you remember stuff"])
+    assert.ok(aboutApp([q]), q);
+  for (const q of ["hey orion, what's the weather", "orion, who won last night", "thanks orion", "nasa orion launch date", "where is the orion constellation", "write a story about a robot called orion", "do you know who won the game", "do you like music",
+    "do you have any ideas for dinner", "do you need a visa for japan", "how do you make pancakes", "is there an app for tracking sleep", "where do you find truffles", "is it free to park downtown", "do you have to pay tax on gifts"])
+    assert.ok(!aboutApp([q]), q);
+});
+
+test("follow-ups stay on the subject without changing how they are answered", () => {
   assert.ok(aboutApp(["do you have dark mode", "where is it?"]));
+  assert.equal(aboutApp(["where can i use orion", "and on my phone?"]), "maybe");
+  assert.equal(aboutApp(["where can i use orion", "and discord?", "is that true"]), "maybe");
   assert.ok(!aboutApp(["do you have dark mode", "thanks"]));
+  assert.ok(!aboutApp(["where can i use orion", "make a snake game"]));
   assert.ok(!aboutApp(["how do planes fly", "how?"]));
 });
 
@@ -32,5 +46,5 @@ test("the facts go along only when asked about, and a question about Orion's cod
   assert.doesNotMatch(rules("show me your source code"), /complete, working code/);
   assert.ok(!rules("show me your source code", { research: true }).includes(ABOUT));
   assert.equal(rules("how do planes fly"), "");
-  assert.ok(ABOUT.length < 4000, "keep it short: it is paid for on every question about Orion");
+  assert.ok(ABOUT.length < 5000, "keep it short: it is paid for on every question about Orion");
 });

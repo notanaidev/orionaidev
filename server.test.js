@@ -75,6 +75,21 @@ test("questions about the app get the facts about it, and aren't searched or tre
   assert.doesNotMatch(notes(), /github\.com/);
 });
 
+test("every message of a chat about Orion gets the facts, and only the backup model the honesty line", async () => {
+  const said = ["tell me all aout orion ai then", "Explain Orion’s memory system", "then where can i use orion ai"], list = [];
+  for (const q of said) {
+    list.push({ role: "user", content: q });
+    for (const busy of [false, true]) {
+      if (busy) refuse = json({ error: { message: "too large" } }, { status: 429 });
+      await chat(list);
+      assert.match(notes(), /only place to use Orion is its website/, q);
+      assert.equal(/Never invent facts/.test(notes()), busy);
+      assert.doesNotMatch(JSON.stringify(sent.at(-1).body), /web_search|browser_search/);
+    }
+    list.push({ role: "assistant", content: "ok" });
+  }
+});
+
 test("photo chats stay under the input limit, keeping the newest photo and the question", async () => {
   const old = Array.from({ length: 10 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: i ? "x".repeat(1100) : [{ type: "text", text: "old" }, photo] }));
   await chat([{ role: "system", content: "s".repeat(3000) }, ...old, { role: "user", content: [{ type: "text", text: "what is this" }, photo] }]);
