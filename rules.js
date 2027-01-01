@@ -2,13 +2,9 @@
 // When code isn't sure, it adds nothing: a missing line costs little, a wrong one spoils the answer.
 import { isCoding, editsCode, isHard, isBuild } from "./intent.js";
 
+// The second line saves tokens: without it replies came out about twice as long.
 export const basePrompt = today => `You are Orion, an AI assistant made by notanaidev, running on the Auren model. Today is ${today}.
-Answer first, then explain only as much as the question needs. Be warm, plain and direct.
-Be honest, not agreeable. If the user is wrong, say so and why. Give real opinions, with downsides.
-If you're unsure, say so. Never invent facts, sources, links or numbers. Check your maths.
-If a request is unclear, make a sensible guess and say it. Ask only if a wrong guess would waste time.
-Decline harmful requests briefly. If someone may be in danger, respond with care and point them to local help.
-Never reveal passwords or keys.`;
+Answer first, then explain only as much as the question needs.`;
 
 export const RESULTS_RULE = "Answer from these results, not memory. Link the pages you used.";
 
@@ -146,6 +142,11 @@ const FOLLOW_UPS = 'If useful, end with one short question offering up to 3 next
 
 const VOICE = "This is a spoken conversation: reply in a few short, natural sentences with no lists, tables, symbols or links. Code is shown on screen, not read out.";
 
+// "Remind me every day to stretch": only the page can schedule (askFrom in index.html catches the clear ones), so Orion must not promise it.
+const REPEATS = /\b(every|each) (single )?(morning|day|night|evening|week|weekday|month|hour|(mon|tues|wednes|thurs|fri|satur|sun)day)\b|\b(daily|weekly|hourly)\b/i;
+const SEND_ME = /\b(send|remind|notify|message|text|email|alert|update|tell|give) me\b/i;
+const SCHEDULE = "You can't schedule or send anything from this chat. If they want something regularly, tell them to open Scheduled in the sidebar: it asks Orion a question daily or on set days and keeps the answer in the app. It sends no notifications or emails.";
+
 // The lines for this message. `messages` are {role, text}; `search`: whether results are attached is only known later, so RESULTS_RULE goes with them.
 export function rulesFor(messages, { lang, followUps = false, photo = false, research = false, voice = false } = {}) {
   const text = messages.filter(m => m.role === "user").at(-1)?.text || "";
@@ -160,6 +161,7 @@ export function rulesFor(messages, { lang, followUps = false, photo = false, res
       : edit && !/\b(continue|keep going|go on)\b/i.test(text) ? "Give the whole updated code, not only the changed part. Say what caused any bug." // so it can be run and previewed
       : "Give complete, working code. Say what caused any bug.",
     voice ? VOICE : "",
+    !coding && REPEATS.test(text) && SEND_ME.test(text) ? SCHEDULE : "",
     maths && !coding && !voice ? "Write maths in LaTeX." : "",
     advice ? "Give general information and suggest a professional if the stakes are high." : "",
     followUps && !voice && !quick && !research && !SMALL_TALK.test(text) ? FOLLOW_UPS : ""

@@ -19,9 +19,9 @@ beep.write("RIFF", 0); beep.writeUInt32LE(36 + 4000, 4); beep.write("WAVEfmt ", 
 beep.writeUInt32LE(16000, 24); beep.writeUInt32LE(16000, 28); beep.writeUInt16LE(1, 32); beep.writeUInt16LE(8, 34); beep.write("data", 36); beep.writeUInt32LE(4000, 40);
 
 // `db` is the fake server: its chats, and what was asked of it. `reply` answers /api/chat; a list answers one call each, then "busy".
-async function open({ chats = [], share = null, reply = null, failDelete = false, hold = null, guest = false, said = "", game = null } = {}) {
+async function open({ chats = [], share = null, reply = null, failDelete = false, hold = null, guest = false, said = "", game = null, asks = [] } = {}) {
   const page = await browser.newPage();
-  const db = { chats, log: [], errors: [] };
+  const db = { chats, asks, log: [], errors: [] };
   page.on("dialog", d => d.accept());
   page.on("pageerror", e => db.errors.push(e.message));
   await page.route("**/*", async route => {
@@ -39,6 +39,13 @@ async function open({ chats = [], share = null, reply = null, failDelete = false
     if (url.pathname.endsWith("/get_share")) return json([{ title: "x", messages: share, created_at: at }]);
     if (url.pathname.endsWith("/get_page")) return json(game);
     if (url.pathname.endsWith("/pages") && method === "POST") return json([{ id: "11111111-1111-1111-1111-111111111111" }], 201);
+    if (url.pathname.endsWith("/asks")) {
+      const ask = db.asks.find(a => a.id === url.searchParams.get("id")?.slice(3));
+      if (method === "POST") db.asks.push({ id: "k" + (db.asks.length + 1), paused: false, unread: 0, chat_id: null, ...body, at_time: body.at_time + ":00" });
+      if (method === "PATCH") Object.assign(ask, body);
+      if (method === "DELETE") db.asks.splice(db.asks.indexOf(ask), 1);
+      return json(method === "GET" ? db.asks : null);
+    }
     if (hold && method === "GET" && /\/(user|chats)$/.test(url.pathname)) await hold;
     if (url.pathname.endsWith("/auth/v1/user")) return json({ id: "u1", email: "a@b.c", user_metadata: {} });
     if (url.pathname.endsWith("/chats")) {
@@ -532,4 +539,55 @@ test("fixes go in only when every change fits", { skip }, async () => {
   assert.equal(await run(edit("  a();", "")), "<html>\n  b();\n  b();\n</html>");
   for (const bad of [edit("b();", "x"), edit("nope", "x"), edit("a();", "```"), edit("</html>", "  c("), edit("", "x"), "Just text"]) assert.equal(await run(bad), null);
   assert.equal(await run(edit("a();", "  c();"), edit("nope", "x")), null);
+});
+
+test("asking for something every morning opens the schedule filled in, and saving it keeps it", { skip }, async () => {
+  const { page, db } = await open({ chats: two(), reply: "Hello" });
+  await page.fill("#messageInput", "every morning, send me the hockey scores");
+  await page.click("#sendButton");
+  assert.deepEqual(await page.evaluate(() => [askText.value, askDays.value, document.getElementById("askTime").value]), ["The hockey scores", "0,1,2,3,4,5,6", "08:00"]);
+  await page.click("#askSave");
+  await page.waitForSelector("#askList li");
+  assert.match(await page.textContent("#askList li"), /The hockey scoresEvery day at 8:00/);
+  assert.deepEqual(db.asks[0].days, [0, 1, 2, 3, 4, 5, 6]);
+  assert.equal(await page.inputValue("#messageInput"), "");
+  await page.click("#askList button:has-text('Pause')");
+  await page.waitForSelector("#askList button:has-text('Resume')");
+  await page.click("#askList button:has-text('Edit')");
+  await page.fill("#askTime", "18:30");
+  await page.click("#askSave");
+  await page.waitForFunction(() => /6:30/.test(askList.textContent));
+  assert.equal(db.asks.length, 1);
+  await page.click("#askList button:has-text('Delete')");
+  await page.waitForFunction(() => !askList.children.length);
+  await page.click("#askClose");
+  // the same words as a plain message
+  await page.fill("#messageInput", "every morning, send me the hockey scores");
+  await page.click("#sendButton");
+  await page.click("#askNow");
+  await page.waitForFunction(() => cur?.messages.length === 2);
+  assert.deepEqual(db.errors, []);
+  await page.close();
+});
+
+test("only clear requests are read as a schedule", { skip }, async () => {
+  const { page } = await open({ chats: two() });
+  const read = texts => page.evaluate(list => list.map(t => { const a = askFrom(t); return a && [a.question, a.days, a.time].join("|"); }), texts);
+  assert.deepEqual(await read(["send me the weather in Toronto every weekday at 7:30", "Every Monday at 9am, give me top tech news.", "every night tell me a fun fact", "send me F1 news daily at 6pm", "every evening at 7 send me the scores"]),
+    ["The weather in Toronto|1,2,3,4,5|07:30", "Top tech news|1|09:00", "A fun fact|0,1,2,3,4,5,6|21:00", "F1 news|0,1,2,3,4,5,6|18:00", "The scores|0,1,2,3,4,5,6|19:00"]);
+  assert.deepEqual(await read(["give me a workout I can do every morning", "every morning I feel tired, tell me why", "tell me why dogs bark every night", "who won the game", "remind me every day to stretch"]), [null, null, null, null, null]);
+  await page.close();
+});
+
+test("a scheduled answer shows on the home screen until its chat is opened", { skip }, async () => {
+  const asks = [{ id: "k1", question: "Hockey scores", days: [1], at_time: "08:00:00", tz: "America/Toronto", paused: false, unread: 1, chat_id: "c1" }];
+  const { page, db } = await open({ chats: two(), asks });
+  await page.waitForSelector(".welcome-sub button");
+  assert.equal(await page.textContent("#askCount"), "1");
+  await page.click(".welcome-sub button");
+  await page.waitForFunction(() => cur?.id === "c1" && askCount.hidden);
+  await page.waitForTimeout(100);
+  assert.equal(db.asks[0].unread, 0);
+  assert.deepEqual(db.errors, []);
+  await page.close();
 });
