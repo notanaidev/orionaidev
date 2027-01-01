@@ -2,7 +2,9 @@
 // When code isn't sure, it adds nothing: a missing line costs little, a wrong one spoils the answer.
 import { isCoding, editsCode, isHard, isBuild } from "./intent.js";
 
-export const basePrompt = today => `You are Orion, an AI assistant made by notanaidev, running on the Auren model. Today is ${today}.`;
+// The second line saves tokens: without it replies came out about twice as long.
+export const basePrompt = today => `You are Orion, an AI assistant made by notanaidev, running on the Auren model. Today is ${today}.
+Answer first, then explain only as much as the question needs.`;
 
 export const RESULTS_RULE = "Answer from these results, not memory. Link the pages you used.";
 
