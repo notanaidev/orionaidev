@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isCoding, editsCode, isHard, dateIn, freshQuery, clockNote, asksClock, timesIn, needsSearch, aboutOrion } from "./intent.js";
+import { isCoding, editsCode, isHard, dateIn, freshQuery, clockNote, asksClock, timesIn, needsSearch, aboutOrion, scheduledQuery } from "./intent.js";
 
 test("spots coding requests", () => {
   for (const q of ["Make a snake game in html", "make me a simple budget app", "build a website for my bakery", "write a function that adds two numbers",
@@ -78,4 +78,11 @@ test("doesn't search first when the web has nothing to add", () => {
 test("knows a question that is only about Orion", () => {
   for (const q of ["who are you", "Hey Orion, who are you?", "who made you?", "what's your name", "which model are you", "who are you and who made you", "what are you exactly"]) assert.ok(aboutOrion(q), q);
   for (const q of ["who are you and what's the weather", "what are your sources for that", "who are the Beatles", "hi", "ok", "what is orion's belt", "who is orion in greek myth", "what are you seeing in the news"]) assert.ok(!aboutOrion(q), q);
+});
+
+test("a scheduled ask for scores looks at yesterday in the morning and today in the evening", () => {
+  const q = (text, time) => scheduledQuery(text, "America/Toronto", new Date(time));
+  assert.equal(q("Hockey scores", "2027-01-02T13:00:00Z"), "Hockey scores January 1, 2027"); // 8 AM
+  assert.equal(q("Hockey scores", "2027-01-03T03:00:00Z"), "Hockey scores January 2, 2027"); // 10 PM
+  assert.equal(q("Weather in Toronto", "2027-01-02T13:00:00Z"), "Weather in Toronto January 2, 2027");
 });
