@@ -7,6 +7,9 @@ import { ABOUT, aboutApp } from "./about.js";
 export const basePrompt = today => `You are Orion, an AI assistant made by notanaidev, running on the Auren model. Today is ${today}.
 Answer first, then explain only as much as the question needs.`;
 
+// Only for the backup models: they make things up far more than Auren does.
+export const HONEST = "Never invent facts, sources, links, features or numbers. If you don't know something, above all about Orion itself, say so.";
+
 export const RESULTS_RULE = "Answer from these results, not memory. Link the pages you used.";
 
 // ---- Language ----
@@ -153,8 +156,8 @@ export function rulesFor(messages, { lang, followUps = false, photo = false, res
   const text = messages.filter(m => m.role === "user").at(-1)?.text || "";
   const settings = messages.filter(m => m.role === "system").map(m => m.text).join("\n");
   const about = !photo && !research && aboutApp(messages.filter(m => m.role === "user").map(m => m.text));
-  const edit = !photo && !research && !about && editsCode(messages.filter(m => m.role !== "system"));
-  const coding = edit || (!photo && !research && !about && isCoding(text)), maths = isMaths(text), advice = !coding && isAdvice(text);
+  const edit = !photo && !research && about !== "only" && editsCode(messages.filter(m => m.role !== "system"));
+  const coding = edit || (!photo && !research && about !== "only" && isCoding(text)), maths = isMaths(text), advice = !coding && isAdvice(text);
   const quick = !coding && !maths && !advice && !research && !photo && !isHard(text) && isQuick(text);
   return [
     languageRule(messages, lang),
