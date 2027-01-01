@@ -165,3 +165,26 @@ test("voice: the second Whisper model steps in, silence comes back empty, and ba
     assert.equal((await say("text/plain")).status, 400);
   } finally { globalThis.fetch = real; }
 });
+
+test("a backup model that wants a better search gets one, instead of every model being tried", async () => {
+  const real = globalThis.fetch, asked = [], searches = [];
+  globalThis.fetch = (input, init) => {
+    const url = String(input?.url || input);
+    if (url.includes("tavily")) searches.push(JSON.parse(init.body).query);
+    if (!/groq|openrouter/.test(url)) return real(input, init);
+    const body = JSON.parse(init.body);
+    if (!body.stream) return real(input, init);
+    asked.push(body.model);
+    if (body.model.startsWith("qwen/")) return Promise.resolve(json({ error: { message: "too large" } }, { status: 429 }));
+    if (asked.filter(m => m === body.model).length > 1) return real(input, init);
+    const call = { choices: [{ delta: { tool_calls: [{ function: { name: "web_search", arguments: '{"query":"better words"}' } }] } }] };
+    return Promise.resolve(new Response(`data: ${JSON.stringify(call)}\n\ndata: [DONE]\n\n`));
+  };
+  try {
+    const r = await chat([{ role: "user", content: "who is the captain of Real Madrid today" }]);
+    assert.match(r.text, /Hello there/);
+    assert.equal(searches.length, 2);
+    assert.match(searches[1], /^better words/);
+    assert.deepEqual(asked, ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-120b"]);
+  } finally { globalThis.fetch = real; }
+});

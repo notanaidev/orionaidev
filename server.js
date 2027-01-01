@@ -796,6 +796,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     const openable = new Set(messages.filter(m => m.role === "user").flatMap(m => findLinks(textOf(m))));
     const pages = new Map();       // address -> its text, for pages a model opened
     let opened = 0;
+    let searchedAgain = false;
     let searchQuery = "", wikiNote = null, searchNote = null;
     let tavilyDown = !tavilyKey || cooling("tavily");
     let nearbySearchUsed = false;
@@ -842,7 +843,7 @@ app.post("/api/chat", requireUser, async (req, res) => {
     const trimmed = trimHistory(messages); // after the location notes above, or the model never sees them
     const outgoing = hasImages ? fitPhotos(trimmed) : trimmed;
     // If every model is rate-limited, wait the few seconds Groq asks for (max 8s) and try once more.
-    for (let attempt = 0; attempt < 4 + opened && !upstream; attempt++) {
+    for (let attempt = 0; attempt < 4 + opened + searchedAgain && !upstream; attempt++) {
     if (attempt) {
       if (haveResults) haveResults = false;
       else if (mustSearch) {
@@ -944,6 +945,15 @@ app.post("/api/chat", requireUser, async (req, res) => {
           }
           if (peek.times) { console.error(`${p.name} ${p.model} asked for the time when it shouldn't, trying the next model`); continue; }
           if (peek.locate) { console.error(`${p.name} ${p.model} asked for a location when it shouldn't, trying the next model`); continue; }
+          // gpt-oss often wants a second, better-worded search after seeing the first results. Throwing its request away
+          // used up every model's limit and took 8 to 17 seconds, so one more search is allowed.
+          if (peek.search && searchNote && peek.query && !searchedAgain && !tavilyDown) {
+            searchedAgain = true;
+            if (await searchTavily(freshQuery(peek.query, req.body?.tz))) {
+              haveResults = true;
+              break; // round again: a model answers from the new results
+            }
+          }
           if (peek.search && !canSearch) { console.error(`${p.name} ${p.model} searched when it shouldn't, trying the next model`); continue; }
           if (peek.search) {
             searchQuery = peek.query || textOf(messages[messages.length - 1] || {}).slice(0, 200);
