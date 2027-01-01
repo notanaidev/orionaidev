@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { userDb, buildMemoryContext, extractRememberTags, sseTextCollector } from "./memory.js";
 import { findLinks, linkNote, readPage, wikiSearch, tavilySearch, tavilyFetch } from "./links.js";
 import { CONTINUE, wholeParts, joinAfter, openBlock } from "./continue.js";
-import { isCoding, editsCode, isHard, dateIn, freshQuery, clockNote, timesIn, needsSearch, aboutOrion } from "./intent.js";
+import { isCoding, editsCode, isHard, dateIn, freshQuery, scheduledQuery, clockNote, timesIn, needsSearch, aboutOrion } from "./intent.js";
 import { basePrompt, rulesFor, RESULTS_RULE } from "./rules.js";
 
 const app = express();
@@ -593,7 +593,7 @@ const LOCATION_PROBLEMS = {
 // A scheduled ask that is due (supabase/migrations/*_scheduled_asks.sql). The database calls this with a one-time id; the question is then
 // answered like any chat message, except that the reply is collected and saved instead of being sent.
 const ASK_RULE = "This is a scheduled question that runs by itself. The user reads your answer later and can't reply now, so never ask them anything or offer more. " +
-  "Give the newest facts there are right now, in at most 150 words, starting with the answer itself. If you couldn't find them, say so in one sentence.";
+  "Give the newest facts there are right now, in at most 150 words, starting with the answer itself. For scores, give the latest finished games, and yesterday's if today's haven't been played yet. If you couldn't find them, say so in one sentence.";
 async function claimAsk(req, res, next) {
   const run = String(req.body?.run || "");
   if (!supabase || !/^[0-9a-f-]{36}$/.test(run)) return res.status(404).end();
@@ -743,7 +743,7 @@ async function chat(req, res) {
     // "Wordle answer today" often returns yesterday's pages. Search by the explicit date instead.
     const query = /\bwordle\b/i.test(lastText) && /\b(today|answer|solution)\b/i.test(lastText)
       ? `Wordle answer ${dateIn(req.body?.tz, { month: "long", day: "numeric", year: "numeric" })}`
-      : req.scheduled ? `${lastText} ${dateIn(req.body?.tz, { month: "long", day: "numeric", year: "numeric" })}` // it repeats, so it is about now
+      : req.scheduled ? scheduledQuery(lastText, req.body?.tz)
       : freshQuery(await searchQueryFor(asked, lastText), req.body?.tz);
     doing("Searching", query);
     return { query, results: await tavilyFetch(query, tavilyKey).catch(error => ({ error })) };
