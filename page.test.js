@@ -322,3 +322,18 @@ test("the status line names the real step, plays with words otherwise, and a lat
   assert.equal(saves().length, 0);
   assert.deepEqual(db.errors, []);
 });
+
+test("sources open into page titles, and a site without a logo keeps the globe", { skip }, async () => {
+  const sources = ["https://www.a.test/one", "https://a.test/two/", "https://b.test/"];
+  const thinking = { secs: 1, steps: [{ t: "search", q: "x", results: [{ title: "<b>First</b> page", url: sources[0] }] }] };
+  const { page } = await open({ chats: [{ id: "c1", title: "First chat", messages: [{ role: "user", content: "q" }, { role: "assistant", content: "a", sources, thinking }], updated_at: at, pinned: false, project_id: null }] });
+  await openFirst(page);
+  const box = page.locator(".sources");
+  assert.equal(await box.locator("summary").innerText(), "3 sources");
+  assert.equal(await box.locator(".src-stack .site-icon").count(), 2);
+  assert.equal(await box.locator("a").first().isVisible(), false);
+  await box.locator("summary").click();
+  assert.deepEqual(await box.locator(".src-title").allInnerTexts(), ["<b>First</b> page", "a.test/two", "b.test"]);
+  assert.equal(await box.locator("a .ti-globe").first().isVisible(), true);
+  assert.equal(await box.locator("img.ok").count(), 0);
+});

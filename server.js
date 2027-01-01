@@ -504,6 +504,21 @@ app.get("/api/image", requireUser, async (req, res) => {
   }
 });
 
+// A source's logo. No sign-in, because <img> can't send one; only a plain public host name ever goes out, always to the same service.
+app.get("/api/site-icon", async (req, res) => {
+  const host = String(req.query.host || "").toLowerCase();
+  if (host.length > 253 || !/^([a-z0-9-]+\.)+[a-z][a-z0-9-]+$/.test(host)) return res.status(400).end();
+  try {
+    const r = await fetch("https://www.google.com/s2/favicons?" + new URLSearchParams({ domain: host, sz: "64" }), { signal: AbortSignal.timeout(5000) });
+    const type = r.headers.get("content-type") || "";
+    if (!r.ok || !type.startsWith("image/") || type.includes("svg")) return res.status(404).set("Cache-Control", "public, max-age=86400").end();
+    res.set({ "Content-Type": type, "Cache-Control": "public, max-age=604800", "X-Content-Type-Options": "nosniff" });
+    res.send(Buffer.from(await r.arrayBuffer()));
+  } catch {
+    res.status(404).end();
+  }
+});
+
 // Read aloud with Speechify. Without SPEECHIFY_API_KEY the page uses the browser's own voice (501 tells it to).
 app.post("/api/speech", requireUser, async (req, res) => {
   if (!speechifyKey) return res.status(501).json({ error: "Speech key not set." });
