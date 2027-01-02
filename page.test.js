@@ -619,10 +619,11 @@ test("every icon the page names has its drawing in the stylesheet", () => {
 test("the app grows with a big window, and menus and dragged panels still land where they should", { skip }, async () => {
   const { page } = await open({ chats: two() });
   const box = sel => page.locator(sel).first().boundingBox();
-  for (const [width, height, scale] of [[1180, 788, 1], [2560, 1400, 1.5]]) {
+  const big = await page.evaluate(() => BIG_WINDOW);
+  for (const [width, height, scale] of [[1180, 788, 1], [1440, 800, 1], [2560, 1400, big]]) {
     await page.setViewportSize({ width, height });
     await page.waitForFunction(s => uiScale() === s, scale);
-    assert.equal(Math.round((await box(".sidebar")).width), 264 * scale);
+    assert.ok(Math.abs((await box(".sidebar")).width - 264 * scale) < 1);
     const app = await box(".app");
     assert.deepEqual([Math.round(app.width), Math.round(app.height)], [width, height]); // nothing hangs off the window
     const prompt = await box("#composerWrap");

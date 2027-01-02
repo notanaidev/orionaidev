@@ -21,8 +21,9 @@
 <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 
 <script>
-// A big window gets the same layout drawn larger, not the same small one with more space around it: 1 up to 1280px wide, half as big again at 2560 by 1400.
-const fitWindow = () => document.documentElement.style.setProperty('--ui', (1 + Math.max(0, Math.min(innerWidth, innerHeight * 1.83) - 1280) / 1280 * 0.5).toFixed(3));
+// A big window gets everything drawn a little larger. BIG_WINDOW is the size at 2560 by 1400, the one number to change; laptops and tablets stay at 1.
+const BIG_WINDOW = 1.15;
+const fitWindow = () => document.documentElement.style.setProperty('--ui', (1 + (BIG_WINDOW - 1) * Math.max(0, Math.min(innerWidth, innerHeight * 1.83) - 1440) / 1120).toFixed(3));
 const uiScale = () => +document.documentElement.style.getPropertyValue('--ui') || 1;
 fitWindow();
 addEventListener('resize', fitWindow);
